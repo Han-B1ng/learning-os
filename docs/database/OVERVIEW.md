@@ -4,7 +4,7 @@ status: CONFIRMED
 scope: database
 read_when: ["data-model","identity-data","postgres-design"]
 requires: ["DOMAIN-WORKSPACE","DOMAIN-TASK","DOMAIN-WORKFLOW"]
-decisions: ["DEC-003","DEC-004","DEC-025"]
+decisions: ["DEC-003","DEC-004","DEC-025","DEC-030"]
 ---
 
 # 数据库逻辑模型
@@ -25,7 +25,7 @@ Supabase PostgreSQL 持久化业务事实。正式认证为 Supabase Auth 与 Ja
 
 ## 未决与验证
 
-**PROPOSED** JUG、统一身份上下文与测试/正式 Provider。**TO_VERIFY** JDK、JUG/JDBC/MyBatis 类型映射、真实索引性能、Auth subject 映射、根持久化、递归查询及并发循环检查。字段作用域、选择项 ID、缺省/null、类型迁移、表基数及物理模型待定。**FUTURE** 瓶颈出现后再评估物化路径、闭包表或图分析。Cycle、Milestone 和主动学习审计按实际功能新增结构。
+**PROPOSED** JUG、统一身份上下文与测试/正式 Provider。**TO_VERIFY** JDK、JUG/JDBC/MyBatis 类型映射、真实索引性能、Auth subject 映射、递归查询及并发循环检查。字段作用域、选择项 ID、缺省/null、类型迁移、表基数及物理模型待定。**FUTURE** 瓶颈出现后再评估物化路径、闭包表或图分析。Cycle、Milestone 和主动学习审计按实际功能新增结构。
 
 ## 资料与关联
 

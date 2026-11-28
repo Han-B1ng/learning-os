@@ -58,7 +58,7 @@ documents:
     scope: "database"
     read_when: ["database-constraints","deletion","concurrent-write"]
     requires: ["DATABASE-OVERVIEW","DOMAIN-GRAPH"]
-    decisions: ["DEC-012","DEC-024","DEC-025","DEC-027"]
+    decisions: ["DEC-012","DEC-024","DEC-025","DEC-027","DEC-030"]
   DATABASE-MIGRATIONS:
     path: "docs/database/MIGRATIONS.md"
     status: "CONFIRMED"
@@ -72,7 +72,7 @@ documents:
     scope: "database"
     read_when: ["data-model","identity-data","postgres-design"]
     requires: ["DOMAIN-WORKSPACE","DOMAIN-TASK","DOMAIN-WORKFLOW"]
-    decisions: ["DEC-003","DEC-004","DEC-025"]
+    decisions: ["DEC-003","DEC-004","DEC-025","DEC-030"]
   DEC-001:
     path: "docs/decisions/DEC-001-deployment-strategy.md"
     title: "独立部署策略"
@@ -283,6 +283,14 @@ documents:
     scope: "工程协作"
     depends_on: []
     amends: ["DEC-019","DEC-020","DEC-021","DEC-028"]
+  DEC-030:
+    path: "docs/decisions/DEC-030-domain-model-baseline.md"
+    title: "领域模型基线"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "领域规则"
+    depends_on: []
+    amends: ["DEC-009","DEC-010","DEC-012","DEC-024","DEC-025"]
   DESIGN-INTERACTION:
     path: "docs/design/INTERACTION.md"
     status: "CONFIRMED"
@@ -317,14 +325,14 @@ documents:
     scope: "domain"
     read_when: ["graph-development","task-statistics"]
     requires: ["DOMAIN-KNOWLEDGE-TREE","DOMAIN-TASK","DOMAIN-WORKFLOW"]
-    decisions: ["DEC-009","DEC-012","DEC-016","DEC-024"]
+    decisions: ["DEC-009","DEC-012","DEC-016","DEC-024","DEC-030"]
   DOMAIN-KNOWLEDGE-TREE:
     path: "docs/domain/KNOWLEDGE_TREE.md"
     status: "CONFIRMED"
     scope: "domain"
     read_when: ["knowledge-tree","node-relations"]
     requires: ["DOMAIN-WORKSPACE"]
-    decisions: ["DEC-009","DEC-024","DEC-025"]
+    decisions: ["DEC-009","DEC-024","DEC-025","DEC-030"]
   DOMAIN-PLANNING:
     path: "docs/domain/PLANNING.md"
     status: "CONFIRMED"
@@ -338,21 +346,21 @@ documents:
     scope: "domain"
     read_when: ["task-model","inbox","task-relations"]
     requires: ["DOMAIN-WORKSPACE","DOMAIN-KNOWLEDGE-TREE"]
-    decisions: ["DEC-010","DEC-012","DEC-023","DEC-024"]
+    decisions: ["DEC-010","DEC-012","DEC-023","DEC-024","DEC-030"]
   DOMAIN-WORKFLOW:
     path: "docs/domain/WORKFLOW.md"
     status: "CONFIRMED"
     scope: "domain"
     read_when: ["workflow-config","templates","custom-fields"]
     requires: ["DOMAIN-TASK"]
-    decisions: ["DEC-010","DEC-011","DEC-024","DEC-025"]
+    decisions: ["DEC-010","DEC-011","DEC-024","DEC-025","DEC-030"]
   DOMAIN-WORKSPACE:
     path: "docs/domain/WORKSPACE.md"
     status: "CONFIRMED"
     scope: "domain"
     read_when: ["workspace-model","tenant-isolation"]
     requires: ["PRODUCT-REQUIREMENTS"]
-    decisions: ["DEC-013","DEC-024","DEC-025"]
+    decisions: ["DEC-013","DEC-024","DEC-025","DEC-030"]
   ENGINEERING-ACCEPTANCE:
     path: "docs/engineering/ACCEPTANCE.md"
     status: "CONFIRMED"

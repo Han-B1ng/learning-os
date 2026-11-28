@@ -4,7 +4,7 @@ status: CONFIRMED
 scope: domain
 read_when: ["workspace-model","tenant-isolation"]
 requires: ["PRODUCT-REQUIREMENTS"]
-decisions: ["DEC-013","DEC-024","DEC-025"]
+decisions: ["DEC-013","DEC-024","DEC-025","DEC-030"]
 ---
 
 # 工作空间
@@ -18,7 +18,7 @@ decisions: ["DEC-013","DEC-024","DEC-025"]
 ## 待设计
 
 - **PROPOSED** 空间名称、图标、归档/恢复与确认删除的交互及个人偏好存储。
-- **TO_VERIFY** 资源和授权跨空间时能否在 Service 和数据库层均被拒绝。根持久化方式、身份映射及成员模型待细化。
+- **TO_VERIFY** 资源和授权跨空间时能否在 Service 和数据库层均被拒绝。身份映射及成员模型待细化。
 - **FUTURE** 共享、团队、成员邀请、角色权限、教师生态和空间复制迁移。
 
 ## 资料与关联

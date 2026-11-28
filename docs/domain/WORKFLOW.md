@@ -4,7 +4,7 @@ status: CONFIRMED
 scope: domain
 read_when: ["workflow-config","templates","custom-fields"]
 requires: ["DOMAIN-TASK"]
-decisions: ["DEC-010","DEC-011","DEC-024","DEC-025"]
+decisions: ["DEC-010","DEC-011","DEC-024","DEC-025","DEC-030"]
 ---
 
 # 工作流、模板与字段
@@ -12,6 +12,8 @@ decisions: ["DEC-010","DEC-011","DEC-024","DEC-025"]
 ## 状态语义
 
 Backlog 表示尚未决定执行的事项，Todo 表示已准备执行。其余稳定语义为 In Progress、Review、Done、Canceled。显示名称、颜色可配置，统计读取稳定语义。Done 表示本次学习完成。用户可自主改变任务状态。
+
+**CONFIRMED** 状态表以固定 category（backlog、todo、in_progress、review、done、canceled）为稳定语义，用户只改显示名称和颜色。V0.3 只提供 Workspace 一套默认状态，板块级覆盖、继承及自定义工作流后置。
 
 ## 配置机制
 
