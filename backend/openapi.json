@@ -1,0 +1,697 @@
+{
+  "components" : {
+    "schemas" : {
+      "CreateInboxTaskRequest" : {
+        "description" : "Request payload for quick-capturing a task into workspace Inbox",
+        "properties" : {
+          "description" : {
+            "description" : "Optional Markdown description",
+            "type" : "string"
+          },
+          "title" : {
+            "description" : "Task title",
+            "example" : "Read Raft paper section 5",
+            "maxLength" : 300,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "title" ],
+        "type" : "object"
+      },
+      "CreateKnowledgeNodeRequest" : {
+        "description" : "Request payload for creating a knowledge node",
+        "properties" : {
+          "description" : {
+            "description" : "Optional node description",
+            "type" : "string"
+          },
+          "icon" : {
+            "description" : "Optional node icon identifier",
+            "example" : "layers",
+            "maxLength" : 64,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "name" : {
+            "description" : "Node display name",
+            "example" : "Operating Systems",
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "parentId" : {
+            "description" : "Optional parent node ID within the same workspace; null creates a top-level node",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "sort" : {
+            "description" : "Sibling sort order (defaults to 0)",
+            "example" : 0,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "name" ],
+        "type" : "object"
+      },
+      "CreateWorkspaceRequest" : {
+        "description" : "Request payload for creating a workspace",
+        "properties" : {
+          "icon" : {
+            "description" : "Optional workspace icon identifier",
+            "example" : "book",
+            "maxLength" : 64,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "name" : {
+            "description" : "Workspace display name",
+            "example" : "Computer Science",
+            "maxLength" : 120,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "name" ],
+        "type" : "object"
+      },
+      "InboxTaskResponse" : {
+        "description" : "Inbox task representation (nodeId and parentTaskId are always null)",
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "nodeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "parentTaskId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "sort" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "statusId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "workspaceId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "KnowledgeNodeResponse" : {
+        "description" : "Flat knowledge node representation",
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "icon" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "parentId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "sort" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "workspaceId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "KnowledgeTreeNodeResponse" : {
+        "description" : "Recursive knowledge tree node representation",
+        "properties" : {
+          "children" : {
+            "items" : {
+              "description" : "Recursive knowledge tree node representation"
+            },
+            "type" : "array"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "icon" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "parentId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "sort" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "workspaceId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "MoveKnowledgeNodeRequest" : {
+        "description" : "Request payload for moving a knowledge node subtree to a new parent or top level",
+        "properties" : {
+          "parentId" : {
+            "description" : "Target parent node ID in the same workspace; null moves the node to top level",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "sort" : {
+            "description" : "Optional new sibling sort order (retains current sort if omitted)",
+            "example" : 0,
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "version" : {
+            "description" : "Expected optimistic lock version",
+            "example" : 0,
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "version" ],
+        "type" : "object"
+      },
+      "UpdateKnowledgeNodeRequest" : {
+        "description" : "Request payload for updating node metadata and sibling sort order (does not change parentId)",
+        "properties" : {
+          "description" : {
+            "description" : "Updated node description (optional)",
+            "type" : "string"
+          },
+          "icon" : {
+            "description" : "Updated node icon (optional)",
+            "example" : "terminal",
+            "maxLength" : 64,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "name" : {
+            "description" : "Updated node name (optional; if provided, must not be blank)",
+            "example" : "OS Kernel",
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "sort" : {
+            "description" : "Updated sibling sort order (optional)",
+            "example" : 10,
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "version" : {
+            "description" : "Expected optimistic lock version",
+            "example" : 0,
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "version" ],
+        "type" : "object"
+      },
+      "UpdateWorkspaceRequest" : {
+        "description" : "Request payload for updating a workspace",
+        "properties" : {
+          "icon" : {
+            "description" : "Updated workspace icon (optional)",
+            "example" : "cpu",
+            "maxLength" : 64,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "name" : {
+            "description" : "Updated workspace name (optional; if provided, must not be blank)",
+            "example" : "Systems & CS",
+            "maxLength" : 120,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "version" : {
+            "description" : "Expected optimistic lock version",
+            "example" : 0,
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "version" ],
+        "type" : "object"
+      },
+      "WorkspaceResponse" : {
+        "description" : "Workspace representation",
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "icon" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      }
+    }
+  },
+  "info" : {
+    "description" : "REST API contract for Learning OS backend (Stage 1: Workspace, Knowledge Tree, Inbox).",
+    "title" : "Learning OS API",
+    "version" : "0.1.0"
+  },
+  "openapi" : "3.1.0",
+  "paths" : {
+    "/api/v1/health" : {
+      "get" : {
+        "operationId" : "health",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "additionalProperties" : { },
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Check backend service and database connectivity",
+        "tags" : [ "System" ]
+      }
+    },
+    "/api/v1/workspaces" : {
+      "get" : {
+        "operationId" : "listWorkspaces",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/WorkspaceResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "List active workspaces owned by the current user",
+        "tags" : [ "Workspaces" ]
+      },
+      "post" : {
+        "operationId" : "createWorkspace",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateWorkspaceRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WorkspaceResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Create a workspace and seed its 6 default workflow statuses",
+        "tags" : [ "Workspaces" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}" : {
+      "patch" : {
+        "operationId" : "updateWorkspace",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateWorkspaceRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WorkspaceResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Rename or update icon of a workspace with optimistic locking",
+        "tags" : [ "Workspaces" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/inbox" : {
+      "get" : {
+        "operationId" : "listInbox",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/InboxTaskResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "List active Inbox tasks in the workspace",
+        "tags" : [ "Inbox" ]
+      },
+      "post" : {
+        "operationId" : "captureToInbox",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateInboxTaskRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InboxTaskResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Quick-capture a task into the workspace Inbox (nodeId = null, default backlog status)",
+        "tags" : [ "Inbox" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/nodes" : {
+      "post" : {
+        "operationId" : "createNode",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateKnowledgeNodeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/KnowledgeNodeResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Create a knowledge node (top-level when parentId is null)",
+        "tags" : [ "Knowledge Tree" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/nodes/{nodeId}" : {
+      "patch" : {
+        "operationId" : "updateNode",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "nodeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateKnowledgeNodeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/KnowledgeNodeResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Update a knowledge node's name, description, icon, or sibling sort with optimistic locking",
+        "tags" : [ "Knowledge Tree" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/nodes/{nodeId}/move" : {
+      "post" : {
+        "operationId" : "moveNode",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "nodeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MoveKnowledgeNodeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/KnowledgeNodeResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Move a knowledge node subtree safely with advisory lock, cycle detection, and optimistic locking",
+        "tags" : [ "Knowledge Tree" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/tree" : {
+      "get" : {
+        "operationId" : "getTree",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/KnowledgeTreeNodeResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Fetch the complete active knowledge tree for a workspace",
+        "tags" : [ "Knowledge Tree" ]
+      }
+    }
+  },
+  "servers" : [ {
+    "description" : "Generated server url",
+    "url" : "http://localhost"
+  } ],
+  "tags" : [ {
+    "description" : "Workspace-level quick capture for unassigned tasks",
+    "name" : "Inbox"
+  }, {
+    "description" : "Knowledge node hierarchy and safe subtree move",
+    "name" : "Knowledge Tree"
+  }, {
+    "description" : "Service health endpoints",
+    "name" : "System"
+  }, {
+    "description" : "Personal workspace management",
+    "name" : "Workspaces"
+  } ]
+}

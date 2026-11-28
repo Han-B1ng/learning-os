@@ -1,0 +1,17 @@
+package com.learningos.workspace.vo;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+
+import java.time.Instant;
+import java.util.UUID;
+
+@Schema(description = "Workspace representation")
+public record WorkspaceResponse(
+        UUID id,
+        String name,
+        String icon,
+        Long version,
+        Instant createdAt,
+        Instant updatedAt
+) {
+}

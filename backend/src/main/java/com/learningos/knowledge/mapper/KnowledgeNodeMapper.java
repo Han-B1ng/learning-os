@@ -1,0 +1,98 @@
+package com.learningos.knowledge.mapper;
+
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.learningos.knowledge.entity.KnowledgeNodeEntity;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+@Mapper
+public interface KnowledgeNodeMapper extends BaseMapper<KnowledgeNodeEntity> {
+
+    /**
+     * Acquires a PostgreSQL transaction-scoped advisory lock for the given workspace lock key
+     * (derived from workspace UUID MSB ^ LSB) so concurrent subtree moves in the same workspace serialize (DEC-030).
+     */
+    @Select("SELECT pg_advisory_xact_lock(#{lockKey})")
+    Object acquireWorkspaceMoveLock(@Param("lockKey") long lockKey);
+
+    @Select("""
+            SELECT id, workspace_id, parent_id, name, description, icon, sort, archived_at, deleted_at, version, created_at, updated_at
+            FROM knowledge_nodes
+            WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND deleted_at IS NULL
+            ORDER BY sort ASC, created_at ASC, id ASC
+            """)
+    List<KnowledgeNodeEntity> findActiveByWorkspaceOrdered(@Param("workspaceId") UUID workspaceId);
+
+    @Select("""
+            SELECT id, workspace_id, parent_id, name, description, icon, sort, archived_at, deleted_at, version, created_at, updated_at
+            FROM knowledge_nodes
+            WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND deleted_at IS NULL
+            """)
+    KnowledgeNodeEntity findActiveByIdAndWorkspace(
+            @Param("id") UUID id,
+            @Param("workspaceId") UUID workspaceId
+    );
+
+    /**
+     * Recursive CTE checking whether {@code candidateId} is {@code ancestorId} itself or any descendant of it
+     * within the same workspace. Must be invoked while holding {@link #acquireWorkspaceMoveLock(long)}.
+     */
+    @Select("""
+            WITH RECURSIVE subtree AS (
+                SELECT id
+                FROM knowledge_nodes
+                WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+                  AND id = #{ancestorId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+                  AND deleted_at IS NULL
+                UNION ALL
+                SELECT child.id
+                FROM knowledge_nodes child
+                INNER JOIN subtree s ON child.parent_id = s.id
+                WHERE child.workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+                  AND child.deleted_at IS NULL
+            )
+            SELECT EXISTS (
+                SELECT 1
+                FROM subtree
+                WHERE id = #{candidateId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+            )
+            """)
+    boolean isDescendantOrSelf(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("ancestorId") UUID ancestorId,
+            @Param("candidateId") UUID candidateId
+    );
+
+    /**
+     * Explicit SQL update for subtree move so {@code parent_id} can be set to NULL (moving to top-level)
+     * while atomically checking and incrementing {@code version}.
+     */
+    @Update("""
+            UPDATE knowledge_nodes
+            SET parent_id = #{parentId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler},
+                sort = #{sort},
+                version = version + 1,
+                updated_at = #{updatedAt}
+            WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND version = #{expectedVersion}
+              AND deleted_at IS NULL
+            """)
+    int moveNodeAtomic(
+            @Param("id") UUID id,
+            @Param("workspaceId") UUID workspaceId,
+            @Param("parentId") UUID parentId,
+            @Param("sort") int sort,
+            @Param("expectedVersion") long expectedVersion,
+            @Param("updatedAt") Instant updatedAt
+    );
+}
