@@ -1,0 +1,71 @@
+package com.learningos.knowledge.controller;
+
+import com.learningos.knowledge.dto.CreateKnowledgeNodeRequest;
+import com.learningos.knowledge.dto.MoveKnowledgeNodeRequest;
+import com.learningos.knowledge.dto.UpdateKnowledgeNodeRequest;
+import com.learningos.knowledge.service.KnowledgeNodeService;
+import com.learningos.knowledge.vo.KnowledgeNodeResponse;
+import com.learningos.knowledge.vo.KnowledgeTreeNodeResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.UUID;
+
+@Tag(name = "Knowledge Tree", description = "Knowledge node hierarchy and safe subtree move")
+@RestController
+@RequestMapping("/api/v1/workspaces/{workspaceId}")
+public class KnowledgeNodeController {
+
+    private final KnowledgeNodeService knowledgeNodeService;
+
+    public KnowledgeNodeController(KnowledgeNodeService knowledgeNodeService) {
+        this.knowledgeNodeService = knowledgeNodeService;
+    }
+
+    @Operation(summary = "Create a knowledge node (top-level when parentId is null)")
+    @PostMapping("/nodes")
+    @ResponseStatus(HttpStatus.CREATED)
+    public KnowledgeNodeResponse createNode(
+            @PathVariable UUID workspaceId,
+            @Valid @RequestBody CreateKnowledgeNodeRequest request
+    ) {
+        return knowledgeNodeService.createNode(workspaceId, request);
+    }
+
+    @Operation(summary = "Fetch the complete active knowledge tree for a workspace")
+    @GetMapping("/tree")
+    public List<KnowledgeTreeNodeResponse> getTree(@PathVariable UUID workspaceId) {
+        return knowledgeNodeService.getTree(workspaceId);
+    }
+
+    @Operation(summary = "Update a knowledge node's name, description, icon, or sibling sort with optimistic locking")
+    @PatchMapping("/nodes/{nodeId}")
+    public KnowledgeNodeResponse updateNode(
+            @PathVariable UUID workspaceId,
+            @PathVariable UUID nodeId,
+            @Valid @RequestBody UpdateKnowledgeNodeRequest request
+    ) {
+        return knowledgeNodeService.updateNode(workspaceId, nodeId, request);
+    }
+
+    @Operation(summary = "Move a knowledge node subtree safely with advisory lock, cycle detection, and optimistic locking")
+    @PostMapping("/nodes/{nodeId}/move")
+    public KnowledgeNodeResponse moveNode(
+            @PathVariable UUID workspaceId,
+            @PathVariable UUID nodeId,
+            @Valid @RequestBody MoveKnowledgeNodeRequest request
+    ) {
+        return knowledgeNodeService.moveNode(workspaceId, nodeId, request);
+    }
+}

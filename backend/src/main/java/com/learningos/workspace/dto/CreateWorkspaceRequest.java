@@ -1,0 +1,18 @@
+package com.learningos.workspace.dto;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+@Schema(description = "Request payload for creating a workspace")
+public record CreateWorkspaceRequest(
+        @Schema(description = "Workspace display name", example = "Computer Science")
+        @NotBlank(message = "name must not be blank")
+        @Size(max = 120, message = "name must not exceed 120 characters")
+        String name,
+
+        @Schema(description = "Optional workspace icon identifier", example = "book")
+        @Size(max = 64, message = "icon must not exceed 64 characters")
+        String icon
+) {
+}

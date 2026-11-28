@@ -1,0 +1,72 @@
+package com.learningos.common.web;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.learningos.AbstractPostgresIntegrationTest;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Exports the generated OpenAPI 3 specification to {@code backend/openapi.json} during build/test
+ * so frontend clients can consume an always-up-to-date contract.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+class OpenApiExportIntegrationTest extends AbstractPostgresIntegrationTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Test
+    void exportsDeterministicOpenApiJsonWithAllStage1Paths() throws Exception {
+        MvcResult result = mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String rawJson = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        ObjectMapper canonicalMapper = new ObjectMapper()
+                .enable(SerializationFeature.INDENT_OUTPUT)
+                .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS);
+
+        Object parsedObj = canonicalMapper.readValue(rawJson, Object.class);
+        String formatted = canonicalMapper.writeValueAsString(parsedObj) + "\n";
+
+        JsonNode root = canonicalMapper.readTree(formatted);
+        JsonNode paths = root.get("paths");
+        assertThat(paths).isNotNull();
+        assertThat(paths.has("/api/v1/health")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/nodes")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/tree")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/nodes/{nodeId}")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/nodes/{nodeId}/move")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/inbox")).isTrue();
+
+        Path outputPath = resolveBackendOpenApiPath();
+        Files.writeString(outputPath, formatted, StandardCharsets.UTF_8);
+        assertThat(Files.exists(outputPath)).isTrue();
+        assertThat(Files.size(outputPath)).isGreaterThan(500);
+    }
+
+    private Path resolveBackendOpenApiPath() {
+        Path cwd = Path.of("").toAbsolutePath();
+        if (Files.exists(cwd.resolve("pom.xml"))) {
+            return cwd.resolve("openapi.json");
+        }
+        return cwd.resolve("backend").resolve("openapi.json");
+    }
+}

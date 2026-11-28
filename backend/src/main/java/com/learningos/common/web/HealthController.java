@@ -1,5 +1,7 @@
 package com.learningos.common.web;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -11,6 +13,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+@Tag(name = "System", description = "Service health endpoints")
 @RestController
 @RequestMapping("/api/v1/health")
 public class HealthController {
@@ -21,6 +24,7 @@ public class HealthController {
         this.jdbcTemplate = jdbcTemplate;
     }
 
+    @Operation(summary = "Check backend service and database connectivity")
     @GetMapping
     public ResponseEntity<Map<String, Object>> health() {
         boolean dbUp = checkDatabase();

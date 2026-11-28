@@ -1,5 +1,7 @@
 package com.learningos.common.identity;
 
+import com.learningos.common.web.UnauthorizedException;
+
 import java.util.Optional;
 
 /**
@@ -11,6 +13,6 @@ public interface CurrentUserProvider {
 
     default CurrentUser requireCurrentUser() {
         return getCurrentUser()
-                .orElseThrow(() -> new IllegalStateException("No authenticated user in current context"));
+                .orElseThrow(() -> new UnauthorizedException("Authentication required"));
     }
 }
