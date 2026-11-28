@@ -29,3 +29,24 @@ V0.0 设计与工程准备阶段确认的 22 项决策。决策日期为 2026-11
 | DEC-020 | GitHub Flow 与 PR 审查 | CONFIRMED | [DEC-020-git-workflow.md](./DEC-020-git-workflow.md) |
 | DEC-021 | 质量验证与人工验收 | CONFIRMED | [DEC-021-quality-assurance.md](./DEC-021-quality-assurance.md) |
 | DEC-022 | 垂直切片与版本路线 | CONFIRMED | [DEC-022-development-strategy.md](./DEC-022-development-strategy.md) |
+| DEC-023 | 自由规划与版本范围 | CONFIRMED | [DEC-023-product-scope-and-roadmap.md](./DEC-023-product-scope-and-roadmap.md) |
+| DEC-024 | 多空间、Inbox 与学习活动 | CONFIRMED | [DEC-024-workspace-inbox-and-learning-activity.md](./DEC-024-workspace-inbox-and-learning-activity.md) |
+| DEC-025 | 正式认证与数据库边界 | CONFIRMED | [DEC-025-auth-and-database-boundaries.md](./DEC-025-auth-and-database-boundaries.md) |
+| DEC-026 | 渐进模块化单体与 SSE 通知 | CONFIRMED | [DEC-026-modular-monolith-and-sse.md](./DEC-026-modular-monolith-and-sse.md) |
+| DEC-027 | 独立 AI 连接与首个外部笔记适配器 | CONFIRMED | [DEC-027-ai-connections-and-notes.md](./DEC-027-ai-connections-and-notes.md) |
+| DEC-028 | 本地优先与 Linear 增量记录 | CONFIRMED | [DEC-028-local-first-and-linear-activity.md](./DEC-028-local-first-and-linear-activity.md) |
+
+## 当前口径与历史修订
+
+DEC-001 至 DEC-022 保留初始记录。下表所列为局部修订，适用时采用后续 ADR，其余原决定继续有效。新 ADR 使用 `amends` 标记局部范围；将来若有整项替代，再使用 `supersedes` 并标记原记录 `SUPERSEDED`。本次没有整项替代。
+
+| 新 ADR | 原 ADR | 调整范围 |
+| --- | --- | --- |
+| DEC-023 | DEC-022 | 自由规划、首版范围和 V0.5 生态互通。 |
+| DEC-024 | DEC-009、010、011、012、013 | 开放嵌套、任务范围、配置、Inbox 统计例外、复习与多空间。 |
+| DEC-025 | DEC-003、005、013、022 | 正式认证后置、安全边界、UUID v7、逻辑数据模型、回收站及迁移规则。 |
+| DEC-026 | DEC-014、018 | Vue Query、SSE、客户端计算与模块化单体的演进。 |
+| DEC-027 | DEC-017、018 | 精简工具、渐进发现、独立授权与 Notion 优先。 |
+| DEC-028 | DEC-019、020、021 | Local-first、分阶段 Linear Activity 与验收证据。 |
+
+`CONFIRMED` 表示设计决定已确认。候选、待实测与未来扩展见各文档具体条目。
