@@ -1,0 +1,575 @@
+# 文档注册信息来自各专题的 YAML Front Matter。路径相对于仓库根目录。
+# routes 和 policies 由人工维护。修改文档或路由后同步 INDEX.md。
+schema_version: 1
+path_base: "repository_root"
+documents:
+  ARCHITECTURE-BACKEND:
+    path: "docs/architecture/BACKEND.md"
+    status: "CONFIRMED"
+    scope: "architecture"
+    read_when: ["backend-slice","service-contract"]
+    requires: ["ARCHITECTURE-MODULES","DATABASE-CONSTRAINTS"]
+    decisions: ["DEC-002","DEC-004","DEC-018","DEC-025","DEC-026","DEC-027"]
+  ARCHITECTURE-DEPLOYMENT:
+    path: "docs/architecture/DEPLOYMENT.md"
+    status: "CONFIRMED"
+    scope: "architecture"
+    read_when: ["deployment-design","environment-isolation"]
+    requires: ["ARCHITECTURE-OVERVIEW"]
+    decisions: ["DEC-001","DEC-008","DEC-025","DEC-026"]
+  ARCHITECTURE-EXTENSIBILITY:
+    path: "docs/architecture/EXTENSIBILITY.md"
+    status: "CONFIRMED"
+    scope: "architecture"
+    read_when: ["architecture-evolution","future-clients"]
+    requires: ["ARCHITECTURE-MODULES","ARCHITECTURE-FRONTEND"]
+    decisions: ["DEC-015","DEC-018","DEC-026","DEC-027"]
+  ARCHITECTURE-FRONTEND:
+    path: "docs/architecture/FRONTEND.md"
+    status: "CONFIRMED"
+    scope: "architecture"
+    read_when: ["vue-development","server-cache","realtime-updates"]
+    requires: ["ARCHITECTURE-TECH-STACK","DOMAIN-GRAPH"]
+    decisions: ["DEC-014","DEC-016","DEC-026"]
+  ARCHITECTURE-MODULES:
+    path: "docs/architecture/MODULES.md"
+    status: "CONFIRMED"
+    scope: "architecture"
+    read_when: ["module-design","dependency-review"]
+    requires: ["ARCHITECTURE-OVERVIEW"]
+    decisions: ["DEC-018","DEC-026"]
+  ARCHITECTURE-OVERVIEW:
+    path: "docs/architecture/OVERVIEW.md"
+    status: "CONFIRMED"
+    scope: "architecture"
+    read_when: ["system-boundaries","architecture-review"]
+    requires: ["PRODUCT-REQUIREMENTS","DATABASE-OVERVIEW"]
+    decisions: ["DEC-001","DEC-002","DEC-008","DEC-017","DEC-018","DEC-025","DEC-026","DEC-027"]
+  ARCHITECTURE-TECH-STACK:
+    path: "docs/architecture/TECH_STACK.md"
+    status: "CONFIRMED"
+    scope: "architecture"
+    read_when: ["technology-selection","compatibility"]
+    requires: ["ARCHITECTURE-OVERVIEW"]
+    decisions: ["DEC-003","DEC-004","DEC-005","DEC-006","DEC-007","DEC-008","DEC-014","DEC-015","DEC-016","DEC-025","DEC-026"]
+  DATABASE-CONSTRAINTS:
+    path: "docs/database/CONSTRAINTS.md"
+    status: "CONFIRMED"
+    scope: "database"
+    read_when: ["database-constraints","deletion","concurrent-write"]
+    requires: ["DATABASE-OVERVIEW","DOMAIN-GRAPH"]
+    decisions: ["DEC-012","DEC-024","DEC-025","DEC-027"]
+  DATABASE-MIGRATIONS:
+    path: "docs/database/MIGRATIONS.md"
+    status: "CONFIRMED"
+    scope: "database"
+    read_when: ["schema-change","migration-review"]
+    requires: ["DATABASE-CONSTRAINTS"]
+    decisions: ["DEC-005","DEC-025"]
+  DATABASE-OVERVIEW:
+    path: "docs/database/OVERVIEW.md"
+    status: "CONFIRMED"
+    scope: "database"
+    read_when: ["data-model","identity-data","postgres-design"]
+    requires: ["DOMAIN-WORKSPACE","DOMAIN-TASK","DOMAIN-WORKFLOW"]
+    decisions: ["DEC-003","DEC-004","DEC-025"]
+  DEC-001:
+    path: "docs/decisions/DEC-001-deployment-strategy.md"
+    title: "独立部署策略"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "部署"
+    depends_on: []
+  DEC-002:
+    path: "docs/decisions/DEC-002-backend-language.md"
+    title: "Java 后端"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "后端"
+    depends_on: []
+  DEC-003:
+    path: "docs/decisions/DEC-003-database.md"
+    title: "Supabase PostgreSQL"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "数据库"
+    depends_on: []
+  DEC-004:
+    path: "docs/decisions/DEC-004-data-access.md"
+    title: "MyBatis-Plus 数据访问"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "后端数据访问"
+    depends_on: []
+  DEC-005:
+    path: "docs/decisions/DEC-005-database-migration.md"
+    title: "Flyway 数据库迁移"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "数据库迁移"
+    depends_on: []
+  DEC-006:
+    path: "docs/decisions/DEC-006-backend-framework.md"
+    title: "Spring Boot 后端框架"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "后端"
+    depends_on: []
+  DEC-007:
+    path: "docs/decisions/DEC-007-build-tool.md"
+    title: "Maven 构建"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "构建"
+    depends_on: []
+  DEC-008:
+    path: "docs/decisions/DEC-008-deployment-stack.md"
+    title: "Docker Compose 与 Nginx"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "部署"
+    depends_on: []
+  DEC-009:
+    path: "docs/decisions/DEC-009-knowledge-tree.md"
+    title: "知识树与图谱映射"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "学习领域"
+    depends_on: []
+  DEC-010:
+    path: "docs/decisions/DEC-010-task-workflow.md"
+    title: "自定义任务工作流"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "学习任务"
+    depends_on: []
+  DEC-011:
+    path: "docs/decisions/DEC-011-module-configuration.md"
+    title: "学习板块配置"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "学习板块"
+    depends_on: []
+  DEC-012:
+    path: "docs/decisions/DEC-012-graph-statistics.md"
+    title: "图谱任务统计"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "知识图谱"
+    depends_on: []
+  DEC-013:
+    path: "docs/decisions/DEC-013-workspace-model.md"
+    title: "个人 Workspace 与协作演进"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "Workspace"
+    depends_on: []
+  DEC-014:
+    path: "docs/decisions/DEC-014-frontend-stack.md"
+    title: "Web 前端技术栈"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "前端"
+    depends_on: []
+  DEC-015:
+    path: "docs/decisions/DEC-015-desktop-application.md"
+    title: "桌面应用路线"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "客户端"
+    depends_on: []
+  DEC-016:
+    path: "docs/decisions/DEC-016-graph-engine.md"
+    title: "图谱渲染引擎"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "知识图谱"
+    depends_on: []
+  DEC-017:
+    path: "docs/decisions/DEC-017-ai-integration.md"
+    title: "普通对话与 MCP 接入"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "AI 接入"
+    depends_on: []
+  DEC-018:
+    path: "docs/decisions/DEC-018-repository-architecture.md"
+    title: "仓库与应用架构"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "工程架构"
+    depends_on: []
+  DEC-019:
+    path: "docs/decisions/DEC-019-ai-collaboration.md"
+    title: "AI 协作与交接"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "工程协作"
+    depends_on: []
+  DEC-020:
+    path: "docs/decisions/DEC-020-git-workflow.md"
+    title: "GitHub Flow 与 PR 审查"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "版本控制"
+    depends_on: []
+  DEC-021:
+    path: "docs/decisions/DEC-021-quality-assurance.md"
+    title: "质量验证与人工验收"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "质量保障"
+    depends_on: []
+  DEC-022:
+    path: "docs/decisions/DEC-022-development-strategy.md"
+    title: "垂直切片与版本路线"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "开发路线"
+    depends_on: []
+  DEC-023:
+    path: "docs/decisions/DEC-023-product-scope-and-roadmap.md"
+    title: "自由规划与版本范围"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "产品与路线"
+    depends_on: []
+    amends: ["DEC-022"]
+  DEC-024:
+    path: "docs/decisions/DEC-024-workspace-inbox-and-learning-activity.md"
+    title: "多空间、Inbox 与学习活动"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "领域规则"
+    depends_on: []
+    amends: ["DEC-009","DEC-010","DEC-011","DEC-012","DEC-013"]
+  DEC-025:
+    path: "docs/decisions/DEC-025-auth-and-database-boundaries.md"
+    title: "正式认证与数据库边界"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "认证与数据"
+    depends_on: []
+    amends: ["DEC-003","DEC-005","DEC-013","DEC-022"]
+  DEC-026:
+    path: "docs/decisions/DEC-026-modular-monolith-and-sse.md"
+    title: "渐进模块化单体与 SSE 通知"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "系统架构"
+    depends_on: []
+    amends: ["DEC-014","DEC-018"]
+  DEC-027:
+    path: "docs/decisions/DEC-027-ai-connections-and-notes.md"
+    title: "独立 AI 连接与首个外部笔记适配器"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "生态集成"
+    depends_on: []
+    amends: ["DEC-017","DEC-018"]
+  DEC-028:
+    path: "docs/decisions/DEC-028-local-first-and-linear-activity.md"
+    title: "本地优先与 Linear 增量记录"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "工程协作"
+    depends_on: []
+    amends: ["DEC-019","DEC-020","DEC-021"]
+  DESIGN-INTERACTION:
+    path: "docs/design/INTERACTION.md"
+    status: "CONFIRMED"
+    scope: "design"
+    read_when: ["ui-prototype","graph-ux","quick-capture"]
+    requires: ["DESIGN-PRINCIPLES","PRODUCT-REQUIREMENTS","DOMAIN-GRAPH"]
+    decisions: ["DEC-009","DEC-016","DEC-023","DEC-024"]
+  DESIGN-PRINCIPLES:
+    path: "docs/design/PRINCIPLES.md"
+    status: "CONFIRMED"
+    scope: "design"
+    read_when: ["design-system","ui-review","accessibility"]
+    requires: ["PRODUCT-PRINCIPLES"]
+    decisions: ["DEC-012","DEC-014","DEC-016"]
+  DESIGN-REFERENCES:
+    path: "docs/design/REFERENCES.md"
+    status: "CONFIRMED"
+    scope: "design"
+    read_when: ["reference-research","linear-dogfooding"]
+    requires: ["DESIGN-PRINCIPLES"]
+    decisions: ["DEC-014","DEC-016","DEC-028"]
+  DOMAIN-AUDIT:
+    path: "docs/domain/AUDIT.md"
+    status: "CONFIRMED"
+    scope: "domain"
+    read_when: ["operation-history","review-activities","personal-audit"]
+    requires: ["DOMAIN-TASK"]
+    decisions: ["DEC-017","DEC-023","DEC-024","DEC-027"]
+  DOMAIN-GRAPH:
+    path: "docs/domain/GRAPH.md"
+    status: "CONFIRMED"
+    scope: "domain"
+    read_when: ["graph-development","task-statistics"]
+    requires: ["DOMAIN-KNOWLEDGE-TREE","DOMAIN-TASK","DOMAIN-WORKFLOW"]
+    decisions: ["DEC-009","DEC-012","DEC-016","DEC-024"]
+  DOMAIN-KNOWLEDGE-TREE:
+    path: "docs/domain/KNOWLEDGE_TREE.md"
+    status: "CONFIRMED"
+    scope: "domain"
+    read_when: ["knowledge-tree","node-relations"]
+    requires: ["DOMAIN-WORKSPACE"]
+    decisions: ["DEC-009","DEC-024","DEC-025"]
+  DOMAIN-PLANNING:
+    path: "docs/domain/PLANNING.md"
+    status: "CONFIRMED"
+    scope: "domain"
+    read_when: ["task-dates","cycle-planning"]
+    requires: ["DOMAIN-TASK"]
+    decisions: ["DEC-023","DEC-024"]
+  DOMAIN-TASK:
+    path: "docs/domain/TASK.md"
+    status: "CONFIRMED"
+    scope: "domain"
+    read_when: ["task-model","inbox","task-relations"]
+    requires: ["DOMAIN-WORKSPACE","DOMAIN-KNOWLEDGE-TREE"]
+    decisions: ["DEC-010","DEC-012","DEC-023","DEC-024"]
+  DOMAIN-WORKFLOW:
+    path: "docs/domain/WORKFLOW.md"
+    status: "CONFIRMED"
+    scope: "domain"
+    read_when: ["workflow-config","templates","custom-fields"]
+    requires: ["DOMAIN-TASK"]
+    decisions: ["DEC-010","DEC-011","DEC-024","DEC-025"]
+  DOMAIN-WORKSPACE:
+    path: "docs/domain/WORKSPACE.md"
+    status: "CONFIRMED"
+    scope: "domain"
+    read_when: ["workspace-model","tenant-isolation"]
+    requires: ["PRODUCT-REQUIREMENTS"]
+    decisions: ["DEC-013","DEC-024","DEC-025"]
+  ENGINEERING-ACCEPTANCE:
+    path: "docs/engineering/ACCEPTANCE.md"
+    status: "CONFIRMED"
+    scope: "engineering"
+    read_when: ["acceptance-review","definition-of-done"]
+    requires: ["ENGINEERING-TESTING","PRODUCT-ROADMAP"]
+    decisions: ["DEC-021","DEC-022","DEC-023","DEC-028"]
+  ENGINEERING-COLLABORATION:
+    path: "docs/engineering/COLLABORATION.md"
+    status: "CONFIRMED"
+    scope: "engineering"
+    read_when: ["issue-execution","handoff","linear-activity"]
+    requires: ["PRODUCT-ROADMAP"]
+    decisions: ["DEC-019","DEC-020","DEC-028"]
+  ENGINEERING-GIT:
+    path: "docs/engineering/GIT.md"
+    status: "CONFIRMED"
+    scope: "engineering"
+    read_when: ["git-workflow","local-docs","pull-request-review"]
+    requires: ["ENGINEERING-COLLABORATION"]
+    decisions: ["DEC-019","DEC-020","DEC-028"]
+  ENGINEERING-SECURITY:
+    path: "docs/engineering/SECURITY.md"
+    status: "CONFIRMED"
+    scope: "engineering"
+    read_when: ["security-design","permissions","remote-ai-verification"]
+    requires: ["DATABASE-CONSTRAINTS","INTEGRATION-AUTHORIZATION"]
+    decisions: ["DEC-003","DEC-013","DEC-017","DEC-025","DEC-027"]
+  ENGINEERING-TESTING:
+    path: "docs/engineering/TESTING.md"
+    status: "CONFIRMED"
+    scope: "engineering"
+    read_when: ["test-planning","quality-gates","regression"]
+    requires: ["ENGINEERING-COLLABORATION","DATABASE-CONSTRAINTS"]
+    decisions: ["DEC-021","DEC-024","DEC-025","DEC-027"]
+  INTEGRATION-AI-CONNECTIONS:
+    path: "docs/integration/AI_CONNECTIONS.md"
+    status: "CONFIRMED"
+    scope: "integration"
+    read_when: ["ai-platform-validation","connection-lifecycle"]
+    requires: ["INTEGRATION-MCP"]
+    decisions: ["DEC-017","DEC-018","DEC-025","DEC-027"]
+  INTEGRATION-API:
+    path: "docs/integration/API.md"
+    status: "CONFIRMED"
+    scope: "integration"
+    read_when: ["api-contract","web-and-ai-adapters"]
+    requires: ["ARCHITECTURE-BACKEND"]
+    decisions: ["DEC-017","DEC-018","DEC-026","DEC-027"]
+  INTEGRATION-AUTHORIZATION:
+    path: "docs/integration/AUTHORIZATION.md"
+    status: "CONFIRMED"
+    scope: "integration"
+    read_when: ["authorization","risk-controls","ai-audit"]
+    requires: ["INTEGRATION-AI-CONNECTIONS","DOMAIN-WORKSPACE","DOMAIN-AUDIT"]
+    decisions: ["DEC-013","DEC-017","DEC-025","DEC-027"]
+  INTEGRATION-MCP:
+    path: "docs/integration/MCP.md"
+    status: "CONFIRMED"
+    scope: "integration"
+    read_when: ["mcp-design","tool-discovery","ai-spike"]
+    requires: ["INTEGRATION-API"]
+    decisions: ["DEC-017","DEC-018","DEC-027"]
+  INTEGRATION-NOTION:
+    path: "docs/integration/NOTION.md"
+    status: "CONFIRMED"
+    scope: "integration"
+    read_when: ["external-notes","notion-adapter"]
+    requires: ["INTEGRATION-API","DOMAIN-TASK"]
+    decisions: ["DEC-017","DEC-023","DEC-027"]
+  PRODUCT-OVERVIEW:
+    path: "docs/product/OVERVIEW.md"
+    status: "CONFIRMED"
+    scope: "product"
+    read_when: ["product-scope","onboarding"]
+    requires: []
+    decisions: ["DEC-009","DEC-017","DEC-023"]
+  PRODUCT-PRINCIPLES:
+    path: "docs/product/PRINCIPLES.md"
+    status: "CONFIRMED"
+    scope: "product"
+    read_when: ["product-decisions","product-review"]
+    requires: ["PRODUCT-OVERVIEW"]
+    decisions: ["DEC-012","DEC-017","DEC-023"]
+  PRODUCT-REQUIREMENTS:
+    path: "docs/product/REQUIREMENTS.md"
+    status: "CONFIRMED"
+    scope: "product"
+    read_when: ["feature-scope","release-planning"]
+    requires: ["PRODUCT-PRINCIPLES"]
+    decisions: ["DEC-009","DEC-010","DEC-017","DEC-023","DEC-024","DEC-027"]
+  PRODUCT-ROADMAP:
+    path: "docs/product/ROADMAP.md"
+    status: "CONFIRMED"
+    scope: "product"
+    read_when: ["release-planning","milestones"]
+    requires: ["PRODUCT-REQUIREMENTS"]
+    decisions: ["DEC-018","DEC-022","DEC-023","DEC-025"]
+routes:
+  product_change:
+    label: "产品范围或路线变化"
+    required: ["PRODUCT-REQUIREMENTS","PRODUCT-PRINCIPLES"]
+    conditional:
+      release_scope: ["PRODUCT-ROADMAP","ENGINEERING-ACCEPTANCE"]
+      user_interface: ["DESIGN-PRINCIPLES","DESIGN-INTERACTION"]
+      decision_revision: ["DEC-023"]
+  task_management:
+    label: "任务、Inbox 或工作流"
+    required: ["DOMAIN-TASK","DOMAIN-WORKFLOW","DOMAIN-WORKSPACE"]
+    conditional:
+      user_interface: ["DESIGN-INTERACTION"]
+      statistics: ["DEC-024"]
+  knowledge_management:
+    label: "知识树、板块或引用"
+    required: ["DOMAIN-KNOWLEDGE-TREE"]
+    conditional:
+      user_interface: ["DESIGN-INTERACTION"]
+      database_integrity: ["DATABASE-OVERVIEW"]
+      statistics: ["DEC-024"]
+  graph_visualization:
+    label: "图谱呈现与统计"
+    required: ["DOMAIN-GRAPH"]
+    conditional:
+      user_interface: ["ARCHITECTURE-FRONTEND","DESIGN-INTERACTION"]
+      statistics: ["DEC-012","DEC-024"]
+      cross_module: ["ARCHITECTURE-BACKEND"]
+  database_change:
+    label: "数据库结构、约束或迁移"
+    required: ["DATABASE-OVERVIEW","DATABASE-CONSTRAINTS","DATABASE-MIGRATIONS"]
+    conditional:
+      database_integrity: ["DEC-005","DEC-025"]
+      authorization: ["DEC-025"]
+  backend_development:
+    label: "后端业务实现"
+    required: ["ARCHITECTURE-BACKEND"]
+    conditional:
+      external_service: ["ARCHITECTURE-DEPLOYMENT"]
+      realtime: ["DEC-026"]
+  frontend_development:
+    label: "前端功能与组件"
+    required: ["ARCHITECTURE-FRONTEND","DESIGN-PRINCIPLES"]
+    conditional:
+      user_interface: ["DESIGN-INTERACTION"]
+      realtime: ["DEC-026"]
+  api_change:
+    label: "公共 REST 或接口契约"
+    required: ["INTEGRATION-API"]
+    conditional:
+      realtime: ["DEC-026"]
+      external_service: ["INTEGRATION-NOTION"]
+  mcp_integration:
+    label: "MCP 工具与 AI 连接"
+    required: ["INTEGRATION-MCP","INTEGRATION-AUTHORIZATION"]
+    conditional:
+      public_api: ["DEC-027"]
+      external_service: ["INTEGRATION-AI-CONNECTIONS"]
+      decision_revision: ["DEC-017","DEC-027"]
+  security_change:
+    label: "权限、认证或数据安全"
+    required: ["ENGINEERING-SECURITY","INTEGRATION-AUTHORIZATION","DOMAIN-WORKSPACE"]
+    conditional:
+      authorization: ["DEC-025","DEC-027"]
+      decision_revision: ["DEC-025","DEC-027"]
+  deployment:
+    label: "环境、部署或发布准备"
+    required: ["ARCHITECTURE-DEPLOYMENT","ENGINEERING-GIT"]
+    conditional:
+      external_service: ["INTEGRATION-AI-CONNECTIONS"]
+      realtime: ["DEC-026"]
+  documentation:
+    label: "文档、入口或 ADR 维护"
+    required: ["ENGINEERING-COLLABORATION"]
+    conditional:
+      decision_revision: ["DEC-018","ENGINEERING-ACCEPTANCE"]
+      release_scope: ["PRODUCT-ROADMAP"]
+  code_review:
+    label: "代码或设计评审"
+    required: ["ENGINEERING-GIT","ENGINEERING-ACCEPTANCE"]
+    conditional:
+      decision_revision: ["ARCHITECTURE-OVERVIEW"]
+      user_interface: ["DESIGN-PRINCIPLES"]
+policies:
+  bootstrap:
+    files: ["AGENTS.md","docs/index.yaml"]
+    instruction: "先读根规范与机器索引，核对 Linear 任务、范围及工作区。修改前读所有适用的目录 AGENTS。"
+  route_matching:
+    instruction: "按实际改动匹配所有相关路由。取 required 的并集；conditional 按相同名称的风险触发项加入。代码评审同时匹配被评审变更所属路由。"
+  dependency_resolution:
+    instruction: "从选中的文档递归展开 requires；当选中 ADR 时使用其 depends_on。先读必要依赖，再读依赖它的文档；按 ID 保留首次出现并去重。decisions、amends、supersedes 和普通链接用于按需追溯。发现缺失目标、循环或索引漂移时报告并回查源文件。"
+  risk_expansion:
+    instruction: "逐项判断实际风险。每个触发项的 read 适用于任何路由，包括未匹配的任务；再合并当前路由该触发项的 conditional，重新展开依赖。"
+    triggers:
+      database_integrity:
+        when: "schema、查询数据约束、迁移或持久化行为变化"
+        read: ["DATABASE-CONSTRAINTS","DATABASE-MIGRATIONS","ENGINEERING-TESTING"]
+      public_api:
+        when: "外部可见请求、响应、错误或入口契约变化"
+        read: ["INTEGRATION-API","ENGINEERING-TESTING"]
+      authorization:
+        when: "身份、授权、空间隔离、审计或受控 AI 写入"
+        read: ["DOMAIN-WORKSPACE","INTEGRATION-AUTHORIZATION","ENGINEERING-SECURITY"]
+      cross_module:
+        when: "跨模块规则、事务、依赖或数据流变化"
+        read: ["ARCHITECTURE-MODULES","ENGINEERING-TESTING"]
+      statistics:
+        when: "任务统计资格、汇总、分母、状态语义或筛选统计变化"
+        read: ["DOMAIN-GRAPH","ENGINEERING-TESTING"]
+      user_interface:
+        when: "改动面向用户的视图、组件、交互或无障碍"
+        read: []
+      realtime:
+        when: "改动变更通知、缓存刷新、断线重连或事件契约"
+        read: ["ARCHITECTURE-FRONTEND","INTEGRATION-API"]
+      external_service:
+        when: "改动外部平台、第三方服务或连接兼容性"
+        read: []
+      decision_revision:
+        when: "新增、局部修订或替代架构决策"
+        read: []
+      release_scope:
+        when: "改动版本目标、验收范围或发布前提"
+        read: ["PRODUCT-ROADMAP"]
+  progressive_reading:
+    instruction: "从必要文档开始。实施中发现新模块或约束时重新匹配并增量展开；需要解释或改变决策时读取相关 ADR 和修订关系。修订 ADR 时从专项索引选择本次直接受影响的 ADR。"
+  conflict_handling:
+    instruction: "记录冲突的路径、ID、状态和影响，检查明确的历史修订。口径仍不明确时请用户裁决，保留不依赖该决定的工作。"
+  unknown_task:
+    instruction: "先以 scope 和 read_when 定位可能相关的专题，选最贴近的文档作为阅读入口；再处理必要依赖与适用风险。避免扫描全部正文。"
