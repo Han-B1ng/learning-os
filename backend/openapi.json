@@ -55,6 +55,45 @@
         "required" : [ "name" ],
         "type" : "object"
       },
+      "CreateTaskRequest" : {
+        "description" : "Request payload for creating an assigned task, subtask, or Inbox task",
+        "properties" : {
+          "description" : {
+            "description" : "Optional Markdown description",
+            "type" : "string"
+          },
+          "nodeId" : {
+            "description" : "Target knowledge node ID; null means Inbox unless parentTaskId is provided (in which case nodeId is inherited from parent)",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "parentTaskId" : {
+            "description" : "Optional parent task ID (must be a top-level assigned task in the same workspace; single-level subtasks only)",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "sort" : {
+            "description" : "Optional sort order (defaults to 0)",
+            "example" : 0,
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "statusId" : {
+            "description" : "Optional workflow status ID in this workspace. When omitted: assigned tasks default to the workspace's first 'todo' status; Inbox tasks default to the workspace's default 'backlog' status.",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "title" : {
+            "description" : "Task title",
+            "example" : "Implement page table walker",
+            "maxLength" : 300,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "title" ],
+        "type" : "object"
+      },
       "CreateWorkspaceRequest" : {
         "description" : "Request payload for creating a workspace",
         "properties" : {
@@ -74,6 +113,64 @@
           }
         },
         "required" : [ "name" ],
+        "type" : "object"
+      },
+      "GraphNodeResponse" : {
+        "description" : "Knowledge graph node with subtree-aggregated authoritative task statistics",
+        "properties" : {
+          "backlogCount" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "completionRate" : {
+            "description" : "doneCount / effectiveTaskCount, or null when effectiveTaskCount == 0",
+            "format" : "double",
+            "type" : "number"
+          },
+          "defaultColorKey" : {
+            "description" : "Default execution status color key by DEC-012/DEC-030 priority",
+            "enum" : [ "blue", "yellow", "green", "purple", "gray" ],
+            "type" : "string"
+          },
+          "doneCount" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "effectiveTaskCount" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "icon" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "inProgressCount" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "parentId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "reviewCount" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "sort" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "todoCount" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
         "type" : "object"
       },
       "InboxTaskResponse" : {
@@ -240,6 +337,136 @@
         "required" : [ "version" ],
         "type" : "object"
       },
+      "OrganizeTaskRequest" : {
+        "description" : "Request payload for organizing task placement: assigning an Inbox task to a node, moving a parent task across nodes (cascading subtasks), or updating parentTaskId",
+        "properties" : {
+          "nodeId" : {
+            "description" : "Target knowledge node ID; null returns a standalone task to Inbox (forbidden if task has subtasks or parentTaskId is set)",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "parentTaskId" : {
+            "description" : "Target parent task ID (null makes/keeps top-level; non-null requires single-level subtask in the same node)",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "statusId" : {
+            "description" : "Optional workflow status ID to set atomically while organizing",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "version" : {
+            "description" : "Expected optimistic lock version",
+            "example" : 0,
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "version" ],
+        "type" : "object"
+      },
+      "TaskDetailResponse" : {
+        "description" : "Detailed task representation including active subtasks",
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "nodeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "parentTaskId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "sort" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "statusId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "subtasks" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TaskResponse"
+            },
+            "type" : "array"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "workspaceId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "TaskResponse" : {
+        "description" : "Task representation",
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "nodeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "parentTaskId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "sort" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "statusId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "workspaceId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "UpdateKnowledgeNodeRequest" : {
         "description" : "Request payload for updating node metadata and sibling sort order (does not change parentId)",
         "properties" : {
@@ -277,6 +504,39 @@
         "required" : [ "version" ],
         "type" : "object"
       },
+      "UpdateTaskRequest" : {
+        "description" : "Request payload for updating task title, description, status, or sort order with optimistic locking",
+        "properties" : {
+          "description" : {
+            "description" : "Updated task description (optional)",
+            "type" : "string"
+          },
+          "sort" : {
+            "description" : "Updated sort order (optional)",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "statusId" : {
+            "description" : "Updated workflow status ID in the same workspace (optional)",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "title" : {
+            "description" : "Updated task title (optional; if provided, must not be blank)",
+            "maxLength" : 300,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "version" : {
+            "description" : "Expected optimistic lock version",
+            "example" : 0,
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "version" ],
+        "type" : "object"
+      },
       "UpdateWorkspaceRequest" : {
         "description" : "Request payload for updating a workspace",
         "properties" : {
@@ -302,6 +562,48 @@
           }
         },
         "required" : [ "version" ],
+        "type" : "object"
+      },
+      "WorkflowStatusResponse" : {
+        "description" : "Workflow status representation for a workspace",
+        "properties" : {
+          "category" : {
+            "type" : "string"
+          },
+          "color" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "isDefault" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "sort" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "WorkspaceGraphResponse" : {
+        "description" : "Workspace knowledge graph payload with subtree-aggregated node statistics",
+        "properties" : {
+          "nodes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/GraphNodeResponse"
+            },
+            "type" : "array"
+          },
+          "workspaceId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
         "type" : "object"
       },
       "WorkspaceResponse" : {
@@ -446,6 +748,34 @@
         },
         "summary" : "Rename or update icon of a workspace with optimistic locking",
         "tags" : [ "Workspaces" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/graph" : {
+      "get" : {
+        "operationId" : "getWorkspaceGraph",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WorkspaceGraphResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Fetch all active knowledge nodes with subtree-aggregated task statistics and default color keys",
+        "tags" : [ "Knowledge Graph" ]
       }
     },
     "/api/v1/workspaces/{workspaceId}/inbox" : {
@@ -645,6 +975,257 @@
         "tags" : [ "Knowledge Tree" ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/statuses" : {
+      "get" : {
+        "operationId" : "listStatuses",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/WorkflowStatusResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "List workflow statuses for a workspace ordered by sort ASC",
+        "tags" : [ "Workflow Statuses" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/tasks" : {
+      "get" : {
+        "operationId" : "listTasks",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Optional knowledge node ID filter",
+          "in" : "query",
+          "name" : "nodeId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Optional workflow status ID filter",
+          "in" : "query",
+          "name" : "statusId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Include unassigned Inbox tasks when nodeId is not specified (default false)",
+          "in" : "query",
+          "name" : "includeInbox",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/TaskResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "List active tasks in a workspace with optional nodeId, statusId, and includeInbox filters",
+        "tags" : [ "Tasks" ]
+      },
+      "post" : {
+        "operationId" : "createTask",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateTaskRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TaskResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Create an assigned task, subtask, or Inbox task",
+        "tags" : [ "Tasks" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/tasks/{taskId}" : {
+      "get" : {
+        "operationId" : "getTaskDetail",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "taskId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TaskDetailResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Get a single task together with its active subtasks",
+        "tags" : [ "Tasks" ]
+      },
+      "patch" : {
+        "operationId" : "updateTask",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "taskId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateTaskRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TaskResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Update task metadata or workflow status with optimistic locking",
+        "tags" : [ "Tasks" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/tasks/{taskId}/organize" : {
+      "post" : {
+        "operationId" : "organizeTask",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "taskId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OrganizeTaskRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TaskResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Assign an Inbox task to a node, move a parent task across nodes (cascading subtasks), or change parentTaskId",
+        "tags" : [ "Tasks" ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/tree" : {
       "get" : {
         "operationId" : "getTree",
@@ -685,6 +1266,12 @@
     "description" : "Workspace-level quick capture for unassigned tasks",
     "name" : "Inbox"
   }, {
+    "description" : "Workspace workflow status queries",
+    "name" : "Workflow Statuses"
+  }, {
+    "description" : "Subtree-aggregated knowledge graph and authoritative task statistics",
+    "name" : "Knowledge Graph"
+  }, {
     "description" : "Knowledge node hierarchy and safe subtree move",
     "name" : "Knowledge Tree"
   }, {
@@ -693,5 +1280,8 @@
   }, {
     "description" : "Personal workspace management",
     "name" : "Workspaces"
+  }, {
+    "description" : "Tasks, single-level subtasks, and node organization",
+    "name" : "Tasks"
   } ]
 }

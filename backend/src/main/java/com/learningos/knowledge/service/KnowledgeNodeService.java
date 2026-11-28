@@ -4,6 +4,7 @@ import com.learningos.common.identity.CurrentUser;
 import com.learningos.common.identity.CurrentUserProvider;
 import com.learningos.common.web.ConflictException;
 import com.learningos.common.web.ResourceNotFoundException;
+import com.learningos.knowledge.api.KnowledgeNodeAccessApi;
 import com.learningos.knowledge.dto.CreateKnowledgeNodeRequest;
 import com.learningos.knowledge.dto.MoveKnowledgeNodeRequest;
 import com.learningos.knowledge.dto.UpdateKnowledgeNodeRequest;
@@ -24,7 +25,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 @Service
-public class KnowledgeNodeService {
+public class KnowledgeNodeService implements KnowledgeNodeAccessApi {
 
     private final CurrentUserProvider currentUserProvider;
     private final WorkspaceAccessApi workspaceAccessApi;
@@ -171,6 +172,14 @@ public class KnowledgeNodeService {
 
         KnowledgeNodeEntity refreshed = knowledgeNodeMapper.findActiveByIdAndWorkspace(nodeId, workspaceId);
         return toNodeResponse(refreshed);
+    }
+
+    @Override
+    public void requireActiveNodeInWorkspace(UUID nodeId, UUID workspaceId) {
+        KnowledgeNodeEntity node = knowledgeNodeMapper.findActiveByIdAndWorkspace(nodeId, workspaceId);
+        if (node == null) {
+            throw new ResourceNotFoundException("Knowledge node not found in workspace");
+        }
     }
 
     static long computeWorkspaceLockKey(UUID workspaceId) {

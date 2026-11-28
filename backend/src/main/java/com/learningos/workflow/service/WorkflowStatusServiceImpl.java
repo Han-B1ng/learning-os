@@ -1,5 +1,6 @@
 package com.learningos.workflow.service;
 
+import com.learningos.common.web.ResourceNotFoundException;
 import com.learningos.workflow.api.WorkflowStatusApi;
 import com.learningos.workflow.api.WorkflowStatusView;
 import com.learningos.workflow.entity.WorkflowStatusEntity;
@@ -72,6 +73,26 @@ public class WorkflowStatusServiceImpl implements WorkflowStatusApi {
             }
         }
         throw new IllegalStateException("Workspace has no workflow statuses configured");
+    }
+
+    @Override
+    public UUID resolveAssignedTaskDefaultStatusId(UUID workspaceId) {
+        List<WorkflowStatusEntity> statuses = workflowStatusMapper.findByWorkspaceIdOrdered(workspaceId);
+        for (WorkflowStatusEntity status : statuses) {
+            if ("todo".equals(status.getCategory())) {
+                return status.getId();
+            }
+        }
+        return resolveInboxStatusId(workspaceId);
+    }
+
+    @Override
+    public void requireStatusInWorkspace(UUID statusId, UUID workspaceId) {
+        List<WorkflowStatusEntity> statuses = workflowStatusMapper.findByWorkspaceIdOrdered(workspaceId);
+        boolean found = statuses.stream().anyMatch(s -> s.getId().equals(statusId));
+        if (!found) {
+            throw new ResourceNotFoundException("Workflow status not found in workspace");
+        }
     }
 
     @Override
