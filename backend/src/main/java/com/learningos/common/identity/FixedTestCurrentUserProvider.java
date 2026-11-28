@@ -13,7 +13,7 @@ import java.util.Optional;
  * Strictly restricted to {@code dev} and {@code test} profiles; never available in {@code prod}.
  */
 @Component
-@Profile({"dev", "test"})
+@Profile("(dev | test) & !prod")
 @ConditionalOnProperty(prefix = "learningos.dev-identity", name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(FixedTestIdentityProperties.class)
 public class FixedTestCurrentUserProvider implements CurrentUserProvider {

@@ -29,11 +29,13 @@ class SchemaMigrationAndConstraintsIntegrationTest extends AbstractPostgresInteg
     private UuidV7IdentifierGenerator idGenerator;
 
     @Test
-    void flywayAppliesV001CleanlyOnEmptyDatabase() {
+    void flywayAppliesAllMigrationsCleanlyOnEmptyDatabase() {
         MigrationInfo[] applied = flyway.info().applied();
-        assertThat(applied).isNotEmpty();
+        assertThat(applied).hasSize(2);
         assertThat(applied[0].getVersion().getVersion()).isEqualTo("001");
         assertThat(applied[0].getState().isApplied()).isTrue();
+        assertThat(applied[1].getVersion().getVersion()).isEqualTo("002");
+        assertThat(applied[1].getState().isApplied()).isTrue();
 
         List<String> tables = jdbcTemplate.queryForList(
                 """
@@ -52,6 +54,26 @@ class SchemaMigrationAndConstraintsIntegrationTest extends AbstractPostgresInteg
                 "tasks",
                 "flyway_schema_history"
         );
+    }
+
+    @Test
+    void partialUniqueIndexAllowsAtMostOneDefaultWorkflowStatusPerWorkspace() {
+        UUID userId = insertUser();
+        UUID wsA = insertWorkspace(userId, "WS Default Status A");
+        UUID wsB = insertWorkspace(userId, "WS Default Status B");
+
+        // Workspace A: one default status + multiple non-default statuses are allowed
+        insertStatus(wsA, "Backlog", "backlog", true);
+        insertStatus(wsA, "Todo", "todo", false);
+        insertStatus(wsA, "Done", "done", false);
+
+        // Workspace B: independent default status is allowed
+        insertStatus(wsB, "Backlog", "backlog", true);
+
+        // Workspace A: a second default status must be rejected by uq_workflow_statuses_workspace_default
+        assertThatThrownBy(() -> insertStatus(wsA, "Second Default", "todo", true))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("uq_workflow_statuses_workspace_default");
     }
 
     @Test
@@ -167,13 +189,17 @@ class SchemaMigrationAndConstraintsIntegrationTest extends AbstractPostgresInteg
     }
 
     private UUID insertStatus(UUID workspaceId, String name, String category) {
+        return insertStatus(workspaceId, name, category, false);
+    }
+
+    private UUID insertStatus(UUID workspaceId, String name, String category, boolean isDefault) {
         UUID id = idGenerator.generateUuid();
         jdbcTemplate.update(
                 """
-                INSERT INTO workflow_statuses (id, workspace_id, name, color, category, sort)
-                VALUES (?, ?, ?, '#64748b', ?, 0)
+                INSERT INTO workflow_statuses (id, workspace_id, name, color, category, sort, is_default)
+                VALUES (?, ?, ?, '#64748b', ?, 0, ?)
                 """,
-                id, workspaceId, name, category
+                id, workspaceId, name, category, isDefault
         );
         return id;
     }

@@ -57,3 +57,9 @@ curl http://localhost:8080/api/v1/health
 - **Flyway migrations** (`FLYWAY_DB_URL`, `FLYWAY_DB_USERNAME`, `FLYWAY_DB_PASSWORD`): use a **direct connection** or **Supabase Session Pooler (port 5432)** because Flyway acquires PostgreSQL advisory locks (`pg_advisory_lock`) and executes transactional DDL that are incompatible with transaction-mode pooling.
 - **Application runtime** (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`): can use either the **Supabase Transaction Pooler (port 6543)** with `?sslmode=require&prepareThreshold=0` (to disable JDBC server-side prepared statements under PgBouncer transaction pooling) or the Session Pooler (port 5432). Note: `pg_advisory_xact_lock` (DEC-030) is transaction-scoped and works in both session and transaction pooling, whereas session-level advisory locks require session mode.
 - **Fixed test identity**: `FixedTestCurrentUserProvider` is restricted to `@Profile({"dev", "test"})` and is never registered under `prod`.
+
+## MyBatis-Plus Entity Conventions (UUID v7 & Timestamps)
+
+- **Primary key (`java.util.UUID`)**: MyBatis-Plus `IdType.ASSIGN_UUID` returns `String` and does not populate `java.util.UUID` fields. Entities therefore declare `@TableId(type = IdType.INPUT)` on `UUID id` and rely on `LearningOsMetaObjectHandler` to auto-fill `id` via `UuidV7IdentifierGenerator.generateUuid()` on insert when `id` is `null` (Services may also call `generateUuid()` explicitly when the ID is needed before persistence).
+- **Timestamps (`created_at` / `updated_at`)**: Annotate `createdAt` with `@TableField(fill = FieldFill.INSERT)` and `updatedAt` with `@TableField(fill = FieldFill.INSERT_UPDATE)` (using `Instant` or `OffsetDateTime`). `LearningOsMetaObjectHandler` fills both on insert and always refreshes `updatedAt` on update.
+- **UUID / JSONB columns**: `UuidTypeHandler` is registered globally for `java.util.UUID`; JSONB columns use `JsonbTypeHandler` (with `@TableName(autoResultMap = true)` when using `BaseMapper`).
