@@ -17,9 +17,7 @@ decisions: ["DEC-021","DEC-024","DEC-025","DEC-027","DEC-029"]
 
 开发、测试、预发布和生产逻辑隔离。优先使用模拟数据与临时数据库，生产不做破坏性测试。CI 只建立必要的格式、类型和构建检查，测试范围逐步增加。验收证据以 CI 结果和实际运行记录为准，失败或未执行的检查按实际记录。
 
-开发、测试、预发布和生产逻辑隔离。优先使用模拟数据与临时数据库，生产不做破坏性测试。CI 分阶段建立格式、Lint、类型、前后端构建与必要测试。Issue 记录验收条件，阶段结果追加 Activity 并关联原始证据。失败或未执行的检查按实际记录，自动化验证功能，人工判断业务及体验。
-
-**PROPOSED** JUnit 5、Mockito、Spring Boot Test/MockMvc、Testcontainers PostgreSQL、Vitest、Vue Test Utils、Playwright、GitHub Actions。**TO_VERIFY** 工具版本、门禁范围、真实依赖环境及关键 E2E 路径。
+**PROPOSED** JUnit 5、Spring Boot Test、Testcontainers PostgreSQL、Vitest、GitHub Actions；Playwright 待 V0.9 前评估。**TO_VERIFY** 工具版本、门禁范围、真实依赖环境及关键 E2E 路径。
 
 ## 资料与关联
 
