@@ -4,7 +4,7 @@ status: CONFIRMED
 scope: domain
 read_when: ["graph-development","task-statistics"]
 requires: ["DOMAIN-KNOWLEDGE-TREE","DOMAIN-TASK","DOMAIN-WORKFLOW"]
-decisions: ["DEC-009","DEC-012","DEC-016","DEC-024"]
+decisions: ["DEC-009","DEC-012","DEC-016","DEC-024","DEC-030"]
 ---
 
 # 知识图谱与统计
@@ -17,7 +17,7 @@ decisions: ["DEC-009","DEC-012","DEC-016","DEC-024"]
 
 统计板块自身及全部后代的有效主任务，按任务 ID 去重。已归属的 Backlog、Todo、In Progress、Review、Done 计入总数。取消、回收站、未归属 Inbox、独立复习活动排除。已归档的完成任务仍计入。子任务和引用不增加统计数量，移动随归属转移。
 
-节点大小按有效主任务数非线性缩放。完成率为已完成有效主任务数除以有效主任务总数，分母为零时未定义。默认色按优先级表达执行状态。
+节点大小按有效主任务数非线性缩放。完成率为已完成有效主任务数除以有效主任务总数，分母为零时未定义。默认色按优先级表达执行状态。**CONFIRMED** 颜色与大小均按整棵子树聚合。Backlog 计入总数，因此含未决定 Backlog 的节点不会显示为绿色，界面需说明这一点。
 
 | 条件 | 默认色 |
 | --- | --- |

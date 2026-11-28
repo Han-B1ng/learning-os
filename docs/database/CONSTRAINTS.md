@@ -4,7 +4,7 @@ status: CONFIRMED
 scope: database
 read_when: ["database-constraints","deletion","concurrent-write"]
 requires: ["DATABASE-OVERVIEW","DOMAIN-GRAPH"]
-decisions: ["DEC-012","DEC-024","DEC-025","DEC-027"]
+decisions: ["DEC-012","DEC-024","DEC-025","DEC-027","DEC-030"]
 ---
 
 # 数据完整性与资源生命周期
@@ -21,7 +21,7 @@ Active、Archived、Trash 与永久删除独立于任务执行状态。归档保
 
 ## 并发与索引
 
-优先乐观锁，复杂批量写必要时结合锁和事务，关键写入支持幂等。核心编辑操作需验证资源、空间与预期版本。更新零行须按实际权限与冲突语义处理，避免泄露不可访问资源。冲突后重新读取并明确处理，AI 不得盲目覆盖。
+优先乐观锁。**CONFIRMED** 移动知识树子树时，事务内先对该 Workspace 加 `pg_advisory_xact_lock`，再用递归 CTE 检查目标是否为自身后代，并配合 version 校验。复杂批量写必要时结合锁和事务，关键写入支持幂等。核心编辑操作需验证资源、空间与预期版本。更新零行须按实际权限与冲突语义处理，避免泄露不可访问资源。冲突后重新读取并明确处理，AI 不得盲目覆盖。
 
 **PROPOSED** version BIGINT、操作时间 TIMESTAMPTZ、纯日期 DATE 等按实体职责采用。deleted_at 表示进入回收站的时刻。以 B-tree 为默认，围绕 workspace、父级、状态、日期和双向查询验证复合索引，JSONB 按需 GIN 或表达式索引。部分索引可用于排除回收站。**TO_VERIFY** 使用模拟或授权测试数据验证执行计划和并发，写入型 EXPLAIN ANALYZE 仅在受控环境执行。
 
