@@ -1,1 +1,207 @@
 @import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+
+  /* Raw Light Tokens (Linear / Apple HIG Calm High-Density) */
+  --bg-app-light: #f8f9fb;
+  --bg-sidebar-light: #f3f4f7;
+  --bg-surface-light: #ffffff;
+  --bg-surface-subtle-light: #f1f3f6;
+  --bg-surface-hover-light: #eaedf2;
+  --bg-surface-active-light: #e2e7f0;
+  --border-subtle-light: #e4e6ec;
+  --border-strong-light: #cfd4df;
+  --text-primary-light: #14171f;
+  --text-secondary-light: #4b5263;
+  --text-muted-light: #767f94;
+  --accent-light: #3b5bdb;
+  --accent-soft-light: #eef2ff;
+
+  /* Raw Dark Tokens */
+  --bg-app-dark: #0e1014;
+  --bg-sidebar-dark: #13161c;
+  --bg-surface-dark: #171a21;
+  --bg-surface-subtle-dark: #1d212a;
+  --bg-surface-hover-dark: #232834;
+  --bg-surface-active-dark: #2a3142;
+  --border-subtle-dark: #242936;
+  --border-strong-dark: #343b4d;
+  --text-primary-dark: #eceff4;
+  --text-secondary-dark: #a6b0c3;
+  --text-muted-dark: #747f96;
+  --accent-dark: #6c8cff;
+  --accent-soft-dark: #1e2742;
+
+  /* Semantic Graph / Status Tokens (5 states) */
+  --status-blue-light: #2563eb;
+  --status-blue-dark: #60a5fa;
+  --status-yellow-light: #d97706;
+  --status-yellow-dark: #fbbf24;
+  --status-green-light: #16a34a;
+  --status-green-dark: #4ade80;
+  --status-purple-light: #7c3aed;
+  --status-purple-dark: #a78bfa;
+  --status-gray-light: #64748b;
+  --status-gray-dark: #94a3b8;
+
+  /* Fallback defaults (light) */
+  --bg-app: var(--bg-app-light);
+  --bg-sidebar: var(--bg-sidebar-light);
+  --bg-surface: var(--bg-surface-light);
+  --bg-surface-subtle: var(--bg-surface-subtle-light);
+  --bg-surface-hover: var(--bg-surface-hover-light);
+  --bg-surface-active: var(--bg-surface-active-light);
+  --border-subtle: var(--border-subtle-light);
+  --border-strong: var(--border-strong-light);
+  --text-primary: var(--text-primary-light);
+  --text-secondary: var(--text-secondary-light);
+  --text-muted: var(--text-muted-light);
+  --accent: var(--accent-light);
+  --accent-soft: var(--accent-soft-light);
+
+  --status-blue: var(--status-blue-light);
+  --status-yellow: var(--status-yellow-light);
+  --status-green: var(--status-green-light);
+  --status-purple: var(--status-purple-light);
+  --status-gray: var(--status-gray-light);
+
+  --scrollbar-thumb: #c5cbd8;
+  --scrollbar-track: transparent;
+
+  @media (prefers-color-scheme: dark) {
+    --bg-app: var(--bg-app-dark);
+    --bg-sidebar: var(--bg-sidebar-dark);
+    --bg-surface: var(--bg-surface-dark);
+    --bg-surface-subtle: var(--bg-surface-subtle-dark);
+    --bg-surface-hover: var(--bg-surface-hover-dark);
+    --bg-surface-active: var(--bg-surface-active-dark);
+    --border-subtle: var(--border-subtle-dark);
+    --border-strong: var(--border-strong-dark);
+    --text-primary: var(--text-primary-dark);
+    --text-secondary: var(--text-secondary-dark);
+    --text-muted: var(--text-muted-dark);
+    --accent: var(--accent-dark);
+    --accent-soft: var(--accent-soft-dark);
+
+    --status-blue: var(--status-blue-dark);
+    --status-yellow: var(--status-yellow-dark);
+    --status-green: var(--status-green-dark);
+    --status-purple: var(--status-purple-dark);
+    --status-gray: var(--status-gray-dark);
+
+    --scrollbar-thumb: #343b4d;
+  }
+
+  @supports (color: light-dark(white, black)) {
+    --bg-app: light-dark(var(--bg-app-light), var(--bg-app-dark));
+    --bg-sidebar: light-dark(var(--bg-sidebar-light), var(--bg-sidebar-dark));
+    --bg-surface: light-dark(var(--bg-surface-light), var(--bg-surface-dark));
+    --bg-surface-subtle: light-dark(var(--bg-surface-subtle-light), var(--bg-surface-subtle-dark));
+    --bg-surface-hover: light-dark(var(--bg-surface-hover-light), var(--bg-surface-hover-dark));
+    --bg-surface-active: light-dark(var(--bg-surface-active-light), var(--bg-surface-active-dark));
+    --border-subtle: light-dark(var(--border-subtle-light), var(--border-subtle-dark));
+    --border-strong: light-dark(var(--border-strong-light), var(--border-strong-dark));
+    --text-primary: light-dark(var(--text-primary-light), var(--text-primary-dark));
+    --text-secondary: light-dark(var(--text-secondary-light), var(--text-secondary-dark));
+    --text-muted: light-dark(var(--text-muted-light), var(--text-muted-dark));
+    --accent: light-dark(var(--accent-light), var(--accent-dark));
+    --accent-soft: light-dark(var(--accent-soft-light), var(--accent-soft-dark));
+
+    --status-blue: light-dark(var(--status-blue-light), var(--status-blue-dark));
+    --status-yellow: light-dark(var(--status-yellow-light), var(--status-yellow-dark));
+    --status-green: light-dark(var(--status-green-light), var(--status-green-dark));
+    --status-purple: light-dark(var(--status-purple-light), var(--status-purple-dark));
+    --status-gray: light-dark(var(--status-gray-light), var(--status-gray-dark));
+
+    --scrollbar-thumb: light-dark(#c5cbd8, #343b4d);
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  accent-color: var(--accent);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-family:
+    'Inter',
+    -apple-system,
+    BlinkMacSystemFont,
+    'SF Pro Text',
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Native <dialog> modal baseline per modern-web-guidance */
+dialog.app-modal {
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  max-width: min(460px, calc(100vw - 2rem));
+  width: 100%;
+  margin: auto;
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.28);
+}
+
+dialog.app-modal[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.app-modal:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.app-modal::backdrop {
+  background-color: rgb(9 11 16 / 0.52);
+  backdrop-filter: blur(2px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Keyboard focus visibility */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@supports not (scrollbar-color: auto) {
+  * {
+    scrollbar-width: auto;
+  }
+
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 4px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
