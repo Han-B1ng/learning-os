@@ -275,6 +275,14 @@ documents:
     scope: "工程协作"
     depends_on: []
     amends: ["DEC-019","DEC-020","DEC-021"]
+  DEC-029:
+    path: "docs/decisions/DEC-029-lightweight-review-process.md"
+    title: "精简评审与测试流程"
+    status: "CONFIRMED"
+    date: "2026-11-28"
+    scope: "工程协作"
+    depends_on: []
+    amends: ["DEC-019","DEC-020","DEC-021","DEC-028"]
   DESIGN-INTERACTION:
     path: "docs/design/INTERACTION.md"
     status: "CONFIRMED"
@@ -351,21 +359,21 @@ documents:
     scope: "engineering"
     read_when: ["acceptance-review","definition-of-done"]
     requires: ["ENGINEERING-TESTING","PRODUCT-ROADMAP"]
-    decisions: ["DEC-021","DEC-022","DEC-023","DEC-028"]
+    decisions: ["DEC-021","DEC-022","DEC-023","DEC-028","DEC-029"]
   ENGINEERING-COLLABORATION:
     path: "docs/engineering/COLLABORATION.md"
     status: "CONFIRMED"
     scope: "engineering"
     read_when: ["issue-execution","handoff","linear-activity"]
     requires: ["PRODUCT-ROADMAP"]
-    decisions: ["DEC-019","DEC-020","DEC-028"]
+    decisions: ["DEC-019","DEC-020","DEC-028","DEC-029"]
   ENGINEERING-GIT:
     path: "docs/engineering/GIT.md"
     status: "CONFIRMED"
     scope: "engineering"
     read_when: ["git-workflow","local-docs","pull-request-review"]
     requires: ["ENGINEERING-COLLABORATION"]
-    decisions: ["DEC-019","DEC-020","DEC-028"]
+    decisions: ["DEC-019","DEC-020","DEC-028","DEC-029"]
   ENGINEERING-SECURITY:
     path: "docs/engineering/SECURITY.md"
     status: "CONFIRMED"
@@ -379,7 +387,7 @@ documents:
     scope: "engineering"
     read_when: ["test-planning","quality-gates","regression"]
     requires: ["ENGINEERING-COLLABORATION","DATABASE-CONSTRAINTS"]
-    decisions: ["DEC-021","DEC-024","DEC-025","DEC-027"]
+    decisions: ["DEC-021","DEC-024","DEC-025","DEC-027","DEC-029"]
   INTEGRATION-AI-CONNECTIONS:
     path: "docs/integration/AI_CONNECTIONS.md"
     status: "CONFIRMED"

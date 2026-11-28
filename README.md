@@ -55,7 +55,7 @@ V0.0 整理工程文档和准备评审。V0.1 规划验证 Java/Supabase、AntV 
 
 ## Contributing
 
-以 Linear Issue 明确范围和验收，先检查本地工作区和对应的 AGENTS 文档。文档采用 Local-first，按完整板块验收后，由项目所有者授权远程提交和合并。 [Git 工作流](docs/engineering/GIT.md)
+以 Linear Issue 明确范围和验收，先检查本地工作区和对应的 AGENTS 文档。本地完成后直接推送分支并创建 PR；纯文档可自行合并，高风险变更由项目所有者确认。 [Git 工作流](docs/engineering/GIT.md)
 
 ## License
 

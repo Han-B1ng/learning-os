@@ -4,7 +4,7 @@ status: CONFIRMED
 scope: engineering
 read_when: ["issue-execution","handoff","linear-activity"]
 requires: ["PRODUCT-ROADMAP"]
-decisions: ["DEC-019","DEC-020","DEC-028"]
+decisions: ["DEC-019","DEC-020","DEC-028","DEC-029"]
 ---
 
 # 协作与 Linear 执行
@@ -17,11 +17,11 @@ decisions: ["DEC-019","DEC-020","DEC-028"]
 
 ## Linear Activity
 
-每个相关 Issue 按开始、方案确定、实质阶段成果、发现阻塞、评审修复、最终交付追加独立评论。每条聚焦实际变化、证据和下一步。未验收不标 Done。独立缺陷、新需求和技术债按需关联 Issue。访问失败时报告缺口和待补记录。
+每个相关 Issue 在开始和完成时各追加一条评论，完成评论附证据链接；遇到阻塞才额外记录。每条聚焦实际变化、证据和下一步。未验收不标 Done。独立缺陷、新需求和技术债按需关联 Issue。访问失败时报告缺口和待补记录。
 
-按实际需要、权限和工具支持使用 Projects、Milestones、Initiatives、Cycles、Triage、子任务、依赖、标签、优先级、估算、模板、自定义视图、Timeline、资源及 GitHub 集成。Issue Activity 跟单项执行，Project Updates 跟阶段成果、风险、决策、下一步和健康状态。研究反馈回到[设计参考](../design/REFERENCES.md)。团队工作流和项目配置调整需另行确认。
+按实际需要、权限和工具支持使用 Projects、Milestones、Initiatives、Cycles、Triage、子任务、依赖、标签、优先级、估算、模板、自定义视图、Timeline、资源及 GitHub 集成。Issue Activity 跟单项执行，Project Updates 每个版本一次，写阶段成果、风险和下一步。研究反馈回到[设计参考](../design/REFERENCES.md)。团队工作流和项目配置调整需另行确认。
 
-**TO_VERIFY** 结合真实项目验证深度使用 Linear 带来的收益、摩擦及反馈价值。
+深度使用 Linear 的研究是顺带观察，不构成每个 Issue 的义务。
 
 ## 资料与关联
 
