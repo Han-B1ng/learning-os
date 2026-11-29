@@ -1,6 +1,6 @@
 # 决策索引
 
-V0.0 设计与工程准备阶段确认的 30 项决策。决策日期为 2026-11-28。技术验证与详细设计事项见各 ADR 的 Verification。
+V0.0 设计与工程准备阶段确认的 31 项决策。决策日期为 2026-11-28。技术验证与详细设计事项见各 ADR 的 Verification。
 
 - [HAN-199](https://linear.app/han-b1ng/issue/HAN-199)
 - [Notion 设计讨论](https://app.notion.com/p/4262c5fade648169b6a7ecf831683daa)
@@ -37,6 +37,7 @@ V0.0 设计与工程准备阶段确认的 30 项决策。决策日期为 2026-11
 | DEC-028 | 本地优先与 Linear 增量记录 | CONFIRMED | [DEC-028-local-first-and-linear-activity.md](./DEC-028-local-first-and-linear-activity.md) |
 | DEC-029 | 精简评审与测试流程 | CONFIRMED | [DEC-029-lightweight-review-process.md](./DEC-029-lightweight-review-process.md) |
 | DEC-030 | 领域模型基线 | CONFIRMED | [DEC-030-domain-model-baseline.md](./DEC-030-domain-model-baseline.md) |
+| DEC-031 | Linear 执行流与 Obsidian 视图首版增强基线 | CONFIRMED | [DEC-031-linear-obsidian-v1-enhancements.md](./DEC-031-linear-obsidian-v1-enhancements.md) |
 
 ## 当前口径与历史修订
 
@@ -51,6 +52,7 @@ DEC-001 至 DEC-022 保留初始记录。下表所列为局部修订，适用时
 | DEC-027 | DEC-017、018 | 精简工具、渐进发现、独立授权与 Notion 优先。 |
 | DEC-028 | DEC-019、020、021 | Local-first、分阶段 Linear Activity 与验收证据。 |
 | DEC-030 | DEC-009、010、012、024、025 | 根不持久化、状态 category、Inbox 建模、子树聚合统计与并发防环。 |
+| DEC-031 | DEC-009、010、016、023、024、026、030 | 空间级任务编号、先修阻塞、Snooze、收藏与固定坐标、1~2 跳局部图谱、双链反链、自定义视图及前端性能边界。 |
 | DEC-029 | DEC-019、020、021、028 | 测试按风险分档、两档验收、两类 Activity、直接 PR 与按风险合并。 |
 
 `CONFIRMED` 表示设计决定已确认。候选、待实测与未来扩展见各文档具体条目。

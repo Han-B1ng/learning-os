@@ -4,7 +4,7 @@ status: CONFIRMED
 scope: domain
 read_when: ["graph-development","task-statistics"]
 requires: ["DOMAIN-KNOWLEDGE-TREE","DOMAIN-TASK","DOMAIN-WORKFLOW"]
-decisions: ["DEC-009","DEC-012","DEC-016","DEC-024","DEC-030"]
+decisions: ["DEC-009","DEC-012","DEC-016","DEC-024","DEC-030","DEC-031"]
 ---
 
 # 知识图谱与统计
@@ -31,7 +31,7 @@ decisions: ["DEC-009","DEC-012","DEC-016","DEC-024","DEC-030"]
 
 ## 待验证
 
-**TO_VERIFY** Filter 是否重算统计、归档未完成任务与归档子树口径、根节点表达、非线性映射参数、性能目标与可访问性。**PROPOSED** 手动固定节点位置、恢复和保存布局。
+**TO_VERIFY** Filter 是否重算统计、归档未完成任务与归档子树口径、根节点表达、非线性映射参数、性能目标与可访问性。**CONFIRMED** 首版支持节点拖拽固定坐标（Pin）、板块内 1~2 跳局部伴随图谱（Local Graph）以及孤岛检测/瓶颈高亮透镜；图谱生长延时回放归入 V1.1。
 
 ## 资料与关联
 

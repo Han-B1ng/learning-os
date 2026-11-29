@@ -4,7 +4,7 @@ status: CONFIRMED
 scope: domain
 read_when: ["task-model","inbox","task-relations"]
 requires: ["DOMAIN-WORKSPACE","DOMAIN-KNOWLEDGE-TREE"]
-decisions: ["DEC-010","DEC-012","DEC-023","DEC-024","DEC-030"]
+decisions: ["DEC-010","DEC-012","DEC-023","DEC-024","DEC-030","DEC-031"]
 ---
 
 # 学习任务与 Inbox
@@ -19,7 +19,7 @@ Inbox 是空间级待处理区。用户可只输入一段想法，板块、标�
 
 ## 属性与待定项
 
-开始/截止时间均可选。**PROPOSED** 模型包含稳定 ID、标题、Markdown 描述、状态、优先级、标签、负责人、耗时、验收标准、自定义字段和资源引用。优先级参考 Urgent、High、Medium、Low、No Priority。Related、Blocking/Blocked by、Duplicate 等关系按实现优先级确认。
+**CONFIRMED** 首版支持空间级稳定人类可读编号（跨板块移动不变）、优先级（`urgent/high/medium/low/none`）、可选 `start_date`/`due_date`、Inbox `snoozed_until` 暂缓唤醒、子树任务聚合查询（`includeSubtree`）、同空间先修阻塞关系（`Blocked by / Blocking`）、外部资料链接、轻量任务模板及描述内 `[[双链]]` 反向引用。
 
 **TO_VERIFY** 空标题或草稿处理、未归属的状态约束、归入板块时状态映射、父子深度与移动一致性、关系循环及可读任务编号。日期语义见[自主规划](PLANNING.md)。
 
