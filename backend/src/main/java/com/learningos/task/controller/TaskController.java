@@ -1,16 +1,21 @@
 package com.learningos.task.controller;
 
 import com.learningos.task.dto.CreateTaskRequest;
+import com.learningos.task.dto.LinkTaskNodeRequest;
 import com.learningos.task.dto.OrganizeTaskRequest;
+import com.learningos.task.dto.RestoreTaskRequest;
+import com.learningos.task.dto.TaskVersionRequest;
 import com.learningos.task.dto.UpdateTaskRequest;
 import com.learningos.task.service.TaskService;
 import com.learningos.task.vo.TaskDetailResponse;
+import com.learningos.task.vo.TaskLinkedNodeResponse;
 import com.learningos.task.vo.TaskResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -24,7 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-@Tag(name = "Tasks", description = "Tasks, single-level subtasks, and node organization")
+@Tag(name = "Tasks", description = "Tasks, single-level subtasks, node organization, secondary links, and lifecycle")
 @RestController
 @RequestMapping("/api/v1/workspaces/{workspaceId}/tasks")
 public class TaskController {
@@ -59,7 +64,7 @@ public class TaskController {
         return taskService.listTasks(workspaceId, nodeId, statusId, includeInbox);
     }
 
-    @Operation(summary = "Get a single task together with its active subtasks")
+    @Operation(summary = "Get a single task together with its active subtasks and secondary linked knowledge nodes")
     @GetMapping("/{taskId}")
     public TaskDetailResponse getTaskDetail(
             @PathVariable UUID workspaceId,
@@ -86,5 +91,77 @@ public class TaskController {
             @Valid @RequestBody OrganizeTaskRequest request
     ) {
         return taskService.organizeTask(workspaceId, taskId, request);
+    }
+
+    @Operation(summary = "Archive a task (archived done tasks continue to count in graph stats; incomplete archived tasks are excluded)")
+    @PostMapping("/{taskId}/archive")
+    public TaskResponse archiveTask(
+            @PathVariable UUID workspaceId,
+            @PathVariable UUID taskId,
+            @Valid @RequestBody TaskVersionRequest request
+    ) {
+        return taskService.archiveTask(workspaceId, taskId, request);
+    }
+
+    @Operation(summary = "Unarchive a previously archived task")
+    @PostMapping("/{taskId}/unarchive")
+    public TaskResponse unarchiveTask(
+            @PathVariable UUID workspaceId,
+            @PathVariable UUID taskId,
+            @Valid @RequestBody TaskVersionRequest request
+    ) {
+        return taskService.unarchiveTask(workspaceId, taskId, request);
+    }
+
+    @Operation(summary = "Move a task (and its active subtasks) to Trash")
+    @PostMapping("/{taskId}/trash")
+    public TaskResponse trashTask(
+            @PathVariable UUID workspaceId,
+            @PathVariable UUID taskId,
+            @Valid @RequestBody TaskVersionRequest request
+    ) {
+        return taskService.trashTask(workspaceId, taskId, request);
+    }
+
+    @Operation(summary = "Restore a trashed task (requires original node to be active or an explicit targetNodeId)")
+    @PostMapping("/{taskId}/restore")
+    public TaskResponse restoreTask(
+            @PathVariable UUID workspaceId,
+            @PathVariable UUID taskId,
+            @Valid @RequestBody RestoreTaskRequest request
+    ) {
+        return taskService.restoreTask(workspaceId, taskId, request);
+    }
+
+    @Operation(summary = "Permanently delete a task, its subtasks, and its secondary links")
+    @DeleteMapping("/{taskId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void permanentlyDeleteTask(
+            @PathVariable UUID workspaceId,
+            @PathVariable UUID taskId
+    ) {
+        taskService.permanentlyDeleteTask(workspaceId, taskId);
+    }
+
+    @Operation(summary = "Attach a secondary knowledge node reference to a task")
+    @PostMapping("/{taskId}/links")
+    @ResponseStatus(HttpStatus.CREATED)
+    public TaskLinkedNodeResponse addLinkedNode(
+            @PathVariable UUID workspaceId,
+            @PathVariable UUID taskId,
+            @Valid @RequestBody LinkTaskNodeRequest request
+    ) {
+        return taskService.addLinkedNode(workspaceId, taskId, request);
+    }
+
+    @Operation(summary = "Remove a secondary knowledge node reference from a task")
+    @DeleteMapping("/{taskId}/links/{nodeId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeLinkedNode(
+            @PathVariable UUID workspaceId,
+            @PathVariable UUID taskId,
+            @PathVariable UUID nodeId
+    ) {
+        taskService.removeLinkedNode(workspaceId, taskId, nodeId);
     }
 }

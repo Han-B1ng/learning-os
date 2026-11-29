@@ -2,6 +2,8 @@ package com.learningos.knowledge.controller;
 
 import com.learningos.knowledge.dto.CreateKnowledgeNodeRequest;
 import com.learningos.knowledge.dto.MoveKnowledgeNodeRequest;
+import com.learningos.knowledge.dto.NodeVersionRequest;
+import com.learningos.knowledge.dto.RestoreKnowledgeNodeRequest;
 import com.learningos.knowledge.dto.UpdateKnowledgeNodeRequest;
 import com.learningos.knowledge.service.KnowledgeNodeService;
 import com.learningos.knowledge.vo.KnowledgeNodeResponse;
@@ -67,5 +69,25 @@ public class KnowledgeNodeController {
             @Valid @RequestBody MoveKnowledgeNodeRequest request
     ) {
         return knowledgeNodeService.moveNode(workspaceId, nodeId, request);
+    }
+
+    @Operation(summary = "Move a knowledge node subtree and all of its assigned tasks to Trash")
+    @PostMapping("/nodes/{nodeId}/trash")
+    public KnowledgeNodeResponse trashNode(
+            @PathVariable UUID workspaceId,
+            @PathVariable UUID nodeId,
+            @Valid @RequestBody NodeVersionRequest request
+    ) {
+        return knowledgeNodeService.trashNode(workspaceId, nodeId, request);
+    }
+
+    @Operation(summary = "Restore a trashed knowledge node subtree and its trashed tasks")
+    @PostMapping("/nodes/{nodeId}/restore")
+    public KnowledgeNodeResponse restoreNode(
+            @PathVariable UUID workspaceId,
+            @PathVariable UUID nodeId,
+            @Valid @RequestBody RestoreKnowledgeNodeRequest request
+    ) {
+        return knowledgeNodeService.restoreNode(workspaceId, nodeId, request);
     }
 }

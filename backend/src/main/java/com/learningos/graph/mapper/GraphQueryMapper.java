@@ -64,4 +64,16 @@ public interface GraphQueryMapper {
             ORDER BY an.sort ASC, an.id ASC
             """)
     List<GraphNodeStatsRow> queryWorkspaceGraphStats(@Param("workspaceId") UUID workspaceId);
+
+    @Select("""
+            SELECT kl.id, kl.source_node_id, kl.target_node_id, kl.created_at
+            FROM knowledge_links kl
+            INNER JOIN knowledge_nodes src
+              ON src.workspace_id = kl.workspace_id AND src.id = kl.source_node_id AND src.deleted_at IS NULL
+            INNER JOIN knowledge_nodes tgt
+              ON tgt.workspace_id = kl.workspace_id AND tgt.id = kl.target_node_id AND tgt.deleted_at IS NULL
+            WHERE kl.workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+            ORDER BY kl.created_at ASC, kl.id ASC
+            """)
+    List<GraphLinkRow> queryWorkspaceGraphLinks(@Param("workspaceId") UUID workspaceId);
 }

@@ -1,5 +1,6 @@
 package com.learningos.workspace.service;
 
+import com.learningos.activity.api.ActivityLogApi;
 import com.learningos.common.identity.CurrentUser;
 import com.learningos.common.identity.CurrentUserProvider;
 import com.learningos.common.web.ConflictException;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -25,17 +27,20 @@ public class WorkspaceService implements WorkspaceAccessApi {
     private final CurrentUserProvider currentUserProvider;
     private final UserIdentityApi userIdentityApi;
     private final WorkflowStatusApi workflowStatusApi;
+    private final ActivityLogApi activityLogApi;
     private final WorkspaceMapper workspaceMapper;
 
     public WorkspaceService(
             CurrentUserProvider currentUserProvider,
             UserIdentityApi userIdentityApi,
             WorkflowStatusApi workflowStatusApi,
+            ActivityLogApi activityLogApi,
             WorkspaceMapper workspaceMapper
     ) {
         this.currentUserProvider = currentUserProvider;
         this.userIdentityApi = userIdentityApi;
         this.workflowStatusApi = workflowStatusApi;
+        this.activityLogApi = activityLogApi;
         this.workspaceMapper = workspaceMapper;
     }
 
@@ -52,6 +57,14 @@ public class WorkspaceService implements WorkspaceAccessApi {
         workspaceMapper.insert(entity);
 
         workflowStatusApi.seedDefaultStatuses(entity.getId());
+        activityLogApi.recordUserRestActivity(
+                entity.getId(),
+                user.id(),
+                "workspace.created",
+                "workspace",
+                entity.getId(),
+                Map.of("name", entity.getName())
+        );
         return toResponse(entity);
     }
 
@@ -91,7 +104,16 @@ public class WorkspaceService implements WorkspaceAccessApi {
         }
 
         WorkspaceEntity refreshed = workspaceMapper.findActiveByIdAndOwner(workspaceId, user.id());
-        return toResponse(refreshed != null ? refreshed : existing);
+        WorkspaceEntity result = refreshed != null ? refreshed : existing;
+        activityLogApi.recordUserRestActivity(
+                workspaceId,
+                user.id(),
+                "workspace.updated",
+                "workspace",
+                workspaceId,
+                Map.of("name", result.getName())
+        );
+        return toResponse(result);
     }
 
     @Override
