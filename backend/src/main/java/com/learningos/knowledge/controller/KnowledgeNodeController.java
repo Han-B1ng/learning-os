@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -96,6 +97,16 @@ public class KnowledgeNodeController {
             @Valid @RequestBody RestoreKnowledgeNodeRequest request
     ) {
         return knowledgeNodeService.restoreNode(workspaceId, nodeId, request);
+    }
+
+    @Operation(summary = "Permanently delete a trashed knowledge node subtree together with its tasks and links")
+    @DeleteMapping("/nodes/{nodeId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void permanentlyDeleteNode(
+            @PathVariable UUID workspaceId,
+            @PathVariable UUID nodeId
+    ) {
+        knowledgeNodeService.permanentlyDeleteNode(workspaceId, nodeId);
     }
 
     @Operation(summary = "Aggregate explicit links and [[NodeName]] mentions referencing this knowledge node")

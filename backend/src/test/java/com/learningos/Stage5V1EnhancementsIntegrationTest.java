@@ -518,8 +518,124 @@ class Stage5V1EnhancementsIntegrationTest extends AbstractPostgresIntegrationTes
         mockMvc.perform(get("/api/v1/workspaces/{ws}/views", otherWs)).andExpect(status().isNotFound());
         mockMvc.perform(get("/api/v1/workspaces/{ws}/templates", otherWs)).andExpect(status().isNotFound());
         mockMvc.perform(get("/api/v1/workspaces/{ws}/resources", otherWs)).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/workspaces/{ws}/trash", otherWs)).andExpect(status().isNotFound());
+        mockMvc.perform(delete("/api/v1/workspaces/{ws}/nodes/{n}", otherWs, otherNode)).andExpect(status().isNotFound());
         mockMvc.perform(get("/api/v1/workspaces/{ws}/nodes/{n}/local-graph", otherWs, otherNode)).andExpect(status().isNotFound());
         mockMvc.perform(get("/api/v1/workspaces/{ws}/nodes/{n}/backlinks", otherWs, otherNode)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void workspaceTrashViewAndPermanentNodeDeleteWork() throws Exception {
+        UUID ws = createWorkspace("Trash WS", "TRH");
+        UUID activeNode = createNode(ws, null, "ActiveNode", null);
+        UUID parentNode = createNode(ws, null, "ParentNode", null);
+        UUID childNode = createNode(ws, parentNode, "ChildNode", null);
+
+        // Create tasks: main + subtask under ChildNode, standalone task under ActiveNode, and an Inbox task
+        JsonNode childTask = createTask(ws, childNode, "Child Task");
+        UUID childTaskId = UUID.fromString(childTask.get("id").asText());
+        mockMvc.perform(post("/api/v1/workspaces/{ws}/tasks", ws)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "parentTaskId", childTaskId,
+                                "title", "Child Subtask"
+                        ))))
+                .andExpect(status().isCreated());
+        JsonNode activeNodeTask = createTask(ws, activeNode, "Standalone Trashed Task");
+        JsonNode inboxTask = captureInbox(ws, "Inbox Trashed Task", null);
+
+        // Attach a knowledge_link and an external_resource to ChildNode to confirm cascade cleanup
+        mockMvc.perform(post("/api/v1/workspaces/{ws}/links", ws)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "sourceNodeId", activeNode,
+                                "targetNodeId", childNode
+                        ))))
+                .andExpect(status().isCreated());
+        mockMvc.perform(post("/api/v1/workspaces/{ws}/resources", ws)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "nodeId", childNode,
+                                "title", "Ref Doc",
+                                "url", "https://example.com/ref"
+                        ))))
+                .andExpect(status().isCreated());
+
+        // 1. Permanent delete on an active node must fail with 409 CONFLICT
+        mockMvc.perform(delete("/api/v1/workspaces/{ws}/nodes/{nodeId}", ws, parentNode))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONFLICT"));
+
+        // 2. Trash ParentNode subtree, ActiveNode's standalone task, and Inbox task
+        mockMvc.perform(post("/api/v1/workspaces/{ws}/nodes/{nodeId}/trash", ws, parentNode)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":0}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/workspaces/{ws}/tasks/{taskId}/trash", ws, activeNodeTask.get("id").asText())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":" + activeNodeTask.get("version").asLong() + "}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/workspaces/{ws}/tasks/{taskId}/trash", ws, inboxTask.get("id").asText())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":" + inboxTask.get("version").asLong() + "}"))
+                .andExpect(status().isOk());
+
+        // 3. GET /trash returns trashedNodes & trashedTasks with accurate active flags
+        MvcResult trashRes = mockMvc.perform(get("/api/v1/workspaces/{ws}/trash", ws))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.workspaceId").value(ws.toString()))
+                .andReturn();
+        JsonNode trash = objectMapper.readTree(trashRes.getResponse().getContentAsString());
+
+        JsonNode trashedNodes = trash.get("trashedNodes");
+        assertThat(trashedNodes.size()).isEqualTo(2);
+        Map<String, JsonNode> nodeMap = new java.util.HashMap<>();
+        for (JsonNode n : trashedNodes) {
+            nodeMap.put(n.get("id").asText(), n);
+        }
+        assertThat(nodeMap.get(parentNode.toString()).get("parentActive").asBoolean()).isTrue();
+        assertThat(nodeMap.get(parentNode.toString()).get("parentId").isNull()).isTrue();
+        assertThat(nodeMap.get(childNode.toString()).get("parentActive").asBoolean()).isFalse();
+        assertThat(nodeMap.get(childNode.toString()).get("parentId").asText()).isEqualTo(parentNode.toString());
+
+        JsonNode trashedTasks = trash.get("trashedTasks");
+        assertThat(trashedTasks.size()).isEqualTo(4);
+        Map<String, JsonNode> taskMap = new java.util.HashMap<>();
+        for (JsonNode t : trashedTasks) {
+            taskMap.put(t.get("id").asText(), t);
+        }
+        JsonNode childTaskItem = taskMap.get(childTaskId.toString());
+        assertThat(childTaskItem.get("taskKey").asText()).startsWith("TRH-");
+        assertThat(childTaskItem.get("primaryNodeId").asText()).isEqualTo(childNode.toString());
+        assertThat(childTaskItem.get("primaryNodeName").asText()).isEqualTo("ChildNode");
+        assertThat(childTaskItem.get("primaryNodeActive").asBoolean()).isFalse();
+
+        JsonNode activeNodeTaskItem = taskMap.get(activeNodeTask.get("id").asText());
+        assertThat(activeNodeTaskItem.get("primaryNodeId").asText()).isEqualTo(activeNode.toString());
+        assertThat(activeNodeTaskItem.get("primaryNodeName").asText()).isEqualTo("ActiveNode");
+        assertThat(activeNodeTaskItem.get("primaryNodeActive").asBoolean()).isTrue();
+
+        JsonNode inboxTaskItem = taskMap.get(inboxTask.get("id").asText());
+        assertThat(inboxTaskItem.get("primaryNodeId").isNull()).isTrue();
+        assertThat(inboxTaskItem.get("primaryNodeName").isNull()).isTrue();
+        assertThat(inboxTaskItem.get("primaryNodeActive").asBoolean()).isTrue();
+
+        // 4. Permanently delete ParentNode subtree -> 204 NO CONTENT
+        mockMvc.perform(delete("/api/v1/workspaces/{ws}/nodes/{nodeId}", ws, parentNode))
+                .andExpect(status().isNoContent());
+
+        // Second delete returns 404 NOT FOUND
+        mockMvc.perform(delete("/api/v1/workspaces/{ws}/nodes/{nodeId}", ws, parentNode))
+                .andExpect(status().isNotFound());
+
+        // GET /trash now has 0 trashedNodes and only the 2 unrelated trashedTasks (ActiveNode task + Inbox task)
+        MvcResult afterTrashRes = mockMvc.perform(get("/api/v1/workspaces/{ws}/trash", ws))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trashedNodes.length()").value(0))
+                .andExpect(jsonPath("$.trashedTasks.length()").value(2))
+                .andReturn();
+        assertThat(extractField(objectMapper.readTree(afterTrashRes.getResponse().getContentAsString()).get("trashedTasks"), "id"))
+                .containsExactlyInAnyOrder(activeNodeTask.get("id").asText(), inboxTask.get("id").asText());
     }
 
     private UUID createWorkspace(String name, String issuePrefix) throws Exception {

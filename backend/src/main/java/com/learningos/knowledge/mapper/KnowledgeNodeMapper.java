@@ -2,6 +2,7 @@ package com.learningos.knowledge.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.learningos.knowledge.entity.KnowledgeNodeEntity;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -252,5 +253,55 @@ public interface KnowledgeNodeMapper extends BaseMapper<KnowledgeNodeEntity> {
             @Param("workspaceId") UUID workspaceId,
             @Param("nodeIds") List<UUID> nodeIds,
             @Param("restoredAt") Instant restoredAt
+    );
+
+    @Select("""
+            WITH RECURSIVE subtree AS (
+                SELECT id
+                FROM knowledge_nodes
+                WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+                  AND id = #{rootNodeId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+                UNION ALL
+                SELECT child.id
+                FROM knowledge_nodes child
+                INNER JOIN subtree s ON child.parent_id = s.id
+                WHERE child.workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+            )
+            SELECT id FROM subtree
+            """)
+    List<UUID> findAllSubtreeNodeIds(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("rootNodeId") UUID rootNodeId
+    );
+
+    @Update("""
+            <script>
+            UPDATE knowledge_nodes
+            SET parent_id = NULL
+            WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND id IN
+              <foreach item="nid" collection="nodeIds" open="(" separator="," close=")">
+                  #{nid, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              </foreach>
+            </script>
+            """)
+    int clearParentForNodes(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("nodeIds") List<UUID> nodeIds
+    );
+
+    @Delete("""
+            <script>
+            DELETE FROM knowledge_nodes
+            WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND id IN
+              <foreach item="nid" collection="nodeIds" open="(" separator="," close=")">
+                  #{nid, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              </foreach>
+            </script>
+            """)
+    int deleteNodesByIdsPermanent(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("nodeIds") List<UUID> nodeIds
     );
 }

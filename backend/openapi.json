@@ -1436,6 +1436,70 @@
         "required" : [ "version" ],
         "type" : "object"
       },
+      "TrashedNodeItem" : {
+        "description" : "A knowledge node currently in Trash",
+        "properties" : {
+          "deletedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "parentActive" : {
+            "description" : "True if parentId is null or the original parent node is active; false if original parent is also in Trash",
+            "type" : "boolean"
+          },
+          "parentId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "TrashedTaskItem" : {
+        "description" : "A task currently in Trash",
+        "properties" : {
+          "deletedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "primaryNodeActive" : {
+            "description" : "True if Inbox task (primaryNodeId is null) or its original primary node is active; false if primary node is also in Trash",
+            "type" : "boolean"
+          },
+          "primaryNodeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "primaryNodeName" : {
+            "type" : "string"
+          },
+          "taskKey" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "UpdateKnowledgeNodeRequest" : {
         "description" : "Request payload for updating node metadata, favorite flag, pinned graph coordinates, or sibling sort order",
         "properties" : {
@@ -1683,6 +1747,28 @@
           "version" : {
             "format" : "int64",
             "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "WorkspaceTrashResponse" : {
+        "description" : "Aggregated Trash contents (trashed knowledge nodes and trashed tasks) for a workspace",
+        "properties" : {
+          "trashedNodes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TrashedNodeItem"
+            },
+            "type" : "array"
+          },
+          "trashedTasks" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TrashedTaskItem"
+            },
+            "type" : "array"
+          },
+          "workspaceId" : {
+            "format" : "uuid",
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -2143,6 +2229,33 @@
       }
     },
     "/api/v1/workspaces/{workspaceId}/nodes/{nodeId}" : {
+      "delete" : {
+        "operationId" : "permanentlyDeleteNode",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "nodeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Permanently delete a trashed knowledge node subtree together with its tasks and links",
+        "tags" : [ "Knowledge Tree" ]
+      },
       "patch" : {
         "operationId" : "updateNode",
         "parameters" : [ {
@@ -3348,6 +3461,34 @@
         "tags" : [ "Task Templates" ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/trash" : {
+      "get" : {
+        "operationId" : "getWorkspaceTrash",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WorkspaceTrashResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "List all trashed knowledge nodes and tasks in a workspace with parent/node active flags",
+        "tags" : [ "Trash" ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/tree" : {
       "get" : {
         "operationId" : "getTree",
@@ -3591,6 +3732,9 @@
   }, {
     "description" : "Workspace-level quick capture for unassigned tasks",
     "name" : "Inbox"
+  }, {
+    "description" : "Workspace Trash listing for trashed knowledge nodes and tasks",
+    "name" : "Trash"
   }, {
     "description" : "Workspace activity history",
     "name" : "Activity"

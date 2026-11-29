@@ -13,4 +13,6 @@ public interface TaskNodeCascadeApi {
     int trashActiveTasksInNodes(UUID workspaceId, List<UUID> nodeIds, Instant deletedAt);
 
     int restoreTrashedTasksInNodes(UUID workspaceId, List<UUID> nodeIds, Instant restoredAt);
+
+    int permanentlyDeleteTasksInNodes(UUID workspaceId, List<UUID> nodeIds);
 }

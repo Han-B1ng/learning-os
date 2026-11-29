@@ -307,6 +307,36 @@ public class KnowledgeNodeService implements KnowledgeNodeAccessApi {
         return toNodeResponse(knowledgeNodeMapper.findActiveByIdAndWorkspace(nodeId, workspaceId));
     }
 
+    @Transactional
+    public void permanentlyDeleteNode(UUID workspaceId, UUID nodeId) {
+        CurrentUser user = currentUserProvider.requireCurrentUser();
+        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+
+        knowledgeNodeMapper.acquireWorkspaceMoveLock(computeWorkspaceLockKey(workspaceId));
+
+        KnowledgeNodeEntity target = knowledgeNodeMapper.findAnyByIdAndWorkspace(nodeId, workspaceId);
+        if (target == null) {
+            throw new ResourceNotFoundException("Knowledge node not found");
+        }
+        if (target.getDeletedAt() == null) {
+            throw new ConflictException("Knowledge node must be in Trash before permanent deletion");
+        }
+
+        List<UUID> subtreeIds = knowledgeNodeMapper.findAllSubtreeNodeIds(workspaceId, nodeId);
+        int deletedTasks = taskNodeCascadeApi.permanentlyDeleteTasksInNodes(workspaceId, subtreeIds);
+        knowledgeNodeMapper.clearParentForNodes(workspaceId, subtreeIds);
+        int deletedNodes = knowledgeNodeMapper.deleteNodesByIdsPermanent(workspaceId, subtreeIds);
+
+        activityLogApi.recordUserRestActivity(
+                workspaceId,
+                user.id(),
+                "knowledge_node.permanently_deleted",
+                "knowledge_node",
+                nodeId,
+                Map.of("name", target.getName(), "deletedNodes", deletedNodes, "deletedTasks", deletedTasks)
+        );
+    }
+
     @Override
     public void requireActiveNodeInWorkspace(UUID nodeId, UUID workspaceId) {
         if (!isActiveNodeInWorkspace(nodeId, workspaceId)) {

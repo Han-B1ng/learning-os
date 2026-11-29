@@ -35,4 +35,15 @@ public class TaskNodeCascadeServiceImpl implements TaskNodeCascadeApi {
         }
         return taskMapper.restoreTrashedTasksInNodes(workspaceId, nodeIds, restoredAt);
     }
+
+    @Override
+    @Transactional
+    public int permanentlyDeleteTasksInNodes(UUID workspaceId, List<UUID> nodeIds) {
+        if (nodeIds == null || nodeIds.isEmpty()) {
+            return 0;
+        }
+        int deletedSubtasks = taskMapper.deleteSubtasksInNodesPermanent(workspaceId, nodeIds);
+        int deletedTasks = taskMapper.deleteTasksInNodesPermanent(workspaceId, nodeIds);
+        return deletedSubtasks + deletedTasks;
+    }
 }

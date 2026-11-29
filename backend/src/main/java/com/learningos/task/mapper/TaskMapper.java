@@ -406,4 +406,35 @@ public interface TaskMapper extends BaseMapper<TaskEntity> {
             @Param("nodeIds") List<UUID> nodeIds,
             @Param("restoredAt") Instant restoredAt
     );
+
+    @Delete("""
+            <script>
+            DELETE FROM tasks
+            WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND parent_task_id IS NOT NULL
+              AND node_id IN
+              <foreach item="nid" collection="nodeIds" open="(" separator="," close=")">
+                  #{nid, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              </foreach>
+            </script>
+            """)
+    int deleteSubtasksInNodesPermanent(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("nodeIds") List<UUID> nodeIds
+    );
+
+    @Delete("""
+            <script>
+            DELETE FROM tasks
+            WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND node_id IN
+              <foreach item="nid" collection="nodeIds" open="(" separator="," close=")">
+                  #{nid, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              </foreach>
+            </script>
+            """)
+    int deleteTasksInNodesPermanent(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("nodeIds") List<UUID> nodeIds
+    );
 }

@@ -53,6 +53,8 @@ class OpenApiExportIntegrationTest extends AbstractPostgresIntegrationTest {
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/nodes")).isTrue();
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/tree")).isTrue();
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/nodes/{nodeId}")).isTrue();
+        assertThat(paths.get("/api/v1/workspaces/{workspaceId}/nodes/{nodeId}").has("delete")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/trash")).isTrue();
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/nodes/{nodeId}/move")).isTrue();
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/inbox")).isTrue();
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/statuses")).isTrue();
