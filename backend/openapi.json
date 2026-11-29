@@ -14,6 +14,11 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "aiConnectionId" : {
+            "description" : "AI connection ID when performed via MCP; null for regular user REST actions",
+            "format" : "uuid",
+            "type" : "string"
+          },
           "createdAt" : {
             "format" : "date-time",
             "type" : "string"
@@ -57,6 +62,117 @@
           },
           "nextCursor" : {
             "description" : "Opaque cursor to fetch the next page; null when no more items",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "AiConnectionResponse" : {
+        "description" : "AI Connection metadata (never exposes plaintext token or SHA-256 hash)",
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "expiresAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "lastUsedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "permissions" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "provider" : {
+            "type" : "string"
+          },
+          "revokedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "tokenPrefix" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "workspaceIds" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "CreateAiConnectionRequest" : {
+        "description" : "Request payload for creating an independent AI Connection",
+        "properties" : {
+          "expiresAt" : {
+            "description" : "Optional token expiration timestamp (UTC)",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "name" : {
+            "description" : "Human-readable connection name",
+            "example" : "ChatGPT Study Assistant",
+            "maxLength" : 120,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "permissions" : {
+            "description" : "Non-empty set of granted permissions (allowed: read, capture, write, organize)",
+            "example" : [ "read", "capture" ],
+            "items" : {
+              "type" : "string"
+            },
+            "minItems" : 1,
+            "type" : "array",
+            "uniqueItems" : true
+          },
+          "provider" : {
+            "description" : "External AI provider identifier",
+            "example" : "chatgpt",
+            "maxLength" : 64,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "workspaceIds" : {
+            "description" : "Non-empty set of active workspace IDs owned by the current user to authorize",
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "minItems" : 1,
+            "type" : "array",
+            "uniqueItems" : true
+          }
+        },
+        "required" : [ "name", "permissions", "provider", "workspaceIds" ],
+        "type" : "object"
+      },
+      "CreateAiConnectionResponse" : {
+        "description" : "Response returned once when creating an AI Connection; plainTextToken is never shown again",
+        "properties" : {
+          "connection" : {
+            "$ref" : "#/components/schemas/AiConnectionResponse"
+          },
+          "plainTextToken" : {
+            "description" : "One-time plaintext Bearer token (los_mcp_...). Store securely; cannot be retrieved later.",
             "type" : "string"
           }
         },
@@ -321,6 +437,7 @@
         },
         "type" : "object"
       },
+      "JsonNode" : { },
       "KnowledgeLinkResponse" : {
         "description" : "Intra-workspace reference link between two knowledge nodes",
         "properties" : {
@@ -892,6 +1009,83 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
+    "/api/v1/ai-connections" : {
+      "get" : {
+        "operationId" : "listConnections",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/AiConnectionResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "List AI Connections owned by the current user (never exposes token or hash)",
+        "tags" : [ "AI Connections" ]
+      },
+      "post" : {
+        "operationId" : "createConnection",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateAiConnectionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CreateAiConnectionResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Create an AI Connection with scoped workspaces and permissions (returns plaintext token once)",
+        "tags" : [ "AI Connections" ]
+      }
+    },
+    "/api/v1/ai-connections/{connectionId}/revoke" : {
+      "post" : {
+        "operationId" : "revokeConnection",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "connectionId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AiConnectionResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Immediately revoke an AI Connection (idempotent)",
+        "tags" : [ "AI Connections" ]
+      }
+    },
     "/api/v1/health" : {
       "get" : {
         "operationId" : "health",
@@ -2042,6 +2236,43 @@
         "summary" : "Fetch the complete active knowledge tree for a workspace",
         "tags" : [ "Knowledge Tree" ]
       }
+    },
+    "/mcp" : {
+      "post" : {
+        "operationId" : "handleMcpRequest",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "Authorization",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/JsonNode"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "additionalProperties" : { },
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Handle an MCP Streamable HTTP JSON-RPC 2.0 request (requires AI Connection Bearer token)",
+        "tags" : [ "MCP" ]
+      }
     }
   },
   "servers" : [ {
@@ -2075,5 +2306,11 @@
   }, {
     "description" : "Tasks, single-level subtasks, node organization, secondary links, and lifecycle",
     "name" : "Tasks"
+  }, {
+    "description" : "User-managed independent revocable AI connections for MCP",
+    "name" : "AI Connections"
+  }, {
+    "description" : "MCP Streamable HTTP (JSON-RPC 2.0) endpoint for external AI connections",
+    "name" : "MCP"
   } ]
 }

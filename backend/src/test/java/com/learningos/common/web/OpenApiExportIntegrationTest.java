@@ -72,6 +72,9 @@ class OpenApiExportIntegrationTest extends AbstractPostgresIntegrationTest {
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/links/{linkId}")).isTrue();
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/graph")).isTrue();
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/activities")).isTrue();
+        assertThat(paths.has("/api/v1/ai-connections")).isTrue();
+        assertThat(paths.has("/api/v1/ai-connections/{connectionId}/revoke")).isTrue();
+        assertThat(paths.has("/mcp")).isTrue();
 
         Path outputPath = resolveBackendOpenApiPath();
         Files.writeString(outputPath, formatted, StandardCharsets.UTF_8);

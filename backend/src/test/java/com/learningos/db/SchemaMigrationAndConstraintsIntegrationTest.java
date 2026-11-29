@@ -31,13 +31,15 @@ class SchemaMigrationAndConstraintsIntegrationTest extends AbstractPostgresInteg
     @Test
     void flywayAppliesAllMigrationsCleanlyOnEmptyDatabase() {
         MigrationInfo[] applied = flyway.info().applied();
-        assertThat(applied).hasSize(3);
+        assertThat(applied).hasSize(4);
         assertThat(applied[0].getVersion().getVersion()).isEqualTo("001");
         assertThat(applied[0].getState().isApplied()).isTrue();
         assertThat(applied[1].getVersion().getVersion()).isEqualTo("002");
         assertThat(applied[1].getState().isApplied()).isTrue();
         assertThat(applied[2].getVersion().getVersion()).isEqualTo("003");
         assertThat(applied[2].getState().isApplied()).isTrue();
+        assertThat(applied[3].getVersion().getVersion()).isEqualTo("004");
+        assertThat(applied[3].getState().isApplied()).isTrue();
 
         List<String> tables = jdbcTemplate.queryForList(
                 """
@@ -57,6 +59,8 @@ class SchemaMigrationAndConstraintsIntegrationTest extends AbstractPostgresInteg
                 "knowledge_links",
                 "task_knowledge_links",
                 "activity_logs",
+                "ai_connections",
+                "ai_connection_workspaces",
                 "flyway_schema_history"
         );
     }

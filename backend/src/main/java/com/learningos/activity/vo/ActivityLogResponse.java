@@ -11,6 +11,8 @@ public record ActivityLogResponse(
         UUID id,
         UUID workspaceId,
         UUID actorUserId,
+        @Schema(description = "AI connection ID when performed via MCP; null for regular user REST actions", nullable = true)
+        UUID aiConnectionId,
         String actorType,
         String source,
         String action,

@@ -21,6 +21,8 @@ public class ActivityLogEntity {
 
     private UUID actorUserId;
 
+    private UUID aiConnectionId;
+
     private String actorType;
 
     private String source;
@@ -59,6 +61,14 @@ public class ActivityLogEntity {
 
     public void setActorUserId(UUID actorUserId) {
         this.actorUserId = actorUserId;
+    }
+
+    public UUID getAiConnectionId() {
+        return aiConnectionId;
+    }
+
+    public void setAiConnectionId(UUID aiConnectionId) {
+        this.aiConnectionId = aiConnectionId;
     }
 
     public String getActorType() {

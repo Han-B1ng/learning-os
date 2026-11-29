@@ -2,8 +2,11 @@ package com.learningos.identity.api;
 
 import com.learningos.common.identity.CurrentUser;
 
+import java.util.Optional;
+import java.util.UUID;
+
 /**
- * Public interface of the identity module for ensuring authenticated users exist in {@code users}.
+ * Public interface of the identity module for ensuring and looking up users in {@code users}.
  */
 public interface UserIdentityApi {
 
@@ -11,4 +14,9 @@ public interface UserIdentityApi {
      * Idempotently ensures a row exists in {@code users} for the given authenticated user.
      */
     void ensureUserExists(CurrentUser currentUser);
+
+    /**
+     * Loads a user by ID for reconstructing owner context during AI Connection authentication.
+     */
+    Optional<CurrentUser> findById(UUID userId);
 }

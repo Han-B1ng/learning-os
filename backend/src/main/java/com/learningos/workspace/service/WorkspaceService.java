@@ -3,6 +3,7 @@ package com.learningos.workspace.service;
 import com.learningos.activity.api.ActivityLogApi;
 import com.learningos.common.identity.CurrentUser;
 import com.learningos.common.identity.CurrentUserProvider;
+import com.learningos.common.identity.RequestActorContext;
 import com.learningos.common.web.ConflictException;
 import com.learningos.common.web.ResourceNotFoundException;
 import com.learningos.identity.api.UserIdentityApi;
@@ -71,6 +72,9 @@ public class WorkspaceService implements WorkspaceAccessApi {
     public List<WorkspaceResponse> listWorkspaces() {
         CurrentUser user = currentUserProvider.requireCurrentUser();
         return workspaceMapper.findActiveByOwner(user.id()).stream()
+                .filter(ws -> RequestActorContext.get()
+                        .map(actor -> actor.isWorkspaceAllowed(ws.getId()))
+                        .orElse(true))
                 .map(this::toResponse)
                 .toList();
     }
@@ -118,6 +122,11 @@ public class WorkspaceService implements WorkspaceAccessApi {
 
     @Override
     public void requireOwnedWorkspace(UUID workspaceId, UUID userId) {
+        RequestActorContext.get().ifPresent(actor -> {
+            if (!actor.isWorkspaceAllowed(workspaceId)) {
+                throw new ResourceNotFoundException("Workspace not found");
+            }
+        });
         WorkspaceEntity existing = workspaceMapper.findActiveByIdAndOwner(workspaceId, userId);
         if (existing == null) {
             throw new ResourceNotFoundException("Workspace not found");

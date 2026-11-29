@@ -76,6 +76,7 @@ public class ActivityService {
                 entity.getId(),
                 entity.getWorkspaceId(),
                 entity.getActorUserId(),
+                entity.getAiConnectionId(),
                 entity.getActorType(),
                 entity.getSource(),
                 entity.getAction(),
