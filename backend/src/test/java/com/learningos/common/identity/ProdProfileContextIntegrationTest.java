@@ -86,5 +86,9 @@ class ProdProfileContextIntegrationTest extends AbstractPostgresIntegrationTest 
                         .content("{\"title\":\"Should fail 401\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
+        // Springdoc OpenAPI docs must not be publicly exposed in prod
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isNotFound());
     }
 }
