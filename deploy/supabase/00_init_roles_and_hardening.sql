@@ -85,7 +85,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE learning_os_migrator IN SCHEMA public
 
 COMMIT;
 
--- 第 3 段：Flyway 应用 V001、V002 后，以 learning_os_migrator 执行。
+-- 第 3 段：Flyway 完成初始或增量迁移后，以 learning_os_migrator 执行。
 BEGIN;
 
 DO $$
@@ -96,9 +96,13 @@ BEGIN
         RAISE EXCEPTION 'Run section 3 as learning_os_migrator after Flyway';
     END IF;
 
-    FOREACH table_name IN ARRAY ARRAY[
-        'users', 'workspaces', 'knowledge_nodes', 'workflow_statuses', 'tasks'
-    ]
+    FOR table_name IN
+        SELECT tablename
+        FROM pg_catalog.pg_tables
+        WHERE schemaname = 'public'
+          AND tableowner = 'learning_os_migrator'
+          AND tablename <> 'flyway_schema_history'
+        ORDER BY tablename
     LOOP
         EXECUTE format(
             'REVOKE ALL ON TABLE public.%I FROM learning_os_app, anon, authenticated, PUBLIC',
