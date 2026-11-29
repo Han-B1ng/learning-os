@@ -4,7 +4,7 @@ status: CONFIRMED
 scope: architecture
 read_when: ["vue-development","server-cache","realtime-updates"]
 requires: ["ARCHITECTURE-TECH-STACK","DOMAIN-GRAPH"]
-decisions: ["DEC-014","DEC-016","DEC-026"]
+decisions: ["DEC-014","DEC-016","DEC-026","DEC-031"]
 ---
 
 # Web 前端架构
@@ -15,7 +15,7 @@ Axios 承担 HTTP，Pinia 保存客户端界面和偏好，TanStack Vue Query �
 
 ## 客户端计算
 
-G6 封装为可替换的图谱适配组件。布局、视觉大小/颜色映射、动画、缩放拖动、表单即时校验、Markdown 安全渲染、图表和局部预览优先在客户端。局部筛选和排序只作用于已加载、获授权的数据；服务端提供必要的权威统计。视觉计算不得更改业务统计含义。布局坐标默认无需上传。
+G6 封装为可替换的图谱适配组件。布局、视觉大小/颜色映射、动画、缩放拖动、表单即时校验、Markdown 安全渲染、图表和局部预览优先在客户端。局部筛选和排序只作用于已加载、获授权的数据；服务端提供必要的权威统计。视觉计算不得更改业务统计含义。用户主动 Pin 固定节点时持久化坐标，其余采用客户端布局与缩放 LOD 降噪。坚持 Vue Query 乐观更新、长列表虚拟滚动与纯 Markdown 轻量双链，明确不引入 IndexedDB 离线双向同步引擎与重型富文本块编辑器。
 
 ## 待定项
 

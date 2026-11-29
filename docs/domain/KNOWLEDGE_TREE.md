@@ -4,7 +4,7 @@ status: CONFIRMED
 scope: domain
 read_when: ["knowledge-tree","node-relations"]
 requires: ["DOMAIN-WORKSPACE"]
-decisions: ["DEC-009","DEC-024","DEC-025","DEC-030"]
+decisions: ["DEC-009","DEC-024","DEC-025","DEC-030","DEC-031"]
 ---
 
 # 学习知识树
@@ -17,7 +17,7 @@ Root 下的方向、板块和子板块统一为 Knowledge Node，由用户任意
 
 ## 编辑与未决问题
 
-- **PROPOSED** 名称、说明、图标、排序、配置覆盖、时间戳等属性。创建、重命名、移动、排序、归档、恢复、确认删除与引用是操作方向。
+- **CONFIRMED** 节点支持星标收藏（`is_favorite`）、可选图谱固定坐标（`pinned_x`/`pinned_y`）及反向链接（Backlinks）汇总。**PROPOSED** 配置覆盖等扩展属性。创建、重命名、移动、排序、归档、恢复、确认删除与引用是操作方向。
 - **CONFIRMED** 根节点不持久化：顶层节点 `parent_id` 为空，Workspace 即逻辑根。任务可挂在任意节点，节点可同时拥有子节点和任务。Inbox 自成空间级入口，不使用根存放杂项。
 - **TO_VERIFY** 移动和删除子树对任务、工作流和引用的影响，包含失败回滚及并发环路校验。
 
