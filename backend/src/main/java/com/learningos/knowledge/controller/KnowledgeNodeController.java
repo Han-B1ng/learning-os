@@ -5,9 +5,11 @@ import com.learningos.knowledge.dto.MoveKnowledgeNodeRequest;
 import com.learningos.knowledge.dto.NodeVersionRequest;
 import com.learningos.knowledge.dto.RestoreKnowledgeNodeRequest;
 import com.learningos.knowledge.dto.UpdateKnowledgeNodeRequest;
+import com.learningos.knowledge.service.KnowledgeBacklinkService;
 import com.learningos.knowledge.service.KnowledgeNodeService;
 import com.learningos.knowledge.vo.KnowledgeNodeResponse;
 import com.learningos.knowledge.vo.KnowledgeTreeNodeResponse;
+import com.learningos.knowledge.vo.NodeBacklinksResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -30,9 +32,14 @@ import java.util.UUID;
 public class KnowledgeNodeController {
 
     private final KnowledgeNodeService knowledgeNodeService;
+    private final KnowledgeBacklinkService knowledgeBacklinkService;
 
-    public KnowledgeNodeController(KnowledgeNodeService knowledgeNodeService) {
+    public KnowledgeNodeController(
+            KnowledgeNodeService knowledgeNodeService,
+            KnowledgeBacklinkService knowledgeBacklinkService
+    ) {
         this.knowledgeNodeService = knowledgeNodeService;
+        this.knowledgeBacklinkService = knowledgeBacklinkService;
     }
 
     @Operation(summary = "Create a knowledge node (top-level when parentId is null)")
@@ -89,5 +96,14 @@ public class KnowledgeNodeController {
             @Valid @RequestBody RestoreKnowledgeNodeRequest request
     ) {
         return knowledgeNodeService.restoreNode(workspaceId, nodeId, request);
+    }
+
+    @Operation(summary = "Aggregate explicit links and [[NodeName]] mentions referencing this knowledge node")
+    @GetMapping("/nodes/{nodeId}/backlinks")
+    public NodeBacklinksResponse getBacklinks(
+            @PathVariable UUID workspaceId,
+            @PathVariable UUID nodeId
+    ) {
+        return knowledgeBacklinkService.getBacklinks(workspaceId, nodeId);
     }
 }

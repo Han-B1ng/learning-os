@@ -6,6 +6,7 @@ import com.learningos.common.identity.CurrentUserProvider;
 import com.learningos.task.dto.CreateInboxTaskRequest;
 import com.learningos.task.entity.TaskEntity;
 import com.learningos.task.mapper.TaskMapper;
+import com.learningos.task.mapper.TaskViewRow;
 import com.learningos.task.vo.InboxTaskResponse;
 import com.learningos.workflow.api.WorkflowStatusApi;
 import com.learningos.workspace.api.WorkspaceAccessApi;
@@ -45,14 +46,19 @@ public class InboxService {
         workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
 
         UUID statusId = workflowStatusApi.resolveInboxStatusId(workspaceId);
+        WorkspaceAccessApi.AllocatedTaskNumber allocated = workspaceAccessApi.allocateNextTaskNumber(workspaceId);
+        String priority = TaskService.normalizePriority(request.priority());
 
         TaskEntity entity = new TaskEntity();
         entity.setWorkspaceId(workspaceId);
+        entity.setTaskNumber(allocated.taskNumber());
         entity.setNodeId(null);
         entity.setParentTaskId(null);
         entity.setTitle(request.title().trim());
         entity.setDescription(request.description());
         entity.setStatusId(statusId);
+        entity.setPriority(priority);
+        entity.setSnoozedUntil(request.snoozedUntil());
         entity.setCustomFields(Map.of());
         entity.setSort(0);
         entity.setVersion(0L);
@@ -64,33 +70,44 @@ public class InboxService {
                 "task.created",
                 "task",
                 entity.getId(),
-                Map.of("title", entity.getTitle(), "inbox", true)
+                Map.of("identifier", allocated.identifier(), "title", entity.getTitle(), "inbox", true)
         );
-        return toResponse(entity);
+        return toResponse(taskMapper.findTaskViewById(entity.getId(), workspaceId));
     }
 
-    public List<InboxTaskResponse> listInbox(UUID workspaceId) {
+    public List<InboxTaskResponse> listInbox(UUID workspaceId, boolean includeSnoozed, String priority) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
         workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        String normalizedPriority = priority != null && !priority.isBlank()
+                ? TaskService.normalizePriority(priority)
+                : null;
 
-        return taskMapper.findActiveInboxByWorkspace(workspaceId).stream()
+        return taskMapper.findActiveInboxViews(workspaceId, includeSnoozed, normalizedPriority).stream()
                 .map(this::toResponse)
                 .toList();
     }
 
-    private InboxTaskResponse toResponse(TaskEntity entity) {
+    private InboxTaskResponse toResponse(TaskViewRow row) {
         return new InboxTaskResponse(
-                entity.getId(),
-                entity.getWorkspaceId(),
-                entity.getNodeId(),
-                entity.getParentTaskId(),
-                entity.getTitle(),
-                entity.getDescription(),
-                entity.getStatusId(),
-                entity.getSort(),
-                entity.getVersion(),
-                entity.getCreatedAt(),
-                entity.getUpdatedAt()
+                row.getId(),
+                row.getWorkspaceId(),
+                row.getTaskNumber(),
+                row.identifier(),
+                row.getNodeId(),
+                row.getNodeName(),
+                row.getParentTaskId(),
+                row.getTitle(),
+                row.getDescription(),
+                row.getStatusId(),
+                row.getPriority(),
+                row.getStartDate(),
+                row.getDueDate(),
+                row.getSnoozedUntil(),
+                row.isBlocked(),
+                row.getSort(),
+                row.getVersion(),
+                row.getCreatedAt(),
+                row.getUpdatedAt()
         );
     }
 }

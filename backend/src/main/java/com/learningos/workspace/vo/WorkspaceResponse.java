@@ -10,6 +10,7 @@ public record WorkspaceResponse(
         UUID id,
         String name,
         String icon,
+        String issuePrefix,
         Long version,
         Instant createdAt,
         Instant updatedAt

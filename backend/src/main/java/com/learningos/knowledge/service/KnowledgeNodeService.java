@@ -70,6 +70,7 @@ public class KnowledgeNodeService implements KnowledgeNodeAccessApi {
         entity.setDescription(request.description());
         entity.setIcon(request.icon());
         entity.setSort(request.sort() != null ? request.sort() : 0);
+        entity.setIsFavorite(false);
         entity.setVersion(0L);
         knowledgeNodeMapper.insert(entity);
 
@@ -119,24 +120,31 @@ public class KnowledgeNodeService implements KnowledgeNodeAccessApi {
             throw new ConflictException("Knowledge node version conflict; please reload and retry");
         }
 
+        String name = existing.getName();
         if (request.name() != null) {
             String trimmed = request.name().trim();
             if (trimmed.isEmpty()) {
                 throw new IllegalArgumentException("Knowledge node name must not be blank");
             }
-            existing.setName(trimmed);
+            name = trimmed;
         }
-        if (request.description() != null) {
-            existing.setDescription(request.description());
-        }
-        if (request.icon() != null) {
-            existing.setIcon(request.icon());
-        }
-        if (request.sort() != null) {
-            existing.setSort(request.sort());
-        }
+        String description = request.description() != null ? request.description() : existing.getDescription();
+        String icon = request.icon() != null ? request.icon() : existing.getIcon();
+        int sort = request.sort() != null ? request.sort() : (existing.getSort() != null ? existing.getSort() : 0);
+        boolean isFavorite = request.isFavorite() != null
+                ? request.isFavorite()
+                : Boolean.TRUE.equals(existing.getIsFavorite());
+        Double pinnedX = Boolean.TRUE.equals(request.clearPin())
+                ? null
+                : (request.pinnedX() != null ? request.pinnedX() : existing.getPinnedX());
+        Double pinnedY = Boolean.TRUE.equals(request.clearPin())
+                ? null
+                : (request.pinnedY() != null ? request.pinnedY() : existing.getPinnedY());
 
-        int updatedRows = knowledgeNodeMapper.updateById(existing);
+        int updatedRows = knowledgeNodeMapper.updateNodeFieldsAtomic(
+                nodeId, workspaceId, name, description, icon, sort, isFavorite, pinnedX, pinnedY,
+                request.version(), Instant.now()
+        );
         if (updatedRows == 0) {
             throw new ConflictException("Knowledge node version conflict; please reload and retry");
         }
@@ -331,6 +339,9 @@ public class KnowledgeNodeService implements KnowledgeNodeAccessApi {
                 node.getDescription(),
                 node.getIcon(),
                 node.getSort(),
+                Boolean.TRUE.equals(node.getIsFavorite()),
+                node.getPinnedX(),
+                node.getPinnedY(),
                 node.getVersion(),
                 node.getCreatedAt(),
                 node.getUpdatedAt(),
@@ -347,6 +358,9 @@ public class KnowledgeNodeService implements KnowledgeNodeAccessApi {
                 entity.getDescription(),
                 entity.getIcon(),
                 entity.getSort(),
+                Boolean.TRUE.equals(entity.getIsFavorite()),
+                entity.getPinnedX(),
+                entity.getPinnedY(),
                 entity.getVersion(),
                 entity.getCreatedAt(),
                 entity.getUpdatedAt()

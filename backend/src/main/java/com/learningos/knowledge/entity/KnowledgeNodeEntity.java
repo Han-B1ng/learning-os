@@ -28,6 +28,12 @@ public class KnowledgeNodeEntity {
 
     private Integer sort;
 
+    private Boolean isFavorite;
+
+    private Double pinnedX;
+
+    private Double pinnedY;
+
     private Instant archivedAt;
 
     private Instant deletedAt;
@@ -95,6 +101,30 @@ public class KnowledgeNodeEntity {
 
     public void setSort(Integer sort) {
         this.sort = sort;
+    }
+
+    public Boolean getIsFavorite() {
+        return isFavorite;
+    }
+
+    public void setIsFavorite(Boolean isFavorite) {
+        this.isFavorite = isFavorite;
+    }
+
+    public Double getPinnedX() {
+        return pinnedX;
+    }
+
+    public void setPinnedX(Double pinnedX) {
+        this.pinnedX = pinnedX;
+    }
+
+    public Double getPinnedY() {
+        return pinnedY;
+    }
+
+    public void setPinnedY(Double pinnedY) {
+        this.pinnedY = pinnedY;
     }
 
     public Instant getArchivedAt() {

@@ -22,6 +22,10 @@ public class WorkspaceEntity {
 
     private String icon;
 
+    private String issuePrefix;
+
+    private Long nextTaskNumber;
+
     private Instant archivedAt;
 
     private Instant deletedAt;
@@ -65,6 +69,22 @@ public class WorkspaceEntity {
 
     public void setIcon(String icon) {
         this.icon = icon;
+    }
+
+    public String getIssuePrefix() {
+        return issuePrefix;
+    }
+
+    public void setIssuePrefix(String issuePrefix) {
+        this.issuePrefix = issuePrefix;
+    }
+
+    public Long getNextTaskNumber() {
+        return nextTaskNumber;
+    }
+
+    public void setNextTaskNumber(Long nextTaskNumber) {
+        this.nextTaskNumber = nextTaskNumber;
     }
 
     public Instant getArchivedAt() {

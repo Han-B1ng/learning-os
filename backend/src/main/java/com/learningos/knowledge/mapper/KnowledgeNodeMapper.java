@@ -22,7 +22,8 @@ public interface KnowledgeNodeMapper extends BaseMapper<KnowledgeNodeEntity> {
     Object acquireWorkspaceMoveLock(@Param("lockKey") long lockKey);
 
     @Select("""
-            SELECT id, workspace_id, parent_id, name, description, icon, sort, archived_at, deleted_at, version, created_at, updated_at
+            SELECT id, workspace_id, parent_id, name, description, icon, sort, is_favorite, pinned_x, pinned_y,
+                   archived_at, deleted_at, version, created_at, updated_at
             FROM knowledge_nodes
             WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
               AND deleted_at IS NULL
@@ -31,7 +32,8 @@ public interface KnowledgeNodeMapper extends BaseMapper<KnowledgeNodeEntity> {
     List<KnowledgeNodeEntity> findActiveByWorkspaceOrdered(@Param("workspaceId") UUID workspaceId);
 
     @Select("""
-            SELECT id, workspace_id, parent_id, name, description, icon, sort, archived_at, deleted_at, version, created_at, updated_at
+            SELECT id, workspace_id, parent_id, name, description, icon, sort, is_favorite, pinned_x, pinned_y,
+                   archived_at, deleted_at, version, created_at, updated_at
             FROM knowledge_nodes
             WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
               AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
@@ -43,7 +45,8 @@ public interface KnowledgeNodeMapper extends BaseMapper<KnowledgeNodeEntity> {
     );
 
     @Select("""
-            SELECT id, workspace_id, parent_id, name, description, icon, sort, archived_at, deleted_at, version, created_at, updated_at
+            SELECT id, workspace_id, parent_id, name, description, icon, sort, is_favorite, pinned_x, pinned_y,
+                   archived_at, deleted_at, version, created_at, updated_at
             FROM knowledge_nodes
             WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
               AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
@@ -55,7 +58,8 @@ public interface KnowledgeNodeMapper extends BaseMapper<KnowledgeNodeEntity> {
     );
 
     @Select("""
-            SELECT id, workspace_id, parent_id, name, description, icon, sort, archived_at, deleted_at, version, created_at, updated_at
+            SELECT id, workspace_id, parent_id, name, description, icon, sort, is_favorite, pinned_x, pinned_y,
+                   archived_at, deleted_at, version, created_at, updated_at
             FROM knowledge_nodes
             WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
               AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
@@ -63,6 +67,36 @@ public interface KnowledgeNodeMapper extends BaseMapper<KnowledgeNodeEntity> {
     KnowledgeNodeEntity findAnyByIdAndWorkspace(
             @Param("id") UUID id,
             @Param("workspaceId") UUID workspaceId
+    );
+
+    @Update("""
+            UPDATE knowledge_nodes
+            SET name = #{name},
+                description = #{description},
+                icon = #{icon},
+                sort = #{sort},
+                is_favorite = #{isFavorite},
+                pinned_x = #{pinnedX},
+                pinned_y = #{pinnedY},
+                version = version + 1,
+                updated_at = #{updatedAt}
+            WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND version = #{expectedVersion}
+              AND deleted_at IS NULL
+            """)
+    int updateNodeFieldsAtomic(
+            @Param("id") UUID id,
+            @Param("workspaceId") UUID workspaceId,
+            @Param("name") String name,
+            @Param("description") String description,
+            @Param("icon") String icon,
+            @Param("sort") int sort,
+            @Param("isFavorite") boolean isFavorite,
+            @Param("pinnedX") Double pinnedX,
+            @Param("pinnedY") Double pinnedY,
+            @Param("expectedVersion") long expectedVersion,
+            @Param("updatedAt") Instant updatedAt
     );
 
     /**

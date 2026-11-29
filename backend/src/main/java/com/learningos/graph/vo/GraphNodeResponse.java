@@ -11,6 +11,11 @@ public record GraphNodeResponse(
         String name,
         String icon,
         Integer sort,
+        boolean isFavorite,
+        @Schema(nullable = true)
+        Double pinnedX,
+        @Schema(nullable = true)
+        Double pinnedY,
         long effectiveTaskCount,
         long doneCount,
         long inProgressCount,

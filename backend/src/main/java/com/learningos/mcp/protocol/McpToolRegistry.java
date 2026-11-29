@@ -52,15 +52,31 @@ public final class McpToolRegistry {
                     schema(Map.of("workspaceId", uuidProp("Authorized workspace UUID")), List.of("workspaceId"))
             ),
             new ToolDefinition(
+                    "get_local_graph",
+                    "Get a 1-hop or 2-hop local knowledge graph neighborhood centered on a knowledge node.",
+                    Set.of("read"),
+                    schema(
+                            orderedMap(
+                                    "workspaceId", uuidProp("Authorized workspace UUID"),
+                                    "nodeId", uuidProp("Center knowledge node UUID"),
+                                    "depth", Map.of("type", "integer", "description", "Neighborhood hop depth (1 or 2, default 1)")
+                            ),
+                            List.of("workspaceId", "nodeId")
+                    )
+            ),
+            new ToolDefinition(
                     "search_tasks",
-                    "List active tasks in an authorized workspace with optional nodeId, statusId, includeInbox, and limit (default 20, max 50).",
+                    "List active tasks in an authorized workspace with optional nodeId, includeSubtree, statusId, priority, includeInbox, includeSnoozed, and limit (default 20, max 50).",
                     Set.of("read"),
                     schema(
                             orderedMap(
                                     "workspaceId", uuidProp("Authorized workspace UUID"),
                                     "nodeId", uuidProp("Optional knowledge node UUID filter"),
+                                    "includeSubtree", Map.of("type", "boolean", "description", "When nodeId is provided, include tasks in all descendant knowledge nodes (default false)"),
                                     "statusId", uuidProp("Optional workflow status UUID filter"),
+                                    "priority", Map.of("type", "string", "description", "Optional priority filter (urgent, high, medium, low, none)"),
                                     "includeInbox", Map.of("type", "boolean", "description", "Include unassigned Inbox tasks (default false)"),
+                                    "includeSnoozed", Map.of("type", "boolean", "description", "Include currently snoozed tasks (default false)"),
                                     "limit", Map.of("type", "integer", "description", "Max tasks returned (1..50, default 20)")
                             ),
                             List.of("workspaceId")
@@ -103,6 +119,10 @@ public final class McpToolRegistry {
                                     "title", Map.of("type", "string", "description", "Task title"),
                                     "description", Map.of("type", "string", "description", "Optional description"),
                                     "statusId", uuidProp("Optional workflow status UUID"),
+                                    "priority", Map.of("type", "string", "description", "Optional priority (urgent, high, medium, low, none)"),
+                                    "startDate", Map.of("type", "string", "format", "date", "description", "Optional planned start date (YYYY-MM-DD)"),
+                                    "dueDate", Map.of("type", "string", "format", "date", "description", "Optional due date (YYYY-MM-DD)"),
+                                    "snoozedUntil", Map.of("type", "string", "format", "date-time", "description", "Optional snooze-until UTC timestamp (ISO-8601)"),
                                     "sort", Map.of("type", "integer", "description", "Optional sort order")
                             ),
                             List.of("workspaceId", "title")
@@ -110,7 +130,7 @@ public final class McpToolRegistry {
             ),
             new ToolDefinition(
                     "update_task",
-                    "Update task title, description, statusId, or sort with optimistic locking (version required).",
+                    "Update task title, description, statusId, priority, dates, snooze, or sort with optimistic locking (version required).",
                     Set.of("write"),
                     schema(
                             orderedMap(
@@ -120,6 +140,11 @@ public final class McpToolRegistry {
                                     "title", Map.of("type", "string", "description", "Updated title"),
                                     "description", Map.of("type", "string", "description", "Updated description"),
                                     "statusId", uuidProp("Updated workflow status UUID"),
+                                    "priority", Map.of("type", "string", "description", "Updated priority (urgent, high, medium, low, none)"),
+                                    "startDate", Map.of("type", "string", "format", "date", "description", "Updated planned start date (YYYY-MM-DD)"),
+                                    "dueDate", Map.of("type", "string", "format", "date", "description", "Updated due date (YYYY-MM-DD)"),
+                                    "snoozedUntil", Map.of("type", "string", "format", "date-time", "description", "Updated snooze-until UTC timestamp (ISO-8601)"),
+                                    "clearSnooze", Map.of("type", "boolean", "description", "Set true to clear snoozedUntil"),
                                     "sort", Map.of("type", "integer", "description", "Updated sort order")
                             ),
                             List.of("workspaceId", "taskId", "version")

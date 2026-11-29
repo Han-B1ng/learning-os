@@ -7,6 +7,7 @@ import com.learningos.common.identity.RequestActorContext;
 import com.learningos.common.web.ConflictException;
 import com.learningos.common.web.ResourceNotFoundException;
 import com.learningos.identity.api.UserIdentityApi;
+import com.learningos.workflow.api.TaskTemplateApi;
 import com.learningos.workflow.api.WorkflowStatusApi;
 import com.learningos.workspace.api.WorkspaceAccessApi;
 import com.learningos.workspace.dto.CreateWorkspaceRequest;
@@ -18,16 +19,21 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 @Service
 public class WorkspaceService implements WorkspaceAccessApi {
 
+    private static final Pattern ISSUE_PREFIX_PATTERN = Pattern.compile("^[A-Z0-9]{2,12}$");
+
     private final CurrentUserProvider currentUserProvider;
     private final UserIdentityApi userIdentityApi;
     private final WorkflowStatusApi workflowStatusApi;
+    private final TaskTemplateApi taskTemplateApi;
     private final ActivityLogApi activityLogApi;
     private final WorkspaceMapper workspaceMapper;
 
@@ -35,12 +41,14 @@ public class WorkspaceService implements WorkspaceAccessApi {
             CurrentUserProvider currentUserProvider,
             UserIdentityApi userIdentityApi,
             WorkflowStatusApi workflowStatusApi,
+            TaskTemplateApi taskTemplateApi,
             ActivityLogApi activityLogApi,
             WorkspaceMapper workspaceMapper
     ) {
         this.currentUserProvider = currentUserProvider;
         this.userIdentityApi = userIdentityApi;
         this.workflowStatusApi = workflowStatusApi;
+        this.taskTemplateApi = taskTemplateApi;
         this.activityLogApi = activityLogApi;
         this.workspaceMapper = workspaceMapper;
     }
@@ -50,21 +58,26 @@ public class WorkspaceService implements WorkspaceAccessApi {
         CurrentUser user = currentUserProvider.requireCurrentUser();
         userIdentityApi.ensureUserExists(user);
 
+        String issuePrefix = normalizeIssuePrefix(request.issuePrefix());
+
         WorkspaceEntity entity = new WorkspaceEntity();
         entity.setOwnerUserId(user.id());
         entity.setName(request.name().trim());
         entity.setIcon(request.icon());
+        entity.setIssuePrefix(issuePrefix);
+        entity.setNextTaskNumber(1L);
         entity.setVersion(0L);
         workspaceMapper.insert(entity);
 
         workflowStatusApi.seedDefaultStatuses(entity.getId());
+        taskTemplateApi.seedDefaultTemplates(entity.getId());
         activityLogApi.recordUserRestActivity(
                 entity.getId(),
                 user.id(),
                 "workspace.created",
                 "workspace",
                 entity.getId(),
-                Map.of("name", entity.getName())
+                Map.of("name", entity.getName(), "issuePrefix", issuePrefix)
         );
         return toResponse(entity);
     }
@@ -133,11 +146,32 @@ public class WorkspaceService implements WorkspaceAccessApi {
         }
     }
 
+    @Override
+    public AllocatedTaskNumber allocateNextTaskNumber(UUID workspaceId) {
+        WorkspaceMapper.AllocatedTaskNumberRow row = workspaceMapper.allocateNextTaskNumber(workspaceId);
+        if (row == null) {
+            throw new ResourceNotFoundException("Workspace not found");
+        }
+        return new AllocatedTaskNumber(row.getIssuePrefix(), row.getTaskNumber());
+    }
+
+    private String normalizeIssuePrefix(String rawPrefix) {
+        if (rawPrefix == null || rawPrefix.isBlank()) {
+            return "LOS";
+        }
+        String normalized = rawPrefix.trim().toUpperCase(Locale.ROOT);
+        if (!ISSUE_PREFIX_PATTERN.matcher(normalized).matches()) {
+            throw new IllegalArgumentException("issuePrefix must match ^[A-Z0-9]{2,12}$");
+        }
+        return normalized;
+    }
+
     private WorkspaceResponse toResponse(WorkspaceEntity entity) {
         return new WorkspaceResponse(
                 entity.getId(),
                 entity.getName(),
                 entity.getIcon(),
+                entity.getIssuePrefix(),
                 entity.getVersion(),
                 entity.getCreatedAt(),
                 entity.getUpdatedAt()

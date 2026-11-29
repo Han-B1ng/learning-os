@@ -6,6 +6,8 @@ import com.learningos.common.identity.CurrentUserProvider;
 import com.learningos.common.web.ConflictException;
 import com.learningos.common.web.ResourceNotFoundException;
 import com.learningos.knowledge.api.KnowledgeNodeAccessApi;
+import com.learningos.task.dto.AddTaskDependencyRequest;
+import com.learningos.task.dto.CreateTaskFromTemplateRequest;
 import com.learningos.task.dto.CreateTaskRequest;
 import com.learningos.task.dto.LinkTaskNodeRequest;
 import com.learningos.task.dto.OrganizeTaskRequest;
@@ -13,50 +15,66 @@ import com.learningos.task.dto.RestoreTaskRequest;
 import com.learningos.task.dto.TaskVersionRequest;
 import com.learningos.task.dto.UpdateTaskRequest;
 import com.learningos.task.entity.TaskEntity;
+import com.learningos.task.mapper.TaskDependencyMapper;
 import com.learningos.task.mapper.TaskKnowledgeLinkMapper;
 import com.learningos.task.mapper.TaskMapper;
+import com.learningos.task.mapper.TaskViewRow;
+import com.learningos.task.vo.TaskBriefResponse;
 import com.learningos.task.vo.TaskDetailResponse;
 import com.learningos.task.vo.TaskLinkedNodeResponse;
 import com.learningos.task.vo.TaskResponse;
+import com.learningos.workflow.api.TaskTemplateApi;
+import com.learningos.workflow.api.TaskTemplateView;
 import com.learningos.workflow.api.WorkflowStatusApi;
 import com.learningos.workspace.api.WorkspaceAccessApi;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 public class TaskService {
 
+    private static final Set<String> ALLOWED_PRIORITIES = Set.of("urgent", "high", "medium", "low", "none");
+
     private final CurrentUserProvider currentUserProvider;
     private final WorkspaceAccessApi workspaceAccessApi;
     private final KnowledgeNodeAccessApi knowledgeNodeAccessApi;
     private final WorkflowStatusApi workflowStatusApi;
+    private final TaskTemplateApi taskTemplateApi;
     private final ActivityLogApi activityLogApi;
     private final TaskMapper taskMapper;
     private final TaskKnowledgeLinkMapper taskKnowledgeLinkMapper;
+    private final TaskDependencyMapper taskDependencyMapper;
 
     public TaskService(
             CurrentUserProvider currentUserProvider,
             WorkspaceAccessApi workspaceAccessApi,
             KnowledgeNodeAccessApi knowledgeNodeAccessApi,
             WorkflowStatusApi workflowStatusApi,
+            TaskTemplateApi taskTemplateApi,
             ActivityLogApi activityLogApi,
             TaskMapper taskMapper,
-            TaskKnowledgeLinkMapper taskKnowledgeLinkMapper
+            TaskKnowledgeLinkMapper taskKnowledgeLinkMapper,
+            TaskDependencyMapper taskDependencyMapper
     ) {
         this.currentUserProvider = currentUserProvider;
         this.workspaceAccessApi = workspaceAccessApi;
         this.knowledgeNodeAccessApi = knowledgeNodeAccessApi;
         this.workflowStatusApi = workflowStatusApi;
+        this.taskTemplateApi = taskTemplateApi;
         this.activityLogApi = activityLogApi;
         this.taskMapper = taskMapper;
         this.taskKnowledgeLinkMapper = taskKnowledgeLinkMapper;
+        this.taskDependencyMapper = taskDependencyMapper;
     }
 
     @Transactional
@@ -64,11 +82,13 @@ public class TaskService {
         CurrentUser user = currentUserProvider.requireCurrentUser();
         workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
 
+        String priority = normalizePriority(request.priority());
+        validateDateRange(request.startDate(), request.dueDate());
+
         UUID resolvedNodeId = request.nodeId();
         UUID parentTaskId = request.parentTaskId();
 
         if (parentTaskId != null) {
-            // Row-lock parent task to prevent concurrent races violating single-level / no-Inbox-subtask invariants
             TaskEntity parent = taskMapper.findActiveByIdAndWorkspaceForUpdate(parentTaskId, workspaceId);
             if (parent == null) {
                 throw new ResourceNotFoundException("Parent task not found in workspace");
@@ -97,19 +117,27 @@ public class TaskService {
                     : workflowStatusApi.resolveInboxStatusId(workspaceId);
         }
 
+        WorkspaceAccessApi.AllocatedTaskNumber allocated = workspaceAccessApi.allocateNextTaskNumber(workspaceId);
+
         TaskEntity entity = new TaskEntity();
         entity.setWorkspaceId(workspaceId);
+        entity.setTaskNumber(allocated.taskNumber());
         entity.setNodeId(resolvedNodeId);
         entity.setParentTaskId(parentTaskId);
         entity.setTitle(request.title().trim());
         entity.setDescription(request.description());
         entity.setStatusId(statusId);
+        entity.setPriority(priority);
+        entity.setStartDate(request.startDate());
+        entity.setDueDate(request.dueDate());
+        entity.setSnoozedUntil(request.snoozedUntil());
         entity.setCustomFields(Map.of());
         entity.setSort(request.sort() != null ? request.sort() : 0);
         entity.setVersion(0L);
         taskMapper.insert(entity);
 
         Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("identifier", allocated.identifier());
         summary.put("title", entity.getTitle());
         if (resolvedNodeId != null) {
             summary.put("nodeId", resolvedNodeId.toString());
@@ -119,14 +147,100 @@ public class TaskService {
         }
         activityLogApi.recordUserRestActivity(workspaceId, user.id(), "task.created", "task", entity.getId(), summary);
 
-        return toResponse(entity);
+        return toResponse(taskMapper.findTaskViewById(entity.getId(), workspaceId));
     }
 
-    public List<TaskResponse> listTasks(UUID workspaceId, UUID nodeId, UUID statusId, boolean includeInbox) {
+    @Transactional
+    public TaskDetailResponse createTaskFromTemplate(UUID workspaceId, CreateTaskFromTemplateRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
         workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
 
-        return taskMapper.findActiveTasks(workspaceId, nodeId, statusId, includeInbox).stream()
+        TaskTemplateView template = taskTemplateApi.requireTemplateInWorkspace(workspaceId, request.templateId());
+        List<String> presetSubtasks = template.subtaskTitles() != null ? template.subtaskTitles() : List.of();
+        if (request.nodeId() == null && !presetSubtasks.isEmpty()) {
+            throw new ConflictException("Templates with subtasks require a target nodeId (Inbox tasks cannot have subtasks)");
+        }
+        if (request.nodeId() != null) {
+            knowledgeNodeAccessApi.requireActiveNodeInWorkspace(request.nodeId(), workspaceId);
+        }
+
+        UUID statusId = request.statusId();
+        if (statusId != null) {
+            workflowStatusApi.requireStatusInWorkspace(statusId, workspaceId);
+        } else {
+            statusId = request.nodeId() != null
+                    ? workflowStatusApi.resolveAssignedTaskDefaultStatusId(workspaceId)
+                    : workflowStatusApi.resolveInboxStatusId(workspaceId);
+        }
+
+        String title = (request.title() != null && !request.title().isBlank())
+                ? request.title().trim()
+                : template.name();
+
+        WorkspaceAccessApi.AllocatedTaskNumber mainAllocated = workspaceAccessApi.allocateNextTaskNumber(workspaceId);
+        TaskEntity mainTask = new TaskEntity();
+        mainTask.setWorkspaceId(workspaceId);
+        mainTask.setTaskNumber(mainAllocated.taskNumber());
+        mainTask.setNodeId(request.nodeId());
+        mainTask.setParentTaskId(null);
+        mainTask.setTitle(title);
+        mainTask.setDescription(template.descriptionTemplate());
+        mainTask.setStatusId(statusId);
+        mainTask.setPriority(normalizePriority(template.defaultPriority()));
+        mainTask.setCustomFields(Map.of());
+        mainTask.setSort(0);
+        mainTask.setVersion(0L);
+        taskMapper.insert(mainTask);
+
+        int sortIdx = 0;
+        for (String subTitle : presetSubtasks) {
+            WorkspaceAccessApi.AllocatedTaskNumber subAllocated = workspaceAccessApi.allocateNextTaskNumber(workspaceId);
+            TaskEntity sub = new TaskEntity();
+            sub.setWorkspaceId(workspaceId);
+            sub.setTaskNumber(subAllocated.taskNumber());
+            sub.setNodeId(request.nodeId());
+            sub.setParentTaskId(mainTask.getId());
+            sub.setTitle(subTitle);
+            sub.setStatusId(statusId);
+            sub.setPriority("none");
+            sub.setCustomFields(Map.of());
+            sub.setSort(sortIdx++);
+            sub.setVersion(0L);
+            taskMapper.insert(sub);
+        }
+
+        activityLogApi.recordUserRestActivity(
+                workspaceId,
+                user.id(),
+                "task.created_from_template",
+                "task",
+                mainTask.getId(),
+                Map.of(
+                        "identifier", mainAllocated.identifier(),
+                        "title", mainTask.getTitle(),
+                        "templateId", template.id().toString(),
+                        "subtaskCount", presetSubtasks.size()
+                )
+        );
+        return getTaskDetail(workspaceId, mainTask.getId());
+    }
+
+    public List<TaskResponse> listTasks(
+            UUID workspaceId,
+            UUID nodeId,
+            boolean includeSubtree,
+            UUID statusId,
+            String priority,
+            boolean includeInbox,
+            boolean includeSnoozed
+    ) {
+        CurrentUser user = currentUserProvider.requireCurrentUser();
+        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        String normalizedPriority = priority != null && !priority.isBlank() ? normalizePriority(priority) : null;
+
+        return taskMapper.findActiveTaskViews(
+                        workspaceId, nodeId, includeSubtree, statusId, normalizedPriority, includeInbox, includeSnoozed)
+                .stream()
                 .map(this::toResponse)
                 .toList();
     }
@@ -135,26 +249,40 @@ public class TaskService {
         CurrentUser user = currentUserProvider.requireCurrentUser();
         workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
 
-        TaskEntity task = taskMapper.findActiveByIdAndWorkspace(taskId, workspaceId);
-        if (task == null) {
+        TaskViewRow task = taskMapper.findTaskViewById(taskId, workspaceId);
+        if (task == null || task.getDeletedAt() != null) {
             throw new ResourceNotFoundException("Task not found");
         }
-        List<TaskResponse> subtasks = taskMapper.findActiveSubtasks(workspaceId, taskId).stream()
+        List<TaskResponse> subtasks = taskMapper.findActiveSubtaskViews(workspaceId, taskId).stream()
                 .map(this::toResponse)
                 .toList();
         List<TaskLinkedNodeResponse> linkedNodes = taskKnowledgeLinkMapper.findActiveLinkedNodes(workspaceId, taskId)
                 .stream()
                 .map(row -> new TaskLinkedNodeResponse(row.getNodeId(), row.getNodeName(), row.getCreatedAt()))
                 .toList();
+        List<TaskBriefResponse> blockedBy = taskDependencyMapper.findBlockedBy(workspaceId, taskId).stream()
+                .map(this::toBrief)
+                .toList();
+        List<TaskBriefResponse> blocking = taskDependencyMapper.findBlocking(workspaceId, taskId).stream()
+                .map(this::toBrief)
+                .toList();
 
         return new TaskDetailResponse(
                 task.getId(),
                 task.getWorkspaceId(),
+                task.getTaskNumber(),
+                task.identifier(),
                 task.getNodeId(),
+                task.getNodeName(),
                 task.getParentTaskId(),
                 task.getTitle(),
                 task.getDescription(),
                 task.getStatusId(),
+                task.getPriority(),
+                task.getStartDate(),
+                task.getDueDate(),
+                task.getSnoozedUntil(),
+                task.isBlocked(),
                 task.getSort(),
                 task.getArchivedAt(),
                 task.getDeletedAt(),
@@ -162,7 +290,9 @@ public class TaskService {
                 task.getCreatedAt(),
                 task.getUpdatedAt(),
                 subtasks,
-                linkedNodes
+                linkedNodes,
+                blockedBy,
+                blocking
         );
     }
 
@@ -171,7 +301,7 @@ public class TaskService {
         CurrentUser user = currentUserProvider.requireCurrentUser();
         workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
 
-        TaskEntity existing = taskMapper.findActiveByIdAndWorkspace(taskId, workspaceId);
+        TaskEntity existing = taskMapper.findActiveByIdAndWorkspaceForUpdate(taskId, workspaceId);
         if (existing == null) {
             throw new ResourceNotFoundException("Task not found");
         }
@@ -179,40 +309,48 @@ public class TaskService {
             throw new ConflictException("Task version conflict; please reload and retry");
         }
 
+        String title = existing.getTitle();
         if (request.title() != null) {
             String trimmed = request.title().trim();
             if (trimmed.isEmpty()) {
                 throw new IllegalArgumentException("Task title must not be blank");
             }
-            existing.setTitle(trimmed);
+            title = trimmed;
         }
-        if (request.description() != null) {
-            existing.setDescription(request.description());
-        }
+        String description = request.description() != null ? request.description() : existing.getDescription();
+        UUID statusId = existing.getStatusId();
         if (request.statusId() != null) {
             workflowStatusApi.requireStatusInWorkspace(request.statusId(), workspaceId);
-            existing.setStatusId(request.statusId());
+            statusId = request.statusId();
         }
-        if (request.sort() != null) {
-            existing.setSort(request.sort());
-        }
+        String priority = request.priority() != null ? normalizePriority(request.priority()) : existing.getPriority();
+        LocalDate startDate = request.startDate() != null ? request.startDate() : existing.getStartDate();
+        LocalDate dueDate = request.dueDate() != null ? request.dueDate() : existing.getDueDate();
+        validateDateRange(startDate, dueDate);
 
-        int updatedRows = taskMapper.updateById(existing);
+        Instant snoozedUntil = Boolean.TRUE.equals(request.clearSnooze())
+                ? null
+                : (request.snoozedUntil() != null ? request.snoozedUntil() : existing.getSnoozedUntil());
+        int sort = request.sort() != null ? request.sort() : existing.getSort();
+
+        int updatedRows = taskMapper.updateTaskFieldsAtomic(
+                taskId, workspaceId, title, description, statusId, priority,
+                startDate, dueDate, snoozedUntil, sort, request.version(), Instant.now()
+        );
         if (updatedRows == 0) {
             throw new ConflictException("Task version conflict; please reload and retry");
         }
 
-        TaskEntity refreshed = taskMapper.findActiveByIdAndWorkspace(taskId, workspaceId);
-        TaskEntity result = refreshed != null ? refreshed : existing;
+        TaskViewRow refreshed = taskMapper.findTaskViewById(taskId, workspaceId);
         activityLogApi.recordUserRestActivity(
                 workspaceId,
                 user.id(),
                 "task.updated",
                 "task",
                 taskId,
-                Map.of("title", result.getTitle(), "statusId", result.getStatusId().toString())
+                Map.of("title", refreshed.getTitle(), "statusId", refreshed.getStatusId().toString())
         );
-        return toResponse(result);
+        return toResponse(refreshed);
     }
 
     @Transactional
@@ -225,7 +363,6 @@ public class TaskService {
             throw new ConflictException("Task cannot be its own parent");
         }
 
-        // Acquire row locks in deterministic UUID order to prevent deadlocks and race conditions
         TaskEntity existing;
         TaskEntity parent = null;
         if (targetParentTaskId == null) {
@@ -283,24 +420,16 @@ public class TaskService {
 
         Instant now = Instant.now();
         int updatedRows = taskMapper.organizeTaskAtomic(
-                taskId,
-                workspaceId,
-                targetNodeId,
-                targetParentTaskId,
-                targetStatusId,
-                request.version(),
-                now
+                taskId, workspaceId, targetNodeId, targetParentTaskId, targetStatusId, request.version(), now
         );
         if (updatedRows == 0) {
             throw new ConflictException("Task version conflict; please reload and retry");
         }
 
-        // Remove any secondary link that now coincides with the task's new primary nodeId
         if (targetNodeId != null) {
             taskKnowledgeLinkMapper.deleteLink(workspaceId, taskId, targetNodeId);
         }
 
-        // Cascade node_id update to all active subtasks in the same transaction when a parent task moves across nodes
         if (activeSubtaskCount > 0 && targetNodeId != null && !Objects.equals(existing.getNodeId(), targetNodeId)) {
             taskMapper.updateSubtasksNodeId(workspaceId, taskId, targetNodeId, now);
         }
@@ -310,8 +439,62 @@ public class TaskService {
         summary.put("parentTaskId", targetParentTaskId != null ? targetParentTaskId.toString() : null);
         activityLogApi.recordUserRestActivity(workspaceId, user.id(), "task.organized", "task", taskId, summary);
 
-        TaskEntity refreshed = taskMapper.findActiveByIdAndWorkspace(taskId, workspaceId);
-        return toResponse(refreshed);
+        return toResponse(taskMapper.findTaskViewById(taskId, workspaceId));
+    }
+
+    @Transactional
+    public TaskDetailResponse addDependency(UUID workspaceId, UUID blockedTaskId, AddTaskDependencyRequest request) {
+        CurrentUser user = currentUserProvider.requireCurrentUser();
+        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+
+        UUID blockerTaskId = request.blockerTaskId();
+        if (blockerTaskId.equals(blockedTaskId)) {
+            throw new ConflictException("Task cannot block itself");
+        }
+
+        // Serialize dependency cycle checks within the workspace
+        long lockKey = (workspaceId.getMostSignificantBits() ^ workspaceId.getLeastSignificantBits()) ^ 0x444550L;
+        taskDependencyMapper.acquireWorkspaceDependencyLock(lockKey);
+
+        if (taskMapper.findActiveByIdAndWorkspace(blockedTaskId, workspaceId) == null
+                || taskMapper.findActiveByIdAndWorkspace(blockerTaskId, workspaceId) == null) {
+            throw new ResourceNotFoundException("Task not found in workspace");
+        }
+
+        // Adding (blocker -> blocked) would create a cycle iff blocker is already reachable from blocked
+        if (taskDependencyMapper.isReachable(workspaceId, blockedTaskId, blockerTaskId)) {
+            throw new ConflictException("Dependency would create a cycle");
+        }
+
+        taskDependencyMapper.insertDependency(workspaceId, blockerTaskId, blockedTaskId, Instant.now());
+        activityLogApi.recordUserRestActivity(
+                workspaceId,
+                user.id(),
+                "task_dependency.created",
+                "task",
+                blockedTaskId,
+                Map.of("blockerTaskId", blockerTaskId.toString())
+        );
+        return getTaskDetail(workspaceId, blockedTaskId);
+    }
+
+    @Transactional
+    public void removeDependency(UUID workspaceId, UUID blockedTaskId, UUID blockerTaskId) {
+        CurrentUser user = currentUserProvider.requireCurrentUser();
+        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+
+        int deleted = taskDependencyMapper.deleteDependency(workspaceId, blockerTaskId, blockedTaskId);
+        if (deleted == 0) {
+            throw new ResourceNotFoundException("Task dependency not found");
+        }
+        activityLogApi.recordUserRestActivity(
+                workspaceId,
+                user.id(),
+                "task_dependency.deleted",
+                "task",
+                blockedTaskId,
+                Map.of("blockerTaskId", blockerTaskId.toString())
+        );
     }
 
     @Transactional
@@ -335,7 +518,7 @@ public class TaskService {
 
         activityLogApi.recordUserRestActivity(
                 workspaceId, user.id(), "task.archived", "task", taskId, Map.of("title", existing.getTitle()));
-        return toResponse(taskMapper.findActiveByIdAndWorkspace(taskId, workspaceId));
+        return toResponse(taskMapper.findTaskViewById(taskId, workspaceId));
     }
 
     @Transactional
@@ -359,7 +542,7 @@ public class TaskService {
 
         activityLogApi.recordUserRestActivity(
                 workspaceId, user.id(), "task.unarchived", "task", taskId, Map.of("title", existing.getTitle()));
-        return toResponse(taskMapper.findActiveByIdAndWorkspace(taskId, workspaceId));
+        return toResponse(taskMapper.findTaskViewById(taskId, workspaceId));
     }
 
     @Transactional
@@ -390,7 +573,7 @@ public class TaskService {
                 taskId,
                 Map.of("title", existing.getTitle(), "trashedSubtasks", trashedSubtasks)
         );
-        return toResponse(taskMapper.findAnyByIdAndWorkspace(taskId, workspaceId));
+        return toResponse(taskMapper.findTaskViewById(taskId, workspaceId));
     }
 
     @Transactional
@@ -410,7 +593,6 @@ public class TaskService {
         long trashedSubtaskCount = 0;
 
         if (trashed.getParentTaskId() != null) {
-            // Subtask restore: row-lock the active parent task and enforce parent-subtask same-node invariant
             TaskEntity parent = taskMapper.findActiveByIdAndWorkspaceForUpdate(trashed.getParentTaskId(), workspaceId);
             if (parent == null) {
                 throw new ConflictException("Parent task is in trash; restore the parent task first");
@@ -423,7 +605,6 @@ public class TaskService {
             }
             targetNodeId = parent.getNodeId();
         } else {
-            // Top-level task restore
             if (request.targetNodeId() != null) {
                 knowledgeNodeAccessApi.requireActiveNodeInWorkspace(request.targetNodeId(), workspaceId);
                 targetNodeId = request.targetNodeId();
@@ -464,7 +645,7 @@ public class TaskService {
         }
         activityLogApi.recordUserRestActivity(workspaceId, user.id(), "task.restored", "task", taskId, summary);
 
-        return toResponse(taskMapper.findActiveByIdAndWorkspace(taskId, workspaceId));
+        return toResponse(taskMapper.findTaskViewById(taskId, workspaceId));
     }
 
     @Transactional
@@ -510,13 +691,7 @@ public class TaskService {
         taskKnowledgeLinkMapper.insertLink(workspaceId, taskId, nodeId, now);
 
         activityLogApi.recordUserRestActivity(
-                workspaceId,
-                user.id(),
-                "task_link.created",
-                "task",
-                taskId,
-                Map.of("nodeId", nodeId.toString())
-        );
+                workspaceId, user.id(), "task_link.created", "task", taskId, Map.of("nodeId", nodeId.toString()));
 
         return taskKnowledgeLinkMapper.findActiveLinkedNodes(workspaceId, taskId).stream()
                 .filter(row -> row.getNodeId().equals(nodeId))
@@ -541,30 +716,59 @@ public class TaskService {
         }
 
         activityLogApi.recordUserRestActivity(
-                workspaceId,
-                user.id(),
-                "task_link.deleted",
-                "task",
-                taskId,
-                Map.of("nodeId", nodeId.toString())
+                workspaceId, user.id(), "task_link.deleted", "task", taskId, Map.of("nodeId", nodeId.toString()));
+    }
+
+    static String normalizePriority(String rawPriority) {
+        if (rawPriority == null || rawPriority.isBlank()) {
+            return "none";
+        }
+        String normalized = rawPriority.trim().toLowerCase(Locale.ROOT);
+        if (!ALLOWED_PRIORITIES.contains(normalized)) {
+            throw new IllegalArgumentException("priority must be one of urgent, high, medium, low, none");
+        }
+        return normalized;
+    }
+
+    private static void validateDateRange(LocalDate startDate, LocalDate dueDate) {
+        if (startDate != null && dueDate != null && startDate.isAfter(dueDate)) {
+            throw new IllegalArgumentException("startDate must be on or before dueDate");
+        }
+    }
+
+    private TaskResponse toResponse(TaskViewRow row) {
+        return new TaskResponse(
+                row.getId(),
+                row.getWorkspaceId(),
+                row.getTaskNumber(),
+                row.identifier(),
+                row.getNodeId(),
+                row.getNodeName(),
+                row.getParentTaskId(),
+                row.getTitle(),
+                row.getDescription(),
+                row.getStatusId(),
+                row.getPriority(),
+                row.getStartDate(),
+                row.getDueDate(),
+                row.getSnoozedUntil(),
+                row.isBlocked(),
+                row.getSort(),
+                row.getArchivedAt(),
+                row.getDeletedAt(),
+                row.getVersion(),
+                row.getCreatedAt(),
+                row.getUpdatedAt()
         );
     }
 
-    private TaskResponse toResponse(TaskEntity entity) {
-        return new TaskResponse(
-                entity.getId(),
-                entity.getWorkspaceId(),
-                entity.getNodeId(),
-                entity.getParentTaskId(),
-                entity.getTitle(),
-                entity.getDescription(),
-                entity.getStatusId(),
-                entity.getSort(),
-                entity.getArchivedAt(),
-                entity.getDeletedAt(),
-                entity.getVersion(),
-                entity.getCreatedAt(),
-                entity.getUpdatedAt()
+    private TaskBriefResponse toBrief(TaskDependencyMapper.TaskBriefRow row) {
+        return new TaskBriefResponse(
+                row.getId(),
+                row.getIssuePrefix() + "-" + row.getTaskNumber(),
+                row.getTitle(),
+                row.getStatusId(),
+                row.getStatusCategory()
         );
     }
 }

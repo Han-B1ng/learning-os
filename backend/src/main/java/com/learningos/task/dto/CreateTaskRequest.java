@@ -4,6 +4,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 @Schema(description = "Request payload for creating an assigned task, subtask, or Inbox task")
@@ -25,7 +27,22 @@ public record CreateTaskRequest(
         @Schema(description = "Optional workflow status ID in this workspace. When omitted: assigned tasks default to the workspace's first 'todo' status; Inbox tasks default to the workspace's default 'backlog' status.")
         UUID statusId,
 
+        @Schema(description = "Optional priority (urgent, high, medium, low, none; defaults to none)", allowableValues = {"urgent", "high", "medium", "low", "none"})
+        String priority,
+
+        @Schema(description = "Optional planned start date (YYYY-MM-DD)")
+        LocalDate startDate,
+
+        @Schema(description = "Optional due date (YYYY-MM-DD, must be >= startDate when both are set)")
+        LocalDate dueDate,
+
+        @Schema(description = "Optional snooze-until timestamp (UTC); hidden from default Inbox/task list until this time")
+        Instant snoozedUntil,
+
         @Schema(description = "Optional sort order (defaults to 0)", example = "0")
         Integer sort
 ) {
+    public CreateTaskRequest(UUID nodeId, UUID parentTaskId, String title, String description, UUID statusId, Integer sort) {
+        this(nodeId, parentTaskId, title, description, statusId, null, null, null, null, sort);
+    }
 }

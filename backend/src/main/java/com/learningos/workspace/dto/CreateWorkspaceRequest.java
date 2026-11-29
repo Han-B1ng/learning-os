@@ -13,6 +13,13 @@ public record CreateWorkspaceRequest(
 
         @Schema(description = "Optional workspace icon identifier", example = "book")
         @Size(max = 64, message = "icon must not exceed 64 characters")
-        String icon
+        String icon,
+
+        @Schema(description = "Optional task identifier prefix (2-12 uppercase alphanumeric chars, defaults to LOS)", example = "CS")
+        @Size(max = 12, message = "issuePrefix must not exceed 12 characters")
+        String issuePrefix
 ) {
+    public CreateWorkspaceRequest(String name, String icon) {
+        this(name, icon, null);
+    }
 }

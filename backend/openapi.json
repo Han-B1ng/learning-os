@@ -67,6 +67,18 @@
         },
         "type" : "object"
       },
+      "AddTaskDependencyRequest" : {
+        "description" : "Request payload for adding a prerequisite blocker task (blockerTaskId blocks taskId)",
+        "properties" : {
+          "blockerTaskId" : {
+            "description" : "Prerequisite blocker task ID in the same workspace",
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "blockerTaskId" ],
+        "type" : "object"
+      },
       "AiConnectionResponse" : {
         "description" : "AI Connection metadata (never exposes plaintext token or SHA-256 hash)",
         "properties" : {
@@ -115,6 +127,64 @@
               "type" : "string"
             },
             "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "BacklinkNodeItem" : {
+        "description" : "A knowledge node referencing or mentioning the target node",
+        "properties" : {
+          "icon" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "linkId" : {
+            "description" : "Link ID when sourceType is knowledge_link, otherwise null",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "sourceType" : {
+            "description" : "Reference source type",
+            "enum" : [ "knowledge_link", "mention" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "BacklinkTaskItem" : {
+        "description" : "A task referencing or mentioning the target knowledge node",
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "identifier" : {
+            "type" : "string"
+          },
+          "nodeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "priority" : {
+            "type" : "string"
+          },
+          "sourceType" : {
+            "description" : "Reference source type",
+            "enum" : [ "task_knowledge_link", "mention" ],
+            "type" : "string"
+          },
+          "statusId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -178,11 +248,62 @@
         },
         "type" : "object"
       },
+      "CreateExternalResourceRequest" : {
+        "description" : "Request payload for attaching an external learning resource (URL must use http:// or https://)",
+        "properties" : {
+          "nodeId" : {
+            "description" : "Optional knowledge node ID (at least one of nodeId or taskId is required)",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "resourceType" : {
+            "description" : "Resource type: link or note (defaults to link)",
+            "enum" : [ "link", "note" ],
+            "type" : "string"
+          },
+          "sort" : {
+            "description" : "Optional sort order",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "taskId" : {
+            "description" : "Optional task ID (at least one of nodeId or taskId is required)",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "title" : {
+            "description" : "Resource title",
+            "example" : "MIT 6.824 Raft Paper",
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "url" : {
+            "description" : "Resource URL (must start with http:// or https://)",
+            "example" : "https://pdos.csail.mit.edu/6.824/papers/raft-extended.pdf",
+            "maxLength" : 2048,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "title", "url" ],
+        "type" : "object"
+      },
       "CreateInboxTaskRequest" : {
         "description" : "Request payload for quick-capturing a task into workspace Inbox",
         "properties" : {
           "description" : {
             "description" : "Optional Markdown description",
+            "type" : "string"
+          },
+          "priority" : {
+            "description" : "Optional priority (defaults to none)",
+            "enum" : [ "urgent", "high", "medium", "low", "none" ],
+            "type" : "string"
+          },
+          "snoozedUntil" : {
+            "description" : "Optional snooze-until timestamp (UTC)",
+            "format" : "date-time",
             "type" : "string"
           },
           "title" : {
@@ -249,11 +370,79 @@
         "required" : [ "name" ],
         "type" : "object"
       },
+      "CreateSavedViewRequest" : {
+        "description" : "Request payload for creating a custom saved view",
+        "properties" : {
+          "displayConfig" : {
+            "additionalProperties" : { },
+            "description" : "Display/grouping configuration JSON object",
+            "type" : "object"
+          },
+          "filterConfig" : {
+            "additionalProperties" : { },
+            "description" : "Filter configuration JSON object",
+            "type" : "object"
+          },
+          "icon" : {
+            "description" : "Optional icon identifier",
+            "maxLength" : 64,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "name" : {
+            "description" : "View name",
+            "example" : "Urgent & High Priority",
+            "maxLength" : 120,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "sort" : {
+            "description" : "Optional sort order",
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "name" ],
+        "type" : "object"
+      },
+      "CreateTaskFromTemplateRequest" : {
+        "description" : "Request payload for creating a task and its preset subtasks from a workspace template",
+        "properties" : {
+          "nodeId" : {
+            "description" : "Target knowledge node ID (required when template includes subtasks; null creates an Inbox task if no subtasks)",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "statusId" : {
+            "description" : "Optional workflow status ID",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "templateId" : {
+            "description" : "Template ID in the same workspace",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "title" : {
+            "description" : "Optional title override (defaults to template name)",
+            "maxLength" : 300,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "templateId" ],
+        "type" : "object"
+      },
       "CreateTaskRequest" : {
         "description" : "Request payload for creating an assigned task, subtask, or Inbox task",
         "properties" : {
           "description" : {
             "description" : "Optional Markdown description",
+            "type" : "string"
+          },
+          "dueDate" : {
+            "description" : "Optional due date (YYYY-MM-DD, must be >= startDate when both are set)",
+            "format" : "date",
             "type" : "string"
           },
           "nodeId" : {
@@ -266,11 +455,26 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "priority" : {
+            "description" : "Optional priority (urgent, high, medium, low, none; defaults to none)",
+            "enum" : [ "urgent", "high", "medium", "low", "none" ],
+            "type" : "string"
+          },
+          "snoozedUntil" : {
+            "description" : "Optional snooze-until timestamp (UTC); hidden from default Inbox/task list until this time",
+            "format" : "date-time",
+            "type" : "string"
+          },
           "sort" : {
             "description" : "Optional sort order (defaults to 0)",
             "example" : 0,
             "format" : "int32",
             "type" : "integer"
+          },
+          "startDate" : {
+            "description" : "Optional planned start date (YYYY-MM-DD)",
+            "format" : "date",
+            "type" : "string"
           },
           "statusId" : {
             "description" : "Optional workflow status ID in this workspace. When omitted: assigned tasks default to the workspace's first 'todo' status; Inbox tasks default to the workspace's default 'backlog' status.",
@@ -288,6 +492,42 @@
         "required" : [ "title" ],
         "type" : "object"
       },
+      "CreateTaskTemplateRequest" : {
+        "description" : "Request payload for creating a workspace learning task template",
+        "properties" : {
+          "defaultPriority" : {
+            "description" : "Default priority (urgent, high, medium, low, none)",
+            "example" : "medium",
+            "type" : "string"
+          },
+          "descriptionTemplate" : {
+            "description" : "Markdown description template copied into newly created tasks",
+            "type" : "string"
+          },
+          "name" : {
+            "description" : "Template name",
+            "example" : "论文精读",
+            "maxLength" : 120,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "sort" : {
+            "description" : "Optional sort order",
+            "example" : 0,
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "subtaskTitles" : {
+            "description" : "Pre-populated single-level subtask titles",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "name" ],
+        "type" : "object"
+      },
       "CreateWorkspaceRequest" : {
         "description" : "Request payload for creating a workspace",
         "properties" : {
@@ -295,6 +535,13 @@
             "description" : "Optional workspace icon identifier",
             "example" : "book",
             "maxLength" : 64,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "issuePrefix" : {
+            "description" : "Optional task identifier prefix (2-12 uppercase alphanumeric chars, defaults to LOS)",
+            "example" : "CS",
+            "maxLength" : 12,
             "minLength" : 0,
             "type" : "string"
           },
@@ -307,6 +554,49 @@
           }
         },
         "required" : [ "name" ],
+        "type" : "object"
+      },
+      "ExternalResourceResponse" : {
+        "description" : "External learning resource link",
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "nodeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "resourceType" : {
+            "type" : "string"
+          },
+          "sort" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "taskId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          },
+          "workspaceId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
         "type" : "object"
       },
       "GraphLinkResponse" : {
@@ -367,12 +657,23 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "isFavorite" : {
+            "type" : "boolean"
+          },
           "name" : {
             "type" : "string"
           },
           "parentId" : {
             "format" : "uuid",
             "type" : "string"
+          },
+          "pinnedX" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "pinnedY" : {
+            "format" : "double",
+            "type" : "number"
           },
           "reviewCount" : {
             "format" : "int64",
@@ -399,25 +700,53 @@
           "description" : {
             "type" : "string"
           },
+          "dueDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
           "id" : {
             "format" : "uuid",
             "type" : "string"
           },
+          "identifier" : {
+            "type" : "string"
+          },
+          "isBlocked" : {
+            "type" : "boolean"
+          },
           "nodeId" : {
             "format" : "uuid",
+            "type" : "string"
+          },
+          "nodeName" : {
             "type" : "string"
           },
           "parentTaskId" : {
             "format" : "uuid",
             "type" : "string"
           },
+          "priority" : {
+            "type" : "string"
+          },
+          "snoozedUntil" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
           "sort" : {
             "format" : "int32",
             "type" : "integer"
           },
+          "startDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
           "statusId" : {
             "format" : "uuid",
             "type" : "string"
+          },
+          "taskNumber" : {
+            "format" : "int64",
+            "type" : "integer"
           },
           "title" : {
             "type" : "string"
@@ -481,12 +810,23 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "isFavorite" : {
+            "type" : "boolean"
+          },
           "name" : {
             "type" : "string"
           },
           "parentId" : {
             "format" : "uuid",
             "type" : "string"
+          },
+          "pinnedX" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "pinnedY" : {
+            "format" : "double",
+            "type" : "number"
           },
           "sort" : {
             "format" : "int32",
@@ -530,12 +870,23 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "isFavorite" : {
+            "type" : "boolean"
+          },
           "name" : {
             "type" : "string"
           },
           "parentId" : {
             "format" : "uuid",
             "type" : "string"
+          },
+          "pinnedX" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "pinnedY" : {
+            "format" : "double",
+            "type" : "number"
           },
           "sort" : {
             "format" : "int32",
@@ -568,6 +919,56 @@
         "required" : [ "nodeId" ],
         "type" : "object"
       },
+      "LocalGraphEdgeResponse" : {
+        "description" : "Parent-child hierarchy edge in a local knowledge graph",
+        "properties" : {
+          "childNodeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "parentNodeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "LocalGraphResponse" : {
+        "description" : "Local knowledge graph neighborhood (1-hop or 2-hop) centered on a knowledge node",
+        "properties" : {
+          "centerNodeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "depth" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "hierarchyEdges" : {
+            "items" : {
+              "$ref" : "#/components/schemas/LocalGraphEdgeResponse"
+            },
+            "type" : "array"
+          },
+          "links" : {
+            "items" : {
+              "$ref" : "#/components/schemas/GraphLinkResponse"
+            },
+            "type" : "array"
+          },
+          "nodes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/GraphNodeResponse"
+            },
+            "type" : "array"
+          },
+          "workspaceId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "MoveKnowledgeNodeRequest" : {
         "description" : "Request payload for moving a knowledge node subtree to a new parent or top level",
         "properties" : {
@@ -590,6 +991,43 @@
           }
         },
         "required" : [ "version" ],
+        "type" : "object"
+      },
+      "NodeBacklinksResponse" : {
+        "description" : "Aggregated backlinks (explicit links and [[NodeName]] mentions) for a knowledge node",
+        "properties" : {
+          "linkedNodes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/BacklinkNodeItem"
+            },
+            "type" : "array"
+          },
+          "linkedTasks" : {
+            "items" : {
+              "$ref" : "#/components/schemas/BacklinkTaskItem"
+            },
+            "type" : "array"
+          },
+          "mentionedByNodes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/BacklinkNodeItem"
+            },
+            "type" : "array"
+          },
+          "mentionedByTasks" : {
+            "items" : {
+              "$ref" : "#/components/schemas/BacklinkTaskItem"
+            },
+            "type" : "array"
+          },
+          "nodeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "nodeName" : {
+            "type" : "string"
+          }
+        },
         "type" : "object"
       },
       "NodeVersionRequest" : {
@@ -673,12 +1111,87 @@
         "required" : [ "version" ],
         "type" : "object"
       },
+      "SavedViewResponse" : {
+        "description" : "Saved custom view representation",
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "displayConfig" : {
+            "additionalProperties" : { },
+            "type" : "object"
+          },
+          "filterConfig" : {
+            "additionalProperties" : { },
+            "type" : "object"
+          },
+          "icon" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "sort" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "workspaceId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "TaskBriefResponse" : {
+        "description" : "Brief task reference used in dependency lists (blockedBy / blocking)",
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "identifier" : {
+            "type" : "string"
+          },
+          "statusCategory" : {
+            "type" : "string"
+          },
+          "statusId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "TaskDetailResponse" : {
-        "description" : "Detailed task representation including active subtasks and secondary linked knowledge nodes",
+        "description" : "Detailed task representation including subtasks, secondary linked nodes, and prerequisite dependencies",
         "properties" : {
           "archivedAt" : {
             "format" : "date-time",
             "type" : "string"
+          },
+          "blockedBy" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TaskBriefResponse"
+            },
+            "type" : "array"
+          },
+          "blocking" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TaskBriefResponse"
+            },
+            "type" : "array"
           },
           "createdAt" : {
             "format" : "date-time",
@@ -691,9 +1204,19 @@
           "description" : {
             "type" : "string"
           },
+          "dueDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
           "id" : {
             "format" : "uuid",
             "type" : "string"
+          },
+          "identifier" : {
+            "type" : "string"
+          },
+          "isBlocked" : {
+            "type" : "boolean"
           },
           "linkedNodes" : {
             "items" : {
@@ -705,13 +1228,27 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "nodeName" : {
+            "type" : "string"
+          },
           "parentTaskId" : {
             "format" : "uuid",
+            "type" : "string"
+          },
+          "priority" : {
+            "type" : "string"
+          },
+          "snoozedUntil" : {
+            "format" : "date-time",
             "type" : "string"
           },
           "sort" : {
             "format" : "int32",
             "type" : "integer"
+          },
+          "startDate" : {
+            "format" : "date",
+            "type" : "string"
           },
           "statusId" : {
             "format" : "uuid",
@@ -722,6 +1259,10 @@
               "$ref" : "#/components/schemas/TaskResponse"
             },
             "type" : "array"
+          },
+          "taskNumber" : {
+            "format" : "int64",
+            "type" : "integer"
           },
           "title" : {
             "type" : "string"
@@ -759,7 +1300,7 @@
         "type" : "object"
       },
       "TaskResponse" : {
-        "description" : "Task representation",
+        "description" : "Task representation with workspace-scoped identifier, priority, dates, snooze, and blocker flag",
         "properties" : {
           "archivedAt" : {
             "format" : "date-time",
@@ -776,25 +1317,53 @@
           "description" : {
             "type" : "string"
           },
+          "dueDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
           "id" : {
             "format" : "uuid",
             "type" : "string"
           },
+          "identifier" : {
+            "type" : "string"
+          },
+          "isBlocked" : {
+            "type" : "boolean"
+          },
           "nodeId" : {
             "format" : "uuid",
+            "type" : "string"
+          },
+          "nodeName" : {
             "type" : "string"
           },
           "parentTaskId" : {
             "format" : "uuid",
             "type" : "string"
           },
+          "priority" : {
+            "type" : "string"
+          },
+          "snoozedUntil" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
           "sort" : {
             "format" : "int32",
             "type" : "integer"
           },
+          "startDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
           "statusId" : {
             "format" : "uuid",
             "type" : "string"
+          },
+          "taskNumber" : {
+            "format" : "int64",
+            "type" : "integer"
           },
           "title" : {
             "type" : "string"
@@ -806,6 +1375,46 @@
           "version" : {
             "format" : "int64",
             "type" : "integer"
+          },
+          "workspaceId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "TaskTemplateView" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "defaultPriority" : {
+            "type" : "string"
+          },
+          "descriptionTemplate" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "sort" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "subtaskTitles" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
           },
           "workspaceId" : {
             "format" : "uuid",
@@ -828,8 +1437,12 @@
         "type" : "object"
       },
       "UpdateKnowledgeNodeRequest" : {
-        "description" : "Request payload for updating node metadata and sibling sort order (does not change parentId)",
+        "description" : "Request payload for updating node metadata, favorite flag, pinned graph coordinates, or sibling sort order",
         "properties" : {
+          "clearPin" : {
+            "description" : "Set true to clear pinnedX and pinnedY back to auto-layout",
+            "type" : "boolean"
+          },
           "description" : {
             "description" : "Updated node description (optional)",
             "type" : "string"
@@ -841,12 +1454,26 @@
             "minLength" : 0,
             "type" : "string"
           },
+          "isFavorite" : {
+            "description" : "Star/favorite flag for sidebar pinning (optional)",
+            "type" : "boolean"
+          },
           "name" : {
             "description" : "Updated node name (optional; if provided, must not be blank)",
             "example" : "OS Kernel",
             "maxLength" : 200,
             "minLength" : 0,
             "type" : "string"
+          },
+          "pinnedX" : {
+            "description" : "Pinned graph X coordinate (optional)",
+            "format" : "double",
+            "type" : "number"
+          },
+          "pinnedY" : {
+            "description" : "Pinned graph Y coordinate (optional)",
+            "format" : "double",
+            "type" : "number"
           },
           "sort" : {
             "description" : "Updated sibling sort order (optional)",
@@ -864,17 +1491,74 @@
         "required" : [ "version" ],
         "type" : "object"
       },
-      "UpdateTaskRequest" : {
-        "description" : "Request payload for updating task title, description, status, or sort order with optimistic locking",
+      "UpdateSavedViewRequest" : {
+        "description" : "Request payload for updating a custom saved view",
         "properties" : {
-          "description" : {
-            "description" : "Updated task description (optional)",
+          "displayConfig" : {
+            "additionalProperties" : { },
+            "description" : "Updated display configuration (optional)",
+            "type" : "object"
+          },
+          "filterConfig" : {
+            "additionalProperties" : { },
+            "description" : "Updated filter configuration (optional)",
+            "type" : "object"
+          },
+          "icon" : {
+            "description" : "Updated icon identifier (optional)",
+            "maxLength" : 64,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "name" : {
+            "description" : "Updated view name (optional; if provided, must not be blank)",
+            "maxLength" : 120,
+            "minLength" : 0,
             "type" : "string"
           },
           "sort" : {
             "description" : "Updated sort order (optional)",
             "format" : "int32",
             "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "UpdateTaskRequest" : {
+        "description" : "Request payload for updating task metadata, dates, priority, snooze, or status with optimistic locking",
+        "properties" : {
+          "clearSnooze" : {
+            "description" : "Set true to explicitly clear snoozedUntil",
+            "type" : "boolean"
+          },
+          "description" : {
+            "description" : "Updated task description (optional)",
+            "type" : "string"
+          },
+          "dueDate" : {
+            "description" : "Updated due date (YYYY-MM-DD)",
+            "format" : "date",
+            "type" : "string"
+          },
+          "priority" : {
+            "description" : "Updated priority (urgent, high, medium, low, none)",
+            "enum" : [ "urgent", "high", "medium", "low", "none" ],
+            "type" : "string"
+          },
+          "snoozedUntil" : {
+            "description" : "Updated snooze-until timestamp (UTC)",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "sort" : {
+            "description" : "Updated sort order (optional)",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "startDate" : {
+            "description" : "Updated planned start date (YYYY-MM-DD)",
+            "format" : "date",
+            "type" : "string"
           },
           "statusId" : {
             "description" : "Updated workflow status ID in the same workspace (optional)",
@@ -984,6 +1668,9 @@
           },
           "id" : {
             "format" : "uuid",
+            "type" : "string"
+          },
+          "issuePrefix" : {
             "type" : "string"
           },
           "name" : {
@@ -1277,6 +1964,23 @@
             "format" : "uuid",
             "type" : "string"
           }
+        }, {
+          "description" : "Include tasks snoozed into the future (default false)",
+          "in" : "query",
+          "name" : "includeSnoozed",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
+          }
+        }, {
+          "description" : "Optional priority filter (urgent, high, medium, low, none)",
+          "in" : "query",
+          "name" : "priority",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -1293,7 +1997,7 @@
             "description" : "OK"
           }
         },
-        "summary" : "List active Inbox tasks in the workspace",
+        "summary" : "List active Inbox tasks in the workspace (hides future snoozed tasks by default)",
         "tags" : [ "Inbox" ]
       },
       "post" : {
@@ -1484,6 +2188,42 @@
         "tags" : [ "Knowledge Tree" ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/nodes/{nodeId}/backlinks" : {
+      "get" : {
+        "operationId" : "getBacklinks",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "nodeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NodeBacklinksResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Aggregate explicit links and [[NodeName]] mentions referencing this knowledge node",
+        "tags" : [ "Knowledge Tree" ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/nodes/{nodeId}/links" : {
       "get" : {
         "operationId" : "listNodeLinks",
@@ -1521,6 +2261,51 @@
         },
         "summary" : "List bidirectional reference links connected to a knowledge node",
         "tags" : [ "Knowledge Links" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/nodes/{nodeId}/local-graph" : {
+      "get" : {
+        "operationId" : "getLocalGraph",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "nodeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "depth",
+          "required" : false,
+          "schema" : {
+            "default" : 1,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LocalGraphResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Fetch a 1-hop or 2-hop local knowledge graph centered on a specific knowledge node",
+        "tags" : [ "Knowledge Graph" ]
       }
     },
     "/api/v1/workspaces/{workspaceId}/nodes/{nodeId}/move" : {
@@ -1661,6 +2446,120 @@
         "tags" : [ "Knowledge Tree" ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/resources" : {
+      "get" : {
+        "operationId" : "listResources",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Optional knowledge node ID filter",
+          "in" : "query",
+          "name" : "nodeId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Optional task ID filter",
+          "in" : "query",
+          "name" : "taskId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/ExternalResourceResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "List external learning resources in a workspace, optionally filtered by nodeId or taskId",
+        "tags" : [ "External Resources" ]
+      },
+      "post" : {
+        "operationId" : "createResource",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateExternalResourceRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExternalResourceResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Attach an external learning resource (http/https URL only)",
+        "tags" : [ "External Resources" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/resources/{resourceId}" : {
+      "delete" : {
+        "operationId" : "deleteResource",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "resourceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Delete an external learning resource",
+        "tags" : [ "External Resources" ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/statuses" : {
       "get" : {
         "operationId" : "listStatuses",
@@ -1713,6 +2612,15 @@
             "type" : "string"
           }
         }, {
+          "description" : "When nodeId is set, include top-level tasks from all active descendant nodes (default false)",
+          "in" : "query",
+          "name" : "includeSubtree",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
+          }
+        }, {
           "description" : "Optional workflow status ID filter",
           "in" : "query",
           "name" : "statusId",
@@ -1722,9 +2630,26 @@
             "type" : "string"
           }
         }, {
+          "description" : "Optional priority filter (urgent, high, medium, low, none)",
+          "in" : "query",
+          "name" : "priority",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "description" : "Include unassigned Inbox tasks when nodeId is not specified (default false)",
           "in" : "query",
           "name" : "includeInbox",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
+          }
+        }, {
+          "description" : "Include tasks snoozed into the future (default false)",
+          "in" : "query",
+          "name" : "includeSnoozed",
           "required" : false,
           "schema" : {
             "default" : false,
@@ -1746,7 +2671,7 @@
             "description" : "OK"
           }
         },
-        "summary" : "List active tasks in a workspace with optional nodeId, statusId, and includeInbox filters",
+        "summary" : "List active tasks in a workspace with optional nodeId, includeSubtree, statusId, priority, includeInbox, and includeSnoozed filters",
         "tags" : [ "Tasks" ]
       },
       "post" : {
@@ -1783,6 +2708,44 @@
           }
         },
         "summary" : "Create an assigned task, subtask, or Inbox task",
+        "tags" : [ "Tasks" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/tasks/from-template" : {
+      "post" : {
+        "operationId" : "createTaskFromTemplate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateTaskFromTemplateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TaskDetailResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Create a main task and its preset single-level subtasks from a workspace template",
         "tags" : [ "Tasks" ]
       }
     },
@@ -1845,7 +2808,7 @@
             "description" : "OK"
           }
         },
-        "summary" : "Get a single task together with its active subtasks and secondary linked knowledge nodes",
+        "summary" : "Get a single task together with subtasks, secondary linked nodes, and prerequisite dependencies",
         "tags" : [ "Tasks" ]
       },
       "patch" : {
@@ -1889,7 +2852,7 @@
             "description" : "OK"
           }
         },
-        "summary" : "Update task metadata or workflow status with optimistic locking",
+        "summary" : "Update task metadata, dates, priority, snooze, or status with optimistic locking",
         "tags" : [ "Tasks" ]
       }
     },
@@ -1936,6 +2899,89 @@
           }
         },
         "summary" : "Archive a task (archived done tasks continue to count in graph stats; incomplete archived tasks are excluded)",
+        "tags" : [ "Tasks" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/tasks/{taskId}/dependencies" : {
+      "post" : {
+        "operationId" : "addDependency",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "taskId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AddTaskDependencyRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TaskDetailResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Add a prerequisite blocker dependency (blockerTaskId blocks taskId) with cycle detection",
+        "tags" : [ "Tasks" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/tasks/{taskId}/dependencies/{blockerTaskId}" : {
+      "delete" : {
+        "operationId" : "removeDependency",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "taskId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "blockerTaskId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Remove a prerequisite blocker dependency",
         "tags" : [ "Tasks" ]
       }
     },
@@ -2206,6 +3252,102 @@
         "tags" : [ "Tasks" ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/templates" : {
+      "get" : {
+        "operationId" : "listTemplates",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/TaskTemplateView"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "List task templates in a workspace",
+        "tags" : [ "Task Templates" ]
+      },
+      "post" : {
+        "operationId" : "createTemplate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateTaskTemplateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TaskTemplateView"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Create a learning task template",
+        "tags" : [ "Task Templates" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/templates/{templateId}" : {
+      "delete" : {
+        "operationId" : "deleteTemplate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "templateId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Delete a learning task template",
+        "tags" : [ "Task Templates" ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/tree" : {
       "get" : {
         "operationId" : "getTree",
@@ -2235,6 +3377,146 @@
         },
         "summary" : "Fetch the complete active knowledge tree for a workspace",
         "tags" : [ "Knowledge Tree" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/views" : {
+      "get" : {
+        "operationId" : "listViews",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/SavedViewResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "List custom saved views in a workspace",
+        "tags" : [ "Saved Views" ]
+      },
+      "post" : {
+        "operationId" : "createView",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateSavedViewRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SavedViewResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Create a custom saved view",
+        "tags" : [ "Saved Views" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/views/{viewId}" : {
+      "delete" : {
+        "operationId" : "deleteView",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "viewId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Delete a custom saved view",
+        "tags" : [ "Saved Views" ]
+      },
+      "patch" : {
+        "operationId" : "updateView",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "viewId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateSavedViewRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SavedViewResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Update a custom saved view",
+        "tags" : [ "Saved Views" ]
       }
     },
     "/mcp" : {
@@ -2280,20 +3562,14 @@
     "url" : "http://localhost"
   } ],
   "tags" : [ {
-    "description" : "Workspace-level quick capture for unassigned tasks",
-    "name" : "Inbox"
-  }, {
     "description" : "Workspace workflow status queries",
     "name" : "Workflow Statuses"
   }, {
-    "description" : "Workspace activity history",
-    "name" : "Activity"
-  }, {
-    "description" : "Subtree-aggregated knowledge graph and authoritative task statistics",
-    "name" : "Knowledge Graph"
-  }, {
     "description" : "Knowledge node hierarchy and safe subtree move",
     "name" : "Knowledge Tree"
+  }, {
+    "description" : "External learning links and notes attached to knowledge nodes or tasks",
+    "name" : "External Resources"
   }, {
     "description" : "Service health endpoints",
     "name" : "System"
@@ -2301,16 +3577,31 @@
     "description" : "Personal workspace management",
     "name" : "Workspaces"
   }, {
-    "description" : "Intra-workspace reference links between knowledge nodes",
-    "name" : "Knowledge Links"
+    "description" : "Custom saved filter and display views per workspace",
+    "name" : "Saved Views"
   }, {
-    "description" : "Tasks, single-level subtasks, node organization, secondary links, and lifecycle",
+    "description" : "Subtree-aggregated knowledge graph, local graph, and authoritative task statistics",
+    "name" : "Knowledge Graph"
+  }, {
+    "description" : "Tasks, subtasks, dependencies, templates, secondary links, and lifecycle",
     "name" : "Tasks"
-  }, {
-    "description" : "User-managed independent revocable AI connections for MCP",
-    "name" : "AI Connections"
   }, {
     "description" : "MCP Streamable HTTP (JSON-RPC 2.0) endpoint for external AI connections",
     "name" : "MCP"
+  }, {
+    "description" : "Workspace-level quick capture for unassigned tasks",
+    "name" : "Inbox"
+  }, {
+    "description" : "Workspace activity history",
+    "name" : "Activity"
+  }, {
+    "description" : "Reusable workspace learning task templates",
+    "name" : "Task Templates"
+  }, {
+    "description" : "Intra-workspace reference links between knowledge nodes",
+    "name" : "Knowledge Links"
+  }, {
+    "description" : "User-managed independent revocable AI connections for MCP",
+    "name" : "AI Connections"
   } ]
 }

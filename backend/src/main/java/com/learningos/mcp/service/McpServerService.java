@@ -23,6 +23,9 @@ import com.learningos.task.vo.TaskResponse;
 import com.learningos.workspace.service.WorkspaceService;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -148,15 +151,26 @@ public class McpServerService {
                 combined.put("links", graph.links());
                 yield combined;
             }
+            case "get_local_graph" -> {
+                UUID workspaceId = requireUuid(args, "workspaceId");
+                UUID nodeId = requireUuid(args, "nodeId");
+                int depth = args != null && args.hasNonNull("depth") ? args.get("depth").asInt() : 1;
+                yield graphService.getLocalGraph(workspaceId, nodeId, depth);
+            }
             case "search_tasks" -> {
                 UUID workspaceId = requireUuid(args, "workspaceId");
                 UUID nodeId = optionalUuid(args, "nodeId");
+                boolean includeSubtree = args != null && args.path("includeSubtree").asBoolean(false);
                 UUID statusId = optionalUuid(args, "statusId");
-                boolean includeInbox = args.path("includeInbox").asBoolean(false);
-                int limit = args.hasNonNull("limit")
+                String priority = optionalText(args, "priority");
+                boolean includeInbox = args != null && args.path("includeInbox").asBoolean(false);
+                boolean includeSnoozed = args != null && args.path("includeSnoozed").asBoolean(false);
+                int limit = args != null && args.hasNonNull("limit")
                         ? Math.max(1, Math.min(MAX_TASK_LIMIT, args.get("limit").asInt()))
                         : DEFAULT_TASK_LIMIT;
-                List<TaskResponse> tasks = taskService.listTasks(workspaceId, nodeId, statusId, includeInbox);
+                List<TaskResponse> tasks = taskService.listTasks(
+                        workspaceId, nodeId, includeSubtree, statusId, priority, includeInbox, includeSnoozed
+                );
                 boolean truncated = tasks.size() > limit;
                 List<TaskResponse> slice = truncated ? tasks.subList(0, limit) : tasks;
                 yield Map.of("items", slice, "count", slice.size(), "truncated", truncated);
@@ -177,6 +191,10 @@ public class McpServerService {
                             requireNonBlank(args, "title"),
                             optionalText(args, "description"),
                             optionalUuid(args, "statusId"),
+                            optionalText(args, "priority"),
+                            optionalLocalDate(args, "startDate"),
+                            optionalLocalDate(args, "dueDate"),
+                            optionalInstant(args, "snoozedUntil"),
                             optionalInt(args, "sort")
                     )
             );
@@ -187,6 +205,11 @@ public class McpServerService {
                             optionalText(args, "title"),
                             optionalText(args, "description"),
                             optionalUuid(args, "statusId"),
+                            optionalText(args, "priority"),
+                            optionalLocalDate(args, "startDate"),
+                            optionalLocalDate(args, "dueDate"),
+                            optionalInstant(args, "snoozedUntil"),
+                            optionalBoolean(args, "clearSnooze"),
                             optionalInt(args, "sort"),
                             requireLong(args, "version")
                     )
@@ -303,6 +326,40 @@ public class McpServerService {
 
     private static Integer optionalInt(JsonNode args, String field) {
         return args != null && args.hasNonNull(field) ? args.get(field).asInt() : null;
+    }
+
+    private static Boolean optionalBoolean(JsonNode args, String field) {
+        return args != null && args.hasNonNull(field) ? args.get(field).asBoolean() : null;
+    }
+
+    private static LocalDate optionalLocalDate(JsonNode args, String field) {
+        if (args == null || !args.hasNonNull(field)) {
+            return null;
+        }
+        String text = args.get(field).asText();
+        if (text.isBlank()) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(text);
+        } catch (DateTimeParseException ex) {
+            throw new IllegalArgumentException(field + " must be a valid ISO date (YYYY-MM-DD)");
+        }
+    }
+
+    private static Instant optionalInstant(JsonNode args, String field) {
+        if (args == null || !args.hasNonNull(field)) {
+            return null;
+        }
+        String text = args.get(field).asText();
+        if (text.isBlank()) {
+            return null;
+        }
+        try {
+            return Instant.parse(text);
+        } catch (DateTimeParseException ex) {
+            throw new IllegalArgumentException(field + " must be a valid ISO-8601 UTC timestamp");
+        }
     }
 
     private static long requireLong(JsonNode args, String field) {
