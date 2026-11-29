@@ -15,8 +15,8 @@
 ## 执行顺序
 
 1. 以 `postgres` 执行 SQL 第 1 段。对首次创建的角色，在本机交互式 `psql` 中分别运行 `\password learning_os_migrator` 和 `\password learning_os_app`。空 schema 将 PostgREST 的暴露范围限制在无表、无函数的 schema，并处理禁用 Data API 后因占位 schema 缺失导致的 `503 PGRST002`。 [Supabase 故障说明](https://supabase.com/kb/troubleshooting/schema-pg-pgrst-no-exposed-schemas-does-not-exist)
-2. 重新连接为 `learning_os_migrator` 并执行第 2 段。该角色有 `public` 的 `USAGE, CREATE`，拥有 Flyway 创建的表。通过已设置的 `FLYWAY_DB_*` 启动后端，确认 V001、V002 应用成功后停止本次启动的进程。
-3. 在迁移角色连接中执行第 3 段，再以应用配置启动后端。应用角色有 schema `USAGE`，对五张业务表仅有 DML，且无 Flyway 历史表访问权限。RLS 只为该角色放行业务表 DML，Workspace 授权由 Java 校验。后续新增表也应核对其 RLS 策略和有效授权。
+2. 重新连接为 `learning_os_migrator` 并执行第 2 段。该角色有 `public` 的 `USAGE, CREATE`，拥有 Flyway 创建的表。通过已设置的 `FLYWAY_DB_*` 启动后端，确认目标版本迁移成功后停止本次启动的进程。
+3. 在迁移角色连接中执行第 3 段，再以应用配置启动后端。应用角色有 schema `USAGE`，对迁移角色拥有的 `public` 业务表仅有 DML，且无 Flyway 历史表访问权限。RLS 只为该角色放行业务表 DML，Workspace 授权由 Java 校验。每次增量 Flyway 迁移新增表后，在开放应用流量前用迁移角色重跑第 3 段，并复核新表的所有权、RLS、应用 DML 和匿名角色权限。第 3 段动态扫描迁移角色拥有的 `public` 中的表，将 Flyway 历史表排除在业务策略之外。
 
 若新库没有业务表却报 schema 非空，检查 `public.rls_auto_enable()`。HAN-201 在隔离库里临时将该函数移入专用空 schema，保持 `ensure_rls` 触发器启用，待 Flyway 完成后移回函数并删除临时 schema。执行这项恢复前应核对目标函数为该触发器所用，保留 `baseline-on-migrate: false`。
 
