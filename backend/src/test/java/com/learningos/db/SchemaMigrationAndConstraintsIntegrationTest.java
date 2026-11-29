@@ -12,6 +12,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -28,10 +29,12 @@ class SchemaMigrationAndConstraintsIntegrationTest extends AbstractPostgresInteg
     @Autowired
     private UuidV7IdentifierGenerator idGenerator;
 
+    private final AtomicLong taskNumberSeq = new AtomicLong(1);
+
     @Test
     void flywayAppliesAllMigrationsCleanlyOnEmptyDatabase() {
         MigrationInfo[] applied = flyway.info().applied();
-        assertThat(applied).hasSize(4);
+        assertThat(applied).hasSize(5);
         assertThat(applied[0].getVersion().getVersion()).isEqualTo("001");
         assertThat(applied[0].getState().isApplied()).isTrue();
         assertThat(applied[1].getVersion().getVersion()).isEqualTo("002");
@@ -40,6 +43,8 @@ class SchemaMigrationAndConstraintsIntegrationTest extends AbstractPostgresInteg
         assertThat(applied[2].getState().isApplied()).isTrue();
         assertThat(applied[3].getVersion().getVersion()).isEqualTo("004");
         assertThat(applied[3].getState().isApplied()).isTrue();
+        assertThat(applied[4].getVersion().getVersion()).isEqualTo("005");
+        assertThat(applied[4].getState().isApplied()).isTrue();
 
         List<String> tables = jdbcTemplate.queryForList(
                 """
@@ -61,6 +66,10 @@ class SchemaMigrationAndConstraintsIntegrationTest extends AbstractPostgresInteg
                 "activity_logs",
                 "ai_connections",
                 "ai_connection_workspaces",
+                "task_dependencies",
+                "external_resources",
+                "saved_views",
+                "task_templates",
                 "flyway_schema_history"
         );
     }
@@ -180,10 +189,10 @@ class SchemaMigrationAndConstraintsIntegrationTest extends AbstractPostgresInteg
         UUID selfTaskId = idGenerator.generateUuid();
         assertThatThrownBy(() -> jdbcTemplate.update(
                 """
-                INSERT INTO tasks (id, workspace_id, node_id, parent_task_id, title, status_id)
-                VALUES (?, ?, ?, ?, 'Self Task', ?)
+                INSERT INTO tasks (id, workspace_id, node_id, parent_task_id, task_number, title, status_id)
+                VALUES (?, ?, ?, ?, ?, 'Self Task', ?)
                 """,
-                selfTaskId, workspaceId, nodeId, selfTaskId, statusId
+                selfTaskId, workspaceId, nodeId, selfTaskId, taskNumberSeq.getAndIncrement(), statusId
         )).isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("ck_tasks_no_self_parent");
     }
@@ -271,10 +280,10 @@ class SchemaMigrationAndConstraintsIntegrationTest extends AbstractPostgresInteg
         UUID id = idGenerator.generateUuid();
         jdbcTemplate.update(
                 """
-                INSERT INTO tasks (id, workspace_id, node_id, parent_task_id, title, status_id)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO tasks (id, workspace_id, node_id, parent_task_id, task_number, title, status_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
-                id, workspaceId, nodeId, parentTaskId, title, statusId
+                id, workspaceId, nodeId, parentTaskId, taskNumberSeq.getAndIncrement(), title, statusId
         );
         return id;
     }

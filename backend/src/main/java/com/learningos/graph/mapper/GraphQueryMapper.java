@@ -20,7 +20,7 @@ public interface GraphQueryMapper {
      */
     @Select("""
             WITH RECURSIVE active_nodes AS (
-                SELECT id, parent_id, name, icon, sort
+                SELECT id, parent_id, name, icon, sort, is_favorite, pinned_x, pinned_y
                 FROM knowledge_nodes
                 WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
                   AND deleted_at IS NULL
@@ -51,6 +51,9 @@ public interface GraphQueryMapper {
                 an.name,
                 an.icon,
                 an.sort,
+                an.is_favorite,
+                an.pinned_x,
+                an.pinned_y,
                 COUNT(DISTINCT et.id) AS effective_task_count,
                 COUNT(DISTINCT et.id) FILTER (WHERE et.category = 'done') AS done_count,
                 COUNT(DISTINCT et.id) FILTER (WHERE et.category = 'in_progress') AS in_progress_count,
@@ -60,7 +63,7 @@ public interface GraphQueryMapper {
             FROM active_nodes an
             LEFT JOIN closure c ON c.ancestor_id = an.id
             LEFT JOIN effective_tasks et ON et.node_id = c.descendant_id
-            GROUP BY an.id, an.parent_id, an.name, an.icon, an.sort
+            GROUP BY an.id, an.parent_id, an.name, an.icon, an.sort, an.is_favorite, an.pinned_x, an.pinned_y
             ORDER BY an.sort ASC, an.id ASC
             """)
     List<GraphNodeStatsRow> queryWorkspaceGraphStats(@Param("workspaceId") UUID workspaceId);

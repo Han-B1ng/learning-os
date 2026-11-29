@@ -9,6 +9,7 @@ import com.baomidou.mybatisplus.annotation.Version;
 import com.learningos.common.mybatis.JsonbTypeHandler;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Map;
 import java.util.UUID;
 
@@ -20,6 +21,8 @@ public class TaskEntity {
 
     private UUID workspaceId;
 
+    private Long taskNumber;
+
     private UUID nodeId;
 
     private UUID parentTaskId;
@@ -29,6 +32,14 @@ public class TaskEntity {
     private String description;
 
     private UUID statusId;
+
+    private String priority;
+
+    private LocalDate startDate;
+
+    private LocalDate dueDate;
+
+    private Instant snoozedUntil;
 
     @TableField(typeHandler = JsonbTypeHandler.class)
     private Map<String, Object> customFields;
@@ -102,6 +113,46 @@ public class TaskEntity {
 
     public void setStatusId(UUID statusId) {
         this.statusId = statusId;
+    }
+
+    public Long getTaskNumber() {
+        return taskNumber;
+    }
+
+    public void setTaskNumber(Long taskNumber) {
+        this.taskNumber = taskNumber;
+    }
+
+    public String getPriority() {
+        return priority;
+    }
+
+    public void setPriority(String priority) {
+        this.priority = priority;
+    }
+
+    public LocalDate getStartDate() {
+        return startDate;
+    }
+
+    public void setStartDate(LocalDate startDate) {
+        this.startDate = startDate;
+    }
+
+    public LocalDate getDueDate() {
+        return dueDate;
+    }
+
+    public void setDueDate(LocalDate dueDate) {
+        this.dueDate = dueDate;
+    }
+
+    public Instant getSnoozedUntil() {
+        return snoozedUntil;
+    }
+
+    public void setSnoozedUntil(Instant snoozedUntil) {
+        this.snoozedUntil = snoozedUntil;
     }
 
     public Map<String, Object> getCustomFields() {

@@ -14,6 +14,9 @@ public record KnowledgeNodeResponse(
         String description,
         String icon,
         Integer sort,
+        boolean isFavorite,
+        Double pinnedX,
+        Double pinnedY,
         Long version,
         Instant createdAt,
         Instant updatedAt

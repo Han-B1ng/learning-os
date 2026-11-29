@@ -53,6 +53,8 @@ class OpenApiExportIntegrationTest extends AbstractPostgresIntegrationTest {
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/nodes")).isTrue();
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/tree")).isTrue();
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/nodes/{nodeId}")).isTrue();
+        assertThat(paths.get("/api/v1/workspaces/{workspaceId}/nodes/{nodeId}").has("delete")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/trash")).isTrue();
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/nodes/{nodeId}/move")).isTrue();
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/inbox")).isTrue();
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/statuses")).isTrue();
@@ -71,6 +73,17 @@ class OpenApiExportIntegrationTest extends AbstractPostgresIntegrationTest {
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/links")).isTrue();
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/links/{linkId}")).isTrue();
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/graph")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/nodes/{nodeId}/local-graph")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/nodes/{nodeId}/backlinks")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/tasks/from-template")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/tasks/{taskId}/dependencies")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/tasks/{taskId}/dependencies/{blockerTaskId}")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/resources")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/resources/{resourceId}")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/views")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/views/{viewId}")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/templates")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/templates/{templateId}")).isTrue();
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/activities")).isTrue();
         assertThat(paths.has("/api/v1/ai-connections")).isTrue();
         assertThat(paths.has("/api/v1/ai-connections/{connectionId}/revoke")).isTrue();

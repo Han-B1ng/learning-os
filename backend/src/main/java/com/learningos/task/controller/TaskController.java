@@ -1,5 +1,7 @@
 package com.learningos.task.controller;
 
+import com.learningos.task.dto.AddTaskDependencyRequest;
+import com.learningos.task.dto.CreateTaskFromTemplateRequest;
 import com.learningos.task.dto.CreateTaskRequest;
 import com.learningos.task.dto.LinkTaskNodeRequest;
 import com.learningos.task.dto.OrganizeTaskRequest;
@@ -29,7 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-@Tag(name = "Tasks", description = "Tasks, single-level subtasks, node organization, secondary links, and lifecycle")
+@Tag(name = "Tasks", description = "Tasks, subtasks, dependencies, templates, secondary links, and lifecycle")
 @RestController
 @RequestMapping("/api/v1/workspaces/{workspaceId}/tasks")
 public class TaskController {
@@ -50,21 +52,37 @@ public class TaskController {
         return taskService.createTask(workspaceId, request);
     }
 
-    @Operation(summary = "List active tasks in a workspace with optional nodeId, statusId, and includeInbox filters")
+    @Operation(summary = "Create a main task and its preset single-level subtasks from a workspace template")
+    @PostMapping("/from-template")
+    @ResponseStatus(HttpStatus.CREATED)
+    public TaskDetailResponse createTaskFromTemplate(
+            @PathVariable UUID workspaceId,
+            @Valid @RequestBody CreateTaskFromTemplateRequest request
+    ) {
+        return taskService.createTaskFromTemplate(workspaceId, request);
+    }
+
+    @Operation(summary = "List active tasks in a workspace with optional nodeId, includeSubtree, statusId, priority, includeInbox, and includeSnoozed filters")
     @GetMapping
     public List<TaskResponse> listTasks(
             @PathVariable UUID workspaceId,
             @Parameter(description = "Optional knowledge node ID filter")
             @RequestParam(required = false) UUID nodeId,
+            @Parameter(description = "When nodeId is set, include top-level tasks from all active descendant nodes (default false)")
+            @RequestParam(defaultValue = "false") boolean includeSubtree,
             @Parameter(description = "Optional workflow status ID filter")
             @RequestParam(required = false) UUID statusId,
+            @Parameter(description = "Optional priority filter (urgent, high, medium, low, none)")
+            @RequestParam(required = false) String priority,
             @Parameter(description = "Include unassigned Inbox tasks when nodeId is not specified (default false)")
-            @RequestParam(defaultValue = "false") boolean includeInbox
+            @RequestParam(defaultValue = "false") boolean includeInbox,
+            @Parameter(description = "Include tasks snoozed into the future (default false)")
+            @RequestParam(defaultValue = "false") boolean includeSnoozed
     ) {
-        return taskService.listTasks(workspaceId, nodeId, statusId, includeInbox);
+        return taskService.listTasks(workspaceId, nodeId, includeSubtree, statusId, priority, includeInbox, includeSnoozed);
     }
 
-    @Operation(summary = "Get a single task together with its active subtasks and secondary linked knowledge nodes")
+    @Operation(summary = "Get a single task together with subtasks, secondary linked nodes, and prerequisite dependencies")
     @GetMapping("/{taskId}")
     public TaskDetailResponse getTaskDetail(
             @PathVariable UUID workspaceId,
@@ -73,7 +91,7 @@ public class TaskController {
         return taskService.getTaskDetail(workspaceId, taskId);
     }
 
-    @Operation(summary = "Update task metadata or workflow status with optimistic locking")
+    @Operation(summary = "Update task metadata, dates, priority, snooze, or status with optimistic locking")
     @PatchMapping("/{taskId}")
     public TaskResponse updateTask(
             @PathVariable UUID workspaceId,
@@ -91,6 +109,28 @@ public class TaskController {
             @Valid @RequestBody OrganizeTaskRequest request
     ) {
         return taskService.organizeTask(workspaceId, taskId, request);
+    }
+
+    @Operation(summary = "Add a prerequisite blocker dependency (blockerTaskId blocks taskId) with cycle detection")
+    @PostMapping("/{taskId}/dependencies")
+    @ResponseStatus(HttpStatus.CREATED)
+    public TaskDetailResponse addDependency(
+            @PathVariable UUID workspaceId,
+            @PathVariable UUID taskId,
+            @Valid @RequestBody AddTaskDependencyRequest request
+    ) {
+        return taskService.addDependency(workspaceId, taskId, request);
+    }
+
+    @Operation(summary = "Remove a prerequisite blocker dependency")
+    @DeleteMapping("/{taskId}/dependencies/{blockerTaskId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeDependency(
+            @PathVariable UUID workspaceId,
+            @PathVariable UUID taskId,
+            @PathVariable UUID blockerTaskId
+    ) {
+        taskService.removeDependency(workspaceId, taskId, blockerTaskId);
     }
 
     @Operation(summary = "Archive a task (archived done tasks continue to count in graph stats; incomplete archived tasks are excluded)")

@@ -15,20 +15,119 @@ import java.util.UUID;
 @Mapper
 public interface TaskMapper extends BaseMapper<TaskEntity> {
 
-    @Select("""
-            SELECT id, workspace_id, node_id, parent_task_id, title, description, status_id,
-                   sort, archived_at, deleted_at, version, created_at, updated_at
-            FROM tasks
-            WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
-              AND node_id IS NULL
-              AND deleted_at IS NULL
-            ORDER BY sort ASC, created_at ASC, id ASC
+    String TASK_VIEW_SELECT = """
+            SELECT t.id, t.workspace_id, w.issue_prefix, t.task_number,
+                   t.node_id, kn.name AS node_name, t.parent_task_id,
+                   t.title, t.description, t.status_id, t.priority,
+                   t.start_date, t.due_date, t.snoozed_until,
+                   EXISTS (
+                       SELECT 1
+                       FROM task_dependencies td
+                       INNER JOIN tasks bt
+                         ON bt.workspace_id = td.workspace_id AND bt.id = td.blocker_task_id AND bt.deleted_at IS NULL
+                       INNER JOIN workflow_statuses bws
+                         ON bws.workspace_id = bt.workspace_id AND bws.id = bt.status_id
+                       WHERE td.workspace_id = t.workspace_id
+                         AND td.blocked_task_id = t.id
+                         AND bws.category NOT IN ('done', 'canceled')
+                   ) AS blocked,
+                   t.sort, t.archived_at, t.deleted_at, t.version, t.created_at, t.updated_at
+            FROM tasks t
+            INNER JOIN workspaces w ON w.id = t.workspace_id
+            LEFT JOIN knowledge_nodes kn ON kn.workspace_id = t.workspace_id AND kn.id = t.node_id
+            """;
+
+    @Select(TASK_VIEW_SELECT + """
+            WHERE t.id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND t.workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
             """)
-    List<TaskEntity> findActiveInboxByWorkspace(@Param("workspaceId") UUID workspaceId);
+    TaskViewRow findTaskViewById(@Param("id") UUID id, @Param("workspaceId") UUID workspaceId);
+
+    @Select("<script>" + TASK_VIEW_SELECT + """
+            WHERE t.workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND t.node_id IS NULL
+              AND t.deleted_at IS NULL
+              <if test="!includeSnoozed">
+                AND (t.snoozed_until IS NULL OR t.snoozed_until &lt;= NOW())
+              </if>
+              <if test="priority != null and priority != ''">
+                AND t.priority = #{priority}
+              </if>
+            ORDER BY t.sort ASC, t.created_at ASC, t.id ASC
+            </script>
+            """)
+    List<TaskViewRow> findActiveInboxViews(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("includeSnoozed") boolean includeSnoozed,
+            @Param("priority") String priority
+    );
+
+    @Select(TASK_VIEW_SELECT + """
+            WHERE t.workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND t.parent_task_id = #{parentTaskId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND t.deleted_at IS NULL
+            ORDER BY t.sort ASC, t.created_at ASC, t.id ASC
+            """)
+    List<TaskViewRow> findActiveSubtaskViews(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("parentTaskId") UUID parentTaskId
+    );
 
     @Select("""
-            SELECT id, workspace_id, node_id, parent_task_id, title, description, status_id,
-                   sort, archived_at, deleted_at, version, created_at, updated_at
+            <script>
+            <if test="nodeId != null and includeSubtree">
+            WITH RECURSIVE subtree AS (
+                SELECT id
+                FROM knowledge_nodes
+                WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+                  AND id = #{nodeId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+                  AND deleted_at IS NULL
+                UNION ALL
+                SELECT child.id
+                FROM knowledge_nodes child
+                INNER JOIN subtree s ON child.parent_id = s.id
+                WHERE child.workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+                  AND child.deleted_at IS NULL
+            )
+            </if>
+            """ + TASK_VIEW_SELECT + """
+            WHERE t.workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND t.deleted_at IS NULL
+              <if test="nodeId != null and includeSubtree">
+                AND t.node_id IN (SELECT id FROM subtree)
+                AND t.parent_task_id IS NULL
+              </if>
+              <if test="nodeId != null and !includeSubtree">
+                AND t.node_id = #{nodeId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              </if>
+              <if test="nodeId == null and !includeInbox">
+                AND t.node_id IS NOT NULL
+              </if>
+              <if test="statusId != null">
+                AND t.status_id = #{statusId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              </if>
+              <if test="priority != null and priority != ''">
+                AND t.priority = #{priority}
+              </if>
+              <if test="!includeSnoozed">
+                AND (t.snoozed_until IS NULL OR t.snoozed_until &lt;= NOW())
+              </if>
+            ORDER BY t.sort ASC, t.created_at ASC, t.id ASC
+            </script>
+            """)
+    List<TaskViewRow> findActiveTaskViews(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("nodeId") UUID nodeId,
+            @Param("includeSubtree") boolean includeSubtree,
+            @Param("statusId") UUID statusId,
+            @Param("priority") String priority,
+            @Param("includeInbox") boolean includeInbox,
+            @Param("includeSnoozed") boolean includeSnoozed
+    );
+
+    @Select("""
+            SELECT id, workspace_id, task_number, node_id, parent_task_id, title, description, status_id,
+                   priority, start_date, due_date, snoozed_until, sort, archived_at, deleted_at, version, created_at, updated_at
             FROM tasks
             WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
               AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
@@ -36,13 +135,9 @@ public interface TaskMapper extends BaseMapper<TaskEntity> {
             """)
     TaskEntity findActiveByIdAndWorkspace(@Param("id") UUID id, @Param("workspaceId") UUID workspaceId);
 
-    /**
-     * Locks an active task row with FOR UPDATE inside a transaction to prevent concurrent
-     * parent/subtask invariant races (single-level subtask & no-subtasks-in-Inbox).
-     */
     @Select("""
-            SELECT id, workspace_id, node_id, parent_task_id, title, description, status_id,
-                   sort, archived_at, deleted_at, version, created_at, updated_at
+            SELECT id, workspace_id, task_number, node_id, parent_task_id, title, description, status_id,
+                   priority, start_date, due_date, snoozed_until, sort, archived_at, deleted_at, version, created_at, updated_at
             FROM tasks
             WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
               AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
@@ -52,8 +147,8 @@ public interface TaskMapper extends BaseMapper<TaskEntity> {
     TaskEntity findActiveByIdAndWorkspaceForUpdate(@Param("id") UUID id, @Param("workspaceId") UUID workspaceId);
 
     @Select("""
-            SELECT id, workspace_id, node_id, parent_task_id, title, description, status_id,
-                   sort, archived_at, deleted_at, version, created_at, updated_at
+            SELECT id, workspace_id, task_number, node_id, parent_task_id, title, description, status_id,
+                   priority, start_date, due_date, snoozed_until, sort, archived_at, deleted_at, version, created_at, updated_at
             FROM tasks
             WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
               AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
@@ -63,37 +158,14 @@ public interface TaskMapper extends BaseMapper<TaskEntity> {
     TaskEntity findTrashedByIdAndWorkspaceForUpdate(@Param("id") UUID id, @Param("workspaceId") UUID workspaceId);
 
     @Select("""
-            SELECT id, workspace_id, node_id, parent_task_id, title, description, status_id,
-                   sort, archived_at, deleted_at, version, created_at, updated_at
+            SELECT id, workspace_id, task_number, node_id, parent_task_id, title, description, status_id,
+                   priority, start_date, due_date, snoozed_until, sort, archived_at, deleted_at, version, created_at, updated_at
             FROM tasks
             WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
               AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
             FOR UPDATE
             """)
     TaskEntity findAnyByIdAndWorkspaceForUpdate(@Param("id") UUID id, @Param("workspaceId") UUID workspaceId);
-
-    @Select("""
-            SELECT id, workspace_id, node_id, parent_task_id, title, description, status_id,
-                   sort, archived_at, deleted_at, version, created_at, updated_at
-            FROM tasks
-            WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
-              AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
-            """)
-    TaskEntity findAnyByIdAndWorkspace(@Param("id") UUID id, @Param("workspaceId") UUID workspaceId);
-
-    @Select("""
-            SELECT id, workspace_id, node_id, parent_task_id, title, description, status_id,
-                   sort, archived_at, deleted_at, version, created_at, updated_at
-            FROM tasks
-            WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
-              AND parent_task_id = #{parentTaskId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
-              AND deleted_at IS NULL
-            ORDER BY sort ASC, created_at ASC, id ASC
-            """)
-    List<TaskEntity> findActiveSubtasks(
-            @Param("workspaceId") UUID workspaceId,
-            @Param("parentTaskId") UUID parentTaskId
-    );
 
     @Select("""
             SELECT COUNT(*)
@@ -119,30 +191,36 @@ public interface TaskMapper extends BaseMapper<TaskEntity> {
             @Param("parentTaskId") UUID parentTaskId
     );
 
-    @Select("""
-            <script>
-            SELECT id, workspace_id, node_id, parent_task_id, title, description, status_id,
-                   sort, archived_at, deleted_at, version, created_at, updated_at
-            FROM tasks
-            WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+    @Update("""
+            UPDATE tasks
+            SET title = #{title},
+                description = #{description},
+                status_id = #{statusId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler},
+                priority = #{priority},
+                start_date = #{startDate},
+                due_date = #{dueDate},
+                snoozed_until = #{snoozedUntil},
+                sort = #{sort},
+                version = version + 1,
+                updated_at = #{updatedAt}
+            WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND version = #{expectedVersion}
               AND deleted_at IS NULL
-              <if test="nodeId != null">
-                AND node_id = #{nodeId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
-              </if>
-              <if test="nodeId == null and !includeInbox">
-                AND node_id IS NOT NULL
-              </if>
-              <if test="statusId != null">
-                AND status_id = #{statusId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
-              </if>
-            ORDER BY sort ASC, created_at ASC, id ASC
-            </script>
             """)
-    List<TaskEntity> findActiveTasks(
+    int updateTaskFieldsAtomic(
+            @Param("id") UUID id,
             @Param("workspaceId") UUID workspaceId,
-            @Param("nodeId") UUID nodeId,
+            @Param("title") String title,
+            @Param("description") String description,
             @Param("statusId") UUID statusId,
-            @Param("includeInbox") boolean includeInbox
+            @Param("priority") String priority,
+            @Param("startDate") java.time.LocalDate startDate,
+            @Param("dueDate") java.time.LocalDate dueDate,
+            @Param("snoozedUntil") Instant snoozedUntil,
+            @Param("sort") int sort,
+            @Param("expectedVersion") long expectedVersion,
+            @Param("updatedAt") Instant updatedAt
     );
 
     @Update("""
@@ -327,5 +405,36 @@ public interface TaskMapper extends BaseMapper<TaskEntity> {
             @Param("workspaceId") UUID workspaceId,
             @Param("nodeIds") List<UUID> nodeIds,
             @Param("restoredAt") Instant restoredAt
+    );
+
+    @Delete("""
+            <script>
+            DELETE FROM tasks
+            WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND parent_task_id IS NOT NULL
+              AND node_id IN
+              <foreach item="nid" collection="nodeIds" open="(" separator="," close=")">
+                  #{nid, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              </foreach>
+            </script>
+            """)
+    int deleteSubtasksInNodesPermanent(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("nodeIds") List<UUID> nodeIds
+    );
+
+    @Delete("""
+            <script>
+            DELETE FROM tasks
+            WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND node_id IN
+              <foreach item="nid" collection="nodeIds" open="(" separator="," close=")">
+                  #{nid, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              </foreach>
+            </script>
+            """)
+    int deleteTasksInNodesPermanent(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("nodeIds") List<UUID> nodeIds
     );
 }

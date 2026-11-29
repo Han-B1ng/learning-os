@@ -2,6 +2,7 @@ package com.learningos.knowledge.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.learningos.knowledge.entity.KnowledgeNodeEntity;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -22,7 +23,8 @@ public interface KnowledgeNodeMapper extends BaseMapper<KnowledgeNodeEntity> {
     Object acquireWorkspaceMoveLock(@Param("lockKey") long lockKey);
 
     @Select("""
-            SELECT id, workspace_id, parent_id, name, description, icon, sort, archived_at, deleted_at, version, created_at, updated_at
+            SELECT id, workspace_id, parent_id, name, description, icon, sort, is_favorite, pinned_x, pinned_y,
+                   archived_at, deleted_at, version, created_at, updated_at
             FROM knowledge_nodes
             WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
               AND deleted_at IS NULL
@@ -31,7 +33,8 @@ public interface KnowledgeNodeMapper extends BaseMapper<KnowledgeNodeEntity> {
     List<KnowledgeNodeEntity> findActiveByWorkspaceOrdered(@Param("workspaceId") UUID workspaceId);
 
     @Select("""
-            SELECT id, workspace_id, parent_id, name, description, icon, sort, archived_at, deleted_at, version, created_at, updated_at
+            SELECT id, workspace_id, parent_id, name, description, icon, sort, is_favorite, pinned_x, pinned_y,
+                   archived_at, deleted_at, version, created_at, updated_at
             FROM knowledge_nodes
             WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
               AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
@@ -43,7 +46,8 @@ public interface KnowledgeNodeMapper extends BaseMapper<KnowledgeNodeEntity> {
     );
 
     @Select("""
-            SELECT id, workspace_id, parent_id, name, description, icon, sort, archived_at, deleted_at, version, created_at, updated_at
+            SELECT id, workspace_id, parent_id, name, description, icon, sort, is_favorite, pinned_x, pinned_y,
+                   archived_at, deleted_at, version, created_at, updated_at
             FROM knowledge_nodes
             WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
               AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
@@ -55,7 +59,8 @@ public interface KnowledgeNodeMapper extends BaseMapper<KnowledgeNodeEntity> {
     );
 
     @Select("""
-            SELECT id, workspace_id, parent_id, name, description, icon, sort, archived_at, deleted_at, version, created_at, updated_at
+            SELECT id, workspace_id, parent_id, name, description, icon, sort, is_favorite, pinned_x, pinned_y,
+                   archived_at, deleted_at, version, created_at, updated_at
             FROM knowledge_nodes
             WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
               AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
@@ -63,6 +68,36 @@ public interface KnowledgeNodeMapper extends BaseMapper<KnowledgeNodeEntity> {
     KnowledgeNodeEntity findAnyByIdAndWorkspace(
             @Param("id") UUID id,
             @Param("workspaceId") UUID workspaceId
+    );
+
+    @Update("""
+            UPDATE knowledge_nodes
+            SET name = #{name},
+                description = #{description},
+                icon = #{icon},
+                sort = #{sort},
+                is_favorite = #{isFavorite},
+                pinned_x = #{pinnedX},
+                pinned_y = #{pinnedY},
+                version = version + 1,
+                updated_at = #{updatedAt}
+            WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND version = #{expectedVersion}
+              AND deleted_at IS NULL
+            """)
+    int updateNodeFieldsAtomic(
+            @Param("id") UUID id,
+            @Param("workspaceId") UUID workspaceId,
+            @Param("name") String name,
+            @Param("description") String description,
+            @Param("icon") String icon,
+            @Param("sort") int sort,
+            @Param("isFavorite") boolean isFavorite,
+            @Param("pinnedX") Double pinnedX,
+            @Param("pinnedY") Double pinnedY,
+            @Param("expectedVersion") long expectedVersion,
+            @Param("updatedAt") Instant updatedAt
     );
 
     /**
@@ -218,5 +253,55 @@ public interface KnowledgeNodeMapper extends BaseMapper<KnowledgeNodeEntity> {
             @Param("workspaceId") UUID workspaceId,
             @Param("nodeIds") List<UUID> nodeIds,
             @Param("restoredAt") Instant restoredAt
+    );
+
+    @Select("""
+            WITH RECURSIVE subtree AS (
+                SELECT id
+                FROM knowledge_nodes
+                WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+                  AND id = #{rootNodeId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+                UNION ALL
+                SELECT child.id
+                FROM knowledge_nodes child
+                INNER JOIN subtree s ON child.parent_id = s.id
+                WHERE child.workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+            )
+            SELECT id FROM subtree
+            """)
+    List<UUID> findAllSubtreeNodeIds(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("rootNodeId") UUID rootNodeId
+    );
+
+    @Update("""
+            <script>
+            UPDATE knowledge_nodes
+            SET parent_id = NULL
+            WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND id IN
+              <foreach item="nid" collection="nodeIds" open="(" separator="," close=")">
+                  #{nid, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              </foreach>
+            </script>
+            """)
+    int clearParentForNodes(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("nodeIds") List<UUID> nodeIds
+    );
+
+    @Delete("""
+            <script>
+            DELETE FROM knowledge_nodes
+            WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND id IN
+              <foreach item="nid" collection="nodeIds" open="(" separator="," close=")">
+                  #{nid, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              </foreach>
+            </script>
+            """)
+    int deleteNodesByIdsPermanent(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("nodeIds") List<UUID> nodeIds
     );
 }

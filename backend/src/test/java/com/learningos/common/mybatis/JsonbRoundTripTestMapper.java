@@ -14,10 +14,11 @@ import java.util.UUID;
 public interface JsonbRoundTripTestMapper {
 
     @Insert("""
-            INSERT INTO tasks (id, workspace_id, title, status_id, custom_fields)
+            INSERT INTO tasks (id, workspace_id, task_number, title, status_id, custom_fields)
             VALUES (
                 #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler},
                 #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler},
+                1,
                 #{title},
                 #{statusId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler},
                 #{customFields, typeHandler=com.learningos.common.mybatis.JsonbTypeHandler}

@@ -149,7 +149,7 @@ class Stage4AiConnectionsAndMcpIntegrationTest extends AbstractPostgresIntegrati
         UUID ws = createWorkspace("ReadOnly MCP WS");
         String token = createConnection("ReadOnly Bot", "chatgpt", List.of(ws), List.of("read")).token();
 
-        // tools/list returns ONLY the 4 read tools
+        // tools/list returns ONLY the 5 read tools
         MvcResult listToolsRes = mcpCall(token, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}");
         JsonNode tools = objectMapper.readTree(listToolsRes.getResponse().getContentAsString()).get("result").get("tools");
         List<String> toolNames = new ArrayList<>();
@@ -157,7 +157,7 @@ class Stage4AiConnectionsAndMcpIntegrationTest extends AbstractPostgresIntegrati
             toolNames.add(t.get("name").asText());
         }
         assertThat(toolNames).containsExactlyInAnyOrder(
-                "list_workspaces", "get_knowledge_tree", "search_tasks", "get_task_detail");
+                "list_workspaces", "get_knowledge_tree", "get_local_graph", "search_tasks", "get_task_detail");
 
         // Forced tools/call for capture_inbox is rejected with -32003 and writes nothing to DB
         mockMvc.perform(post("/mcp")

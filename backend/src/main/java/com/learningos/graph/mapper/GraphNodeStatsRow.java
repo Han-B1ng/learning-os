@@ -9,6 +9,9 @@ public class GraphNodeStatsRow {
     private String name;
     private String icon;
     private Integer sort;
+    private boolean isFavorite;
+    private Double pinnedX;
+    private Double pinnedY;
     private long effectiveTaskCount;
     private long doneCount;
     private long inProgressCount;
@@ -54,6 +57,30 @@ public class GraphNodeStatsRow {
 
     public void setSort(Integer sort) {
         this.sort = sort;
+    }
+
+    public boolean isFavorite() {
+        return isFavorite;
+    }
+
+    public void setFavorite(boolean favorite) {
+        isFavorite = favorite;
+    }
+
+    public Double getPinnedX() {
+        return pinnedX;
+    }
+
+    public void setPinnedX(Double pinnedX) {
+        this.pinnedX = pinnedX;
+    }
+
+    public Double getPinnedY() {
+        return pinnedY;
+    }
+
+    public void setPinnedY(Double pinnedY) {
+        this.pinnedY = pinnedY;
     }
 
     public long getEffectiveTaskCount() {
