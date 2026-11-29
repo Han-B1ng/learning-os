@@ -347,6 +347,77 @@ class Stage3LinksLifecycleActivityIntegrationTest extends AbstractPostgresIntegr
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    void restoreTaskPreservesParentSubtaskSameNodeInvariant() throws Exception {
+        ACTIVE_USER.set(USER_A);
+        UUID ws = createWorkspace("Restore Parent-Subtask WS");
+        UUID nodeA = createNode(ws, null, "Node A");
+        UUID nodeB = createNode(ws, null, "Node B");
+
+        UUID parentTaskId = createTask(ws, nodeA, "Parent Task", null);
+        MvcResult subRes = mockMvc.perform(post("/api/v1/workspaces/{workspaceId}/tasks", ws)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"parentTaskId\":\"" + parentTaskId + "\",\"title\":\"Child Subtask\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        UUID subtaskId = UUID.fromString(objectMapper.readTree(subRes.getResponse().getContentAsString()).get("id").asText());
+
+        // 1. Trash Node A -> parentTask and subtask both enter Trash (version 0 -> 1)
+        mockMvc.perform(post("/api/v1/workspaces/{workspaceId}/nodes/{nodeId}/trash", ws, nodeA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":0}"))
+                .andExpect(status().isOk());
+
+        // 2. Restore parentTask explicitly to Node B -> subtask must cascade-restore to Node B in the same transaction
+        mockMvc.perform(post("/api/v1/workspaces/{workspaceId}/tasks/{taskId}/restore", ws, parentTaskId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetNodeId\":\"" + nodeB + "\",\"version\":1}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nodeId").value(nodeB.toString()))
+                .andExpect(jsonPath("$.version").value(2));
+
+        MvcResult detailAfterRestore = mockMvc.perform(get("/api/v1/workspaces/{workspaceId}/tasks/{taskId}", ws, parentTaskId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nodeId").value(nodeB.toString()))
+                .andExpect(jsonPath("$.subtasks.length()").value(1))
+                .andExpect(jsonPath("$.subtasks[0].id").value(subtaskId.toString()))
+                .andExpect(jsonPath("$.subtasks[0].nodeId").value(nodeB.toString()))
+                .andReturn();
+        long subtaskVersion = objectMapper.readTree(detailAfterRestore.getResponse().getContentAsString())
+                .get("subtasks").get(0).get("version").asLong();
+
+        // 3. Subsequently restoring Node A must NOT break the parent-subtask same-node invariant (both stay in Node B)
+        mockMvc.perform(post("/api/v1/workspaces/{workspaceId}/nodes/{nodeId}/restore", ws, nodeA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":1}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/workspaces/{workspaceId}/tasks/{taskId}", ws, parentTaskId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nodeId").value(nodeB.toString()))
+                .andExpect(jsonPath("$.subtasks[0].nodeId").value(nodeB.toString()));
+
+        // 4. Trash subtask individually, then try restoring with mismatched targetNodeId (Node A) -> 409 CONFLICT
+        mockMvc.perform(post("/api/v1/workspaces/{workspaceId}/tasks/{taskId}/trash", ws, subtaskId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":" + subtaskVersion + "}"))
+                .andExpect(status().isOk());
+        long trashedSubtaskVersion = subtaskVersion + 1;
+
+        mockMvc.perform(post("/api/v1/workspaces/{workspaceId}/tasks/{taskId}/restore", ws, subtaskId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetNodeId\":\"" + nodeA + "\",\"version\":" + trashedSubtaskVersion + "}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONFLICT"));
+
+        // 5. Restore subtask without targetNodeId -> automatically lands in parent's current Node B
+        mockMvc.perform(post("/api/v1/workspaces/{workspaceId}/tasks/{taskId}/restore", ws, subtaskId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":" + trashedSubtaskVersion + "}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nodeId").value(nodeB.toString()));
+    }
+
     private UUID createWorkspace(String name) throws Exception {
         MvcResult res = mockMvc.perform(post("/api/v1/workspaces")
                         .contentType(MediaType.APPLICATION_JSON)

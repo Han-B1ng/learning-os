@@ -406,24 +406,40 @@ public class TaskService {
             throw new ConflictException("Task version conflict; please reload and retry");
         }
 
+        UUID targetNodeId;
+        long trashedSubtaskCount = 0;
+
         if (trashed.getParentTaskId() != null) {
-            TaskEntity parent = taskMapper.findActiveByIdAndWorkspace(trashed.getParentTaskId(), workspaceId);
+            // Subtask restore: row-lock the active parent task and enforce parent-subtask same-node invariant
+            TaskEntity parent = taskMapper.findActiveByIdAndWorkspaceForUpdate(trashed.getParentTaskId(), workspaceId);
             if (parent == null) {
                 throw new ConflictException("Parent task is in trash; restore the parent task first");
             }
-        }
-
-        UUID targetNodeId;
-        if (request.targetNodeId() != null) {
-            knowledgeNodeAccessApi.requireActiveNodeInWorkspace(request.targetNodeId(), workspaceId);
-            targetNodeId = request.targetNodeId();
-        } else if (trashed.getNodeId() != null) {
-            if (!knowledgeNodeAccessApi.isActiveNodeInWorkspace(trashed.getNodeId(), workspaceId)) {
-                throw new ConflictException("Original knowledge node is in trash; restore the node first or provide a targetNodeId");
+            if (parent.getNodeId() == null) {
+                throw new ConflictException("Inbox tasks cannot have subtasks");
             }
-            targetNodeId = trashed.getNodeId();
+            if (request.targetNodeId() != null && !request.targetNodeId().equals(parent.getNodeId())) {
+                throw new ConflictException("Subtask must belong to the same knowledge node as its parent task");
+            }
+            targetNodeId = parent.getNodeId();
         } else {
-            targetNodeId = null;
+            // Top-level task restore
+            if (request.targetNodeId() != null) {
+                knowledgeNodeAccessApi.requireActiveNodeInWorkspace(request.targetNodeId(), workspaceId);
+                targetNodeId = request.targetNodeId();
+            } else if (trashed.getNodeId() != null) {
+                if (!knowledgeNodeAccessApi.isActiveNodeInWorkspace(trashed.getNodeId(), workspaceId)) {
+                    throw new ConflictException("Original knowledge node is in trash; restore the node first or provide a targetNodeId");
+                }
+                targetNodeId = trashed.getNodeId();
+            } else {
+                targetNodeId = null;
+            }
+
+            trashedSubtaskCount = taskMapper.countTrashedSubtasks(workspaceId, taskId);
+            if (targetNodeId == null && trashedSubtaskCount > 0) {
+                throw new ConflictException("Cannot restore a task with subtasks to Inbox; specify a targetNodeId");
+            }
         }
 
         Instant now = Instant.now();
@@ -435,9 +451,17 @@ public class TaskService {
             taskKnowledgeLinkMapper.deleteLink(workspaceId, taskId, targetNodeId);
         }
 
+        int restoredSubtasks = 0;
+        if (trashed.getParentTaskId() == null && trashedSubtaskCount > 0 && targetNodeId != null) {
+            restoredSubtasks = taskMapper.restoreTrashedSubtasks(workspaceId, taskId, targetNodeId, now);
+        }
+
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("title", trashed.getTitle());
         summary.put("nodeId", targetNodeId != null ? targetNodeId.toString() : null);
+        if (restoredSubtasks > 0) {
+            summary.put("restoredSubtasks", restoredSubtasks);
+        }
         activityLogApi.recordUserRestActivity(workspaceId, user.id(), "task.restored", "task", taskId, summary);
 
         return toResponse(taskMapper.findActiveByIdAndWorkspace(taskId, workspaceId));

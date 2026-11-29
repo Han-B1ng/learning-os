@@ -108,6 +108,18 @@ public interface TaskMapper extends BaseMapper<TaskEntity> {
     );
 
     @Select("""
+            SELECT COUNT(*)
+            FROM tasks
+            WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND parent_task_id = #{parentTaskId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND deleted_at IS NOT NULL
+            """)
+    long countTrashedSubtasks(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("parentTaskId") UUID parentTaskId
+    );
+
+    @Select("""
             <script>
             SELECT id, workspace_id, node_id, parent_task_id, title, description, status_id,
                    sort, archived_at, deleted_at, version, created_at, updated_at
@@ -237,6 +249,23 @@ public interface TaskMapper extends BaseMapper<TaskEntity> {
             @Param("workspaceId") UUID workspaceId,
             @Param("nodeId") UUID nodeId,
             @Param("expectedVersion") long expectedVersion,
+            @Param("restoredAt") Instant restoredAt
+    );
+
+    @Update("""
+            UPDATE tasks
+            SET deleted_at = NULL,
+                node_id = #{targetNodeId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler},
+                version = version + 1,
+                updated_at = #{restoredAt}
+            WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND parent_task_id = #{parentTaskId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND deleted_at IS NOT NULL
+            """)
+    int restoreTrashedSubtasks(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("parentTaskId") UUID parentTaskId,
+            @Param("targetNodeId") UUID targetNodeId,
             @Param("restoredAt") Instant restoredAt
     );
 
