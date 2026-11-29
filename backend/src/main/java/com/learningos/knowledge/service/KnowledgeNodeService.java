@@ -1,5 +1,6 @@
 package com.learningos.knowledge.service;
 
+import com.learningos.activity.api.ActivityLogApi;
 import com.learningos.common.identity.CurrentUser;
 import com.learningos.common.identity.CurrentUserProvider;
 import com.learningos.common.web.ConflictException;
@@ -7,11 +8,14 @@ import com.learningos.common.web.ResourceNotFoundException;
 import com.learningos.knowledge.api.KnowledgeNodeAccessApi;
 import com.learningos.knowledge.dto.CreateKnowledgeNodeRequest;
 import com.learningos.knowledge.dto.MoveKnowledgeNodeRequest;
+import com.learningos.knowledge.dto.NodeVersionRequest;
+import com.learningos.knowledge.dto.RestoreKnowledgeNodeRequest;
 import com.learningos.knowledge.dto.UpdateKnowledgeNodeRequest;
 import com.learningos.knowledge.entity.KnowledgeNodeEntity;
 import com.learningos.knowledge.mapper.KnowledgeNodeMapper;
 import com.learningos.knowledge.vo.KnowledgeNodeResponse;
 import com.learningos.knowledge.vo.KnowledgeTreeNodeResponse;
+import com.learningos.task.api.TaskNodeCascadeApi;
 import com.learningos.workspace.api.WorkspaceAccessApi;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,15 +33,21 @@ public class KnowledgeNodeService implements KnowledgeNodeAccessApi {
 
     private final CurrentUserProvider currentUserProvider;
     private final WorkspaceAccessApi workspaceAccessApi;
+    private final TaskNodeCascadeApi taskNodeCascadeApi;
+    private final ActivityLogApi activityLogApi;
     private final KnowledgeNodeMapper knowledgeNodeMapper;
 
     public KnowledgeNodeService(
             CurrentUserProvider currentUserProvider,
             WorkspaceAccessApi workspaceAccessApi,
+            TaskNodeCascadeApi taskNodeCascadeApi,
+            ActivityLogApi activityLogApi,
             KnowledgeNodeMapper knowledgeNodeMapper
     ) {
         this.currentUserProvider = currentUserProvider;
         this.workspaceAccessApi = workspaceAccessApi;
+        this.taskNodeCascadeApi = taskNodeCascadeApi;
+        this.activityLogApi = activityLogApi;
         this.knowledgeNodeMapper = knowledgeNodeMapper;
     }
 
@@ -62,6 +72,14 @@ public class KnowledgeNodeService implements KnowledgeNodeAccessApi {
         entity.setSort(request.sort() != null ? request.sort() : 0);
         entity.setVersion(0L);
         knowledgeNodeMapper.insert(entity);
+
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("name", entity.getName());
+        if (entity.getParentId() != null) {
+            summary.put("parentId", entity.getParentId().toString());
+        }
+        activityLogApi.recordUserRestActivity(
+                workspaceId, user.id(), "knowledge_node.created", "knowledge_node", entity.getId(), summary);
 
         return toNodeResponse(entity);
     }
@@ -124,7 +142,11 @@ public class KnowledgeNodeService implements KnowledgeNodeAccessApi {
         }
 
         KnowledgeNodeEntity refreshed = knowledgeNodeMapper.findActiveByIdAndWorkspace(nodeId, workspaceId);
-        return toNodeResponse(refreshed != null ? refreshed : existing);
+        KnowledgeNodeEntity result = refreshed != null ? refreshed : existing;
+        activityLogApi.recordUserRestActivity(
+                workspaceId, user.id(), "knowledge_node.updated", "knowledge_node", nodeId,
+                Map.of("name", result.getName()));
+        return toNodeResponse(result);
     }
 
     @Transactional
@@ -133,7 +155,6 @@ public class KnowledgeNodeService implements KnowledgeNodeAccessApi {
         workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
 
         // DEC-030: Acquire workspace-scoped transaction advisory lock before cycle check and update.
-        // Lock key combines the UUID's 64-bit MSB and LSB via XOR into a deterministic signed 64-bit PostgreSQL lock key.
         long workspaceLockKey = computeWorkspaceLockKey(workspaceId);
         knowledgeNodeMapper.acquireWorkspaceMoveLock(workspaceLockKey);
 
@@ -170,16 +191,124 @@ public class KnowledgeNodeService implements KnowledgeNodeAccessApi {
             throw new ConflictException("Knowledge node version conflict; please reload and retry");
         }
 
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("parentId", targetParentId != null ? targetParentId.toString() : null);
+        summary.put("sort", targetSort);
+        activityLogApi.recordUserRestActivity(
+                workspaceId, user.id(), "knowledge_node.moved", "knowledge_node", nodeId, summary);
+
         KnowledgeNodeEntity refreshed = knowledgeNodeMapper.findActiveByIdAndWorkspace(nodeId, workspaceId);
         return toNodeResponse(refreshed);
     }
 
+    @Transactional
+    public KnowledgeNodeResponse trashNode(UUID workspaceId, UUID nodeId, NodeVersionRequest request) {
+        CurrentUser user = currentUserProvider.requireCurrentUser();
+        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+
+        knowledgeNodeMapper.acquireWorkspaceMoveLock(computeWorkspaceLockKey(workspaceId));
+
+        KnowledgeNodeEntity existing = knowledgeNodeMapper.findActiveByIdAndWorkspace(nodeId, workspaceId);
+        if (existing == null) {
+            throw new ResourceNotFoundException("Knowledge node not found");
+        }
+        if (!Objects.equals(existing.getVersion(), request.version())) {
+            throw new ConflictException("Knowledge node version conflict; please reload and retry");
+        }
+
+        List<UUID> subtreeNodeIds = knowledgeNodeMapper.findActiveSubtreeNodeIds(workspaceId, nodeId);
+        Instant now = Instant.now();
+        int trashedNodes = knowledgeNodeMapper.trashNodesByIds(workspaceId, subtreeNodeIds, now);
+        int trashedTasks = taskNodeCascadeApi.trashActiveTasksInNodes(workspaceId, subtreeNodeIds, now);
+
+        activityLogApi.recordUserRestActivity(
+                workspaceId,
+                user.id(),
+                "knowledge_node.trashed",
+                "knowledge_node",
+                nodeId,
+                Map.of("name", existing.getName(), "trashedNodes", trashedNodes, "trashedTasks", trashedTasks)
+        );
+
+        KnowledgeNodeEntity trashed = knowledgeNodeMapper.findAnyByIdAndWorkspace(nodeId, workspaceId);
+        return toNodeResponse(trashed);
+    }
+
+    @Transactional
+    public KnowledgeNodeResponse restoreNode(UUID workspaceId, UUID nodeId, RestoreKnowledgeNodeRequest request) {
+        CurrentUser user = currentUserProvider.requireCurrentUser();
+        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+
+        knowledgeNodeMapper.acquireWorkspaceMoveLock(computeWorkspaceLockKey(workspaceId));
+
+        KnowledgeNodeEntity trashed = knowledgeNodeMapper.findTrashedByIdAndWorkspace(nodeId, workspaceId);
+        if (trashed == null) {
+            throw new ResourceNotFoundException("Trashed knowledge node not found");
+        }
+        if (!Objects.equals(trashed.getVersion(), request.version())) {
+            throw new ConflictException("Knowledge node version conflict; please reload and retry");
+        }
+
+        List<UUID> trashedSubtreeIds = knowledgeNodeMapper.findTrashedSubtreeNodeIds(workspaceId, nodeId);
+
+        UUID targetParentId;
+        if (Boolean.TRUE.equals(request.moveToRoot())) {
+            targetParentId = null;
+        } else if (request.parentId() != null) {
+            if (trashedSubtreeIds.contains(request.parentId())) {
+                throw new ConflictException("Cannot restore a node under itself or its descendant");
+            }
+            KnowledgeNodeEntity targetParent = knowledgeNodeMapper.findActiveByIdAndWorkspace(request.parentId(), workspaceId);
+            if (targetParent == null) {
+                throw new ResourceNotFoundException("Target parent knowledge node not found in workspace");
+            }
+            targetParentId = request.parentId();
+        } else if (trashed.getParentId() != null) {
+            KnowledgeNodeEntity originalParent = knowledgeNodeMapper.findActiveByIdAndWorkspace(trashed.getParentId(), workspaceId);
+            if (originalParent == null) {
+                throw new ConflictException("Original parent knowledge node is in trash; restore parent first, specify a new parentId, or set moveToRoot=true");
+            }
+            targetParentId = trashed.getParentId();
+        } else {
+            targetParentId = null;
+        }
+
+        Instant now = Instant.now();
+        int updatedRoot = knowledgeNodeMapper.restoreRootNodeAtomic(
+                nodeId, workspaceId, targetParentId, request.version(), now);
+        if (updatedRoot == 0) {
+            throw new ConflictException("Knowledge node version conflict; please reload and retry");
+        }
+
+        List<UUID> descendantIds = trashedSubtreeIds.stream()
+                .filter(id -> !id.equals(nodeId))
+                .toList();
+        int restoredDescendants = descendantIds.isEmpty()
+                ? 0
+                : knowledgeNodeMapper.restoreTrashedNodesByIds(workspaceId, descendantIds, now);
+        int restoredTasks = taskNodeCascadeApi.restoreTrashedTasksInNodes(workspaceId, trashedSubtreeIds, now);
+
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("name", trashed.getName());
+        summary.put("parentId", targetParentId != null ? targetParentId.toString() : null);
+        summary.put("restoredNodes", 1 + restoredDescendants);
+        summary.put("restoredTasks", restoredTasks);
+        activityLogApi.recordUserRestActivity(
+                workspaceId, user.id(), "knowledge_node.restored", "knowledge_node", nodeId, summary);
+
+        return toNodeResponse(knowledgeNodeMapper.findActiveByIdAndWorkspace(nodeId, workspaceId));
+    }
+
     @Override
     public void requireActiveNodeInWorkspace(UUID nodeId, UUID workspaceId) {
-        KnowledgeNodeEntity node = knowledgeNodeMapper.findActiveByIdAndWorkspace(nodeId, workspaceId);
-        if (node == null) {
+        if (!isActiveNodeInWorkspace(nodeId, workspaceId)) {
             throw new ResourceNotFoundException("Knowledge node not found in workspace");
         }
+    }
+
+    @Override
+    public boolean isActiveNodeInWorkspace(UUID nodeId, UUID workspaceId) {
+        return knowledgeNodeMapper.findActiveByIdAndWorkspace(nodeId, workspaceId) != null;
     }
 
     static long computeWorkspaceLockKey(UUID workspaceId) {

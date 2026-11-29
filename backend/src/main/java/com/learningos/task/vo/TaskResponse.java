@@ -15,6 +15,8 @@ public record TaskResponse(
         String description,
         UUID statusId,
         Integer sort,
+        Instant archivedAt,
+        Instant deletedAt,
         Long version,
         Instant createdAt,
         Instant updatedAt

@@ -2,8 +2,10 @@ package com.learningos.graph.service;
 
 import com.learningos.common.identity.CurrentUser;
 import com.learningos.common.identity.CurrentUserProvider;
+import com.learningos.graph.mapper.GraphLinkRow;
 import com.learningos.graph.mapper.GraphNodeStatsRow;
 import com.learningos.graph.mapper.GraphQueryMapper;
+import com.learningos.graph.vo.GraphLinkResponse;
 import com.learningos.graph.vo.GraphNodeResponse;
 import com.learningos.graph.vo.WorkspaceGraphResponse;
 import com.learningos.workspace.api.WorkspaceAccessApi;
@@ -36,7 +38,14 @@ public class GraphService {
         List<GraphNodeResponse> nodes = graphQueryMapper.queryWorkspaceGraphStats(workspaceId).stream()
                 .map(this::toGraphNode)
                 .toList();
-        return new WorkspaceGraphResponse(workspaceId, nodes);
+        List<GraphLinkResponse> links = graphQueryMapper.queryWorkspaceGraphLinks(workspaceId).stream()
+                .map(this::toGraphLink)
+                .toList();
+        return new WorkspaceGraphResponse(workspaceId, nodes, links);
+    }
+
+    private GraphLinkResponse toGraphLink(GraphLinkRow row) {
+        return new GraphLinkResponse(row.getId(), row.getSourceNodeId(), row.getTargetNodeId(), row.getCreatedAt());
     }
 
     private GraphNodeResponse toGraphNode(GraphNodeStatsRow row) {

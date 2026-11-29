@@ -59,7 +59,19 @@ class OpenApiExportIntegrationTest extends AbstractPostgresIntegrationTest {
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/tasks")).isTrue();
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/tasks/{taskId}")).isTrue();
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/tasks/{taskId}/organize")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/tasks/{taskId}/archive")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/tasks/{taskId}/unarchive")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/tasks/{taskId}/trash")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/tasks/{taskId}/restore")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/tasks/{taskId}/links")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/tasks/{taskId}/links/{nodeId}")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/nodes/{nodeId}/trash")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/nodes/{nodeId}/restore")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/nodes/{nodeId}/links")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/links")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/links/{linkId}")).isTrue();
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/graph")).isTrue();
+        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/activities")).isTrue();
 
         Path outputPath = resolveBackendOpenApiPath();
         Files.writeString(outputPath, formatted, StandardCharsets.UTF_8);

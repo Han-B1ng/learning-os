@@ -12,4 +12,9 @@ public interface KnowledgeNodeAccessApi {
      * throws {@link com.learningos.common.web.ResourceNotFoundException} (HTTP 404) otherwise.
      */
     void requireActiveNodeInWorkspace(UUID nodeId, UUID workspaceId);
+
+    /**
+     * Returns {@code true} if {@code nodeId} exists in {@code workspaceId} and is not deleted.
+     */
+    boolean isActiveNodeInWorkspace(UUID nodeId, UUID workspaceId);
 }

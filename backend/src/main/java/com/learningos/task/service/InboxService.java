@@ -1,5 +1,6 @@
 package com.learningos.task.service;
 
+import com.learningos.activity.api.ActivityLogApi;
 import com.learningos.common.identity.CurrentUser;
 import com.learningos.common.identity.CurrentUserProvider;
 import com.learningos.task.dto.CreateInboxTaskRequest;
@@ -21,17 +22,20 @@ public class InboxService {
     private final CurrentUserProvider currentUserProvider;
     private final WorkspaceAccessApi workspaceAccessApi;
     private final WorkflowStatusApi workflowStatusApi;
+    private final ActivityLogApi activityLogApi;
     private final TaskMapper taskMapper;
 
     public InboxService(
             CurrentUserProvider currentUserProvider,
             WorkspaceAccessApi workspaceAccessApi,
             WorkflowStatusApi workflowStatusApi,
+            ActivityLogApi activityLogApi,
             TaskMapper taskMapper
     ) {
         this.currentUserProvider = currentUserProvider;
         this.workspaceAccessApi = workspaceAccessApi;
         this.workflowStatusApi = workflowStatusApi;
+        this.activityLogApi = activityLogApi;
         this.taskMapper = taskMapper;
     }
 
@@ -54,6 +58,14 @@ public class InboxService {
         entity.setVersion(0L);
         taskMapper.insert(entity);
 
+        activityLogApi.recordUserRestActivity(
+                workspaceId,
+                user.id(),
+                "task.created",
+                "task",
+                entity.getId(),
+                Map.of("title", entity.getTitle(), "inbox", true)
+        );
         return toResponse(entity);
     }
 

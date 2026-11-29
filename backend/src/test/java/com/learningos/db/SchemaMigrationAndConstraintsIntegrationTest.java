@@ -31,11 +31,13 @@ class SchemaMigrationAndConstraintsIntegrationTest extends AbstractPostgresInteg
     @Test
     void flywayAppliesAllMigrationsCleanlyOnEmptyDatabase() {
         MigrationInfo[] applied = flyway.info().applied();
-        assertThat(applied).hasSize(2);
+        assertThat(applied).hasSize(3);
         assertThat(applied[0].getVersion().getVersion()).isEqualTo("001");
         assertThat(applied[0].getState().isApplied()).isTrue();
         assertThat(applied[1].getVersion().getVersion()).isEqualTo("002");
         assertThat(applied[1].getState().isApplied()).isTrue();
+        assertThat(applied[2].getVersion().getVersion()).isEqualTo("003");
+        assertThat(applied[2].getState().isApplied()).isTrue();
 
         List<String> tables = jdbcTemplate.queryForList(
                 """
@@ -52,8 +54,53 @@ class SchemaMigrationAndConstraintsIntegrationTest extends AbstractPostgresInteg
                 "knowledge_nodes",
                 "workflow_statuses",
                 "tasks",
+                "knowledge_links",
+                "task_knowledge_links",
+                "activity_logs",
                 "flyway_schema_history"
         );
+    }
+
+    @Test
+    void v003ConstraintsRejectCrossWorkspaceLinksSelfLinkAndInvalidActorType() {
+        UUID userId = insertUser();
+        UUID wsA = insertWorkspace(userId, "WS V003 A");
+        UUID wsB = insertWorkspace(userId, "WS V003 B");
+        UUID statusA = insertStatus(wsA, "Todo A", "todo");
+        UUID nodeA = insertNode(wsA, null, "Node A");
+        UUID nodeB = insertNode(wsB, null, "Node B");
+        UUID taskA = insertTask(wsA, nodeA, null, statusA, "Task A");
+
+        // Self-link rejected
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "INSERT INTO knowledge_links (id, workspace_id, source_node_id, target_node_id) VALUES (?, ?, ?, ?)",
+                idGenerator.generateUuid(), wsA, nodeA, nodeA
+        )).isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_knowledge_links_no_self_link");
+
+        // Cross-workspace knowledge link rejected
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "INSERT INTO knowledge_links (id, workspace_id, source_node_id, target_node_id) VALUES (?, ?, ?, ?)",
+                idGenerator.generateUuid(), wsA, nodeA, nodeB
+        )).isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("fk_knowledge_links_target_same_workspace");
+
+        // Cross-workspace task_knowledge_links rejected
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "INSERT INTO task_knowledge_links (workspace_id, task_id, node_id) VALUES (?, ?, ?)",
+                wsA, taskA, nodeB
+        )).isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("fk_task_knowledge_links_node_same_workspace");
+
+        // Invalid activity_logs.actor_type rejected
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                """
+                INSERT INTO activity_logs (id, workspace_id, actor_user_id, actor_type, source, action, entity_type, entity_id)
+                VALUES (?, ?, ?, 'bot', 'rest', 'test.action', 'task', ?)
+                """,
+                idGenerator.generateUuid(), wsA, userId, taskA
+        )).isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_activity_logs_actor_type");
     }
 
     @Test

@@ -16,7 +16,7 @@ public interface KnowledgeNodeMapper extends BaseMapper<KnowledgeNodeEntity> {
 
     /**
      * Acquires a PostgreSQL transaction-scoped advisory lock for the given workspace lock key
-     * (derived from workspace UUID MSB ^ LSB) so concurrent subtree moves in the same workspace serialize (DEC-030).
+     * (derived from workspace UUID MSB ^ LSB) so concurrent subtree moves/trashes/restores serialize (DEC-030).
      */
     @Select("SELECT pg_advisory_xact_lock(#{lockKey})")
     Object acquireWorkspaceMoveLock(@Param("lockKey") long lockKey);
@@ -38,6 +38,29 @@ public interface KnowledgeNodeMapper extends BaseMapper<KnowledgeNodeEntity> {
               AND deleted_at IS NULL
             """)
     KnowledgeNodeEntity findActiveByIdAndWorkspace(
+            @Param("id") UUID id,
+            @Param("workspaceId") UUID workspaceId
+    );
+
+    @Select("""
+            SELECT id, workspace_id, parent_id, name, description, icon, sort, archived_at, deleted_at, version, created_at, updated_at
+            FROM knowledge_nodes
+            WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND deleted_at IS NOT NULL
+            """)
+    KnowledgeNodeEntity findTrashedByIdAndWorkspace(
+            @Param("id") UUID id,
+            @Param("workspaceId") UUID workspaceId
+    );
+
+    @Select("""
+            SELECT id, workspace_id, parent_id, name, description, icon, sort, archived_at, deleted_at, version, created_at, updated_at
+            FROM knowledge_nodes
+            WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+            """)
+    KnowledgeNodeEntity findAnyByIdAndWorkspace(
             @Param("id") UUID id,
             @Param("workspaceId") UUID workspaceId
     );
@@ -72,6 +95,48 @@ public interface KnowledgeNodeMapper extends BaseMapper<KnowledgeNodeEntity> {
             @Param("candidateId") UUID candidateId
     );
 
+    @Select("""
+            WITH RECURSIVE subtree AS (
+                SELECT id
+                FROM knowledge_nodes
+                WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+                  AND id = #{rootNodeId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+                  AND deleted_at IS NULL
+                UNION ALL
+                SELECT child.id
+                FROM knowledge_nodes child
+                INNER JOIN subtree s ON child.parent_id = s.id
+                WHERE child.workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+                  AND child.deleted_at IS NULL
+            )
+            SELECT id FROM subtree
+            """)
+    List<UUID> findActiveSubtreeNodeIds(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("rootNodeId") UUID rootNodeId
+    );
+
+    @Select("""
+            WITH RECURSIVE subtree AS (
+                SELECT id
+                FROM knowledge_nodes
+                WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+                  AND id = #{rootNodeId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+                  AND deleted_at IS NOT NULL
+                UNION ALL
+                SELECT child.id
+                FROM knowledge_nodes child
+                INNER JOIN subtree s ON child.parent_id = s.id
+                WHERE child.workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+                  AND child.deleted_at IS NOT NULL
+            )
+            SELECT id FROM subtree
+            """)
+    List<UUID> findTrashedSubtreeNodeIds(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("rootNodeId") UUID rootNodeId
+    );
+
     /**
      * Explicit SQL update for subtree move so {@code parent_id} can be set to NULL (moving to top-level)
      * while atomically checking and incrementing {@code version}.
@@ -94,5 +159,64 @@ public interface KnowledgeNodeMapper extends BaseMapper<KnowledgeNodeEntity> {
             @Param("sort") int sort,
             @Param("expectedVersion") long expectedVersion,
             @Param("updatedAt") Instant updatedAt
+    );
+
+    @Update("""
+            <script>
+            UPDATE knowledge_nodes
+            SET deleted_at = #{deletedAt},
+                version = version + 1,
+                updated_at = #{deletedAt}
+            WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND deleted_at IS NULL
+              AND id IN
+              <foreach item="nid" collection="nodeIds" open="(" separator="," close=")">
+                  #{nid, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              </foreach>
+            </script>
+            """)
+    int trashNodesByIds(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("nodeIds") List<UUID> nodeIds,
+            @Param("deletedAt") Instant deletedAt
+    );
+
+    @Update("""
+            UPDATE knowledge_nodes
+            SET parent_id = #{parentId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler},
+                deleted_at = NULL,
+                version = version + 1,
+                updated_at = #{restoredAt}
+            WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND version = #{expectedVersion}
+              AND deleted_at IS NOT NULL
+            """)
+    int restoreRootNodeAtomic(
+            @Param("id") UUID id,
+            @Param("workspaceId") UUID workspaceId,
+            @Param("parentId") UUID parentId,
+            @Param("expectedVersion") long expectedVersion,
+            @Param("restoredAt") Instant restoredAt
+    );
+
+    @Update("""
+            <script>
+            UPDATE knowledge_nodes
+            SET deleted_at = NULL,
+                version = version + 1,
+                updated_at = #{restoredAt}
+            WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND deleted_at IS NOT NULL
+              AND id IN
+              <foreach item="nid" collection="nodeIds" open="(" separator="," close=")">
+                  #{nid, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              </foreach>
+            </script>
+            """)
+    int restoreTrashedNodesByIds(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("nodeIds") List<UUID> nodeIds,
+            @Param("restoredAt") Instant restoredAt
     );
 }
