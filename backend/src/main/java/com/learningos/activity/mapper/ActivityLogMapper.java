@@ -19,7 +19,7 @@ public interface ActivityLogMapper extends BaseMapper<ActivityLogEntity> {
 
     @Select("""
             <script>
-            SELECT id, workspace_id, actor_user_id, actor_type, source, action,
+            SELECT id, workspace_id, actor_user_id, ai_connection_id, actor_type, source, action,
                    entity_type, entity_id, summary, created_at
             FROM activity_logs
             WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
@@ -37,6 +37,7 @@ public interface ActivityLogMapper extends BaseMapper<ActivityLogEntity> {
             @Result(column = "id", property = "id", typeHandler = UuidTypeHandler.class),
             @Result(column = "workspace_id", property = "workspaceId", typeHandler = UuidTypeHandler.class),
             @Result(column = "actor_user_id", property = "actorUserId", typeHandler = UuidTypeHandler.class),
+            @Result(column = "ai_connection_id", property = "aiConnectionId", typeHandler = UuidTypeHandler.class),
             @Result(column = "entity_id", property = "entityId", typeHandler = UuidTypeHandler.class),
             @Result(column = "summary", property = "summary", typeHandler = JsonbTypeHandler.class)
     })

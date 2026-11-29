@@ -3,6 +3,8 @@ package com.learningos.activity.service;
 import com.learningos.activity.api.ActivityLogApi;
 import com.learningos.activity.entity.ActivityLogEntity;
 import com.learningos.activity.mapper.ActivityLogMapper;
+import com.learningos.common.identity.RequestActor;
+import com.learningos.common.identity.RequestActorContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -10,8 +12,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Dedicated writer implementing {@link ActivityLogApi} with no dependency on workspace/knowledge/task modules,
- * keeping module dependencies strictly acyclic.
+ * Dedicated writer implementing {@link ActivityLogApi} with no dependency on workspace/knowledge/task modules.
+ * Automatically attributes operations to AI / MCP + aiConnectionId when invoked inside an AI {@link RequestActorContext}.
  */
 @Service
 public class ActivityLogWriter implements ActivityLogApi {
@@ -32,11 +34,20 @@ public class ActivityLogWriter implements ActivityLogApi {
             UUID entityId,
             Map<String, Object> summary
     ) {
+        RequestActor actor = RequestActorContext.get().orElse(null);
+
         ActivityLogEntity entity = new ActivityLogEntity();
         entity.setWorkspaceId(workspaceId);
         entity.setActorUserId(actorUserId);
-        entity.setActorType("user");
-        entity.setSource("rest");
+        if (actor != null && actor.isAiConnection()) {
+            entity.setActorType("ai");
+            entity.setSource(actor.source());
+            entity.setAiConnectionId(actor.aiConnectionId());
+        } else {
+            entity.setActorType("user");
+            entity.setSource("rest");
+            entity.setAiConnectionId(null);
+        }
         entity.setAction(action);
         entity.setEntityType(entityType);
         entity.setEntityId(entityId);

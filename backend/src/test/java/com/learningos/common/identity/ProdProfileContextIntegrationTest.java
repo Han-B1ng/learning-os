@@ -90,5 +90,15 @@ class ProdProfileContextIntegrationTest extends AbstractPostgresIntegrationTest 
         // Springdoc OpenAPI docs must not be publicly exposed in prod
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isNotFound());
+
+        // AI Connection management must reject unauthenticated & AI-token requests with 401 in prod
+        mockMvc.perform(get("/api/v1/ai-connections"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
+        mockMvc.perform(get("/api/v1/ai-connections")
+                        .header("Authorization", "Bearer los_mcp_fake_token_should_not_auth_rest"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
     }
 }
