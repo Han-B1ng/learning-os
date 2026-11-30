@@ -1,0 +1,79 @@
+<script setup lang="ts">
+import { computed, ref, useId } from 'vue'
+import { Box, ChevronDown, ChevronRight, MoreHorizontal } from 'lucide-vue-next'
+import type { GraphColorKey, KnowledgeTreeNodeResponse, UUID } from '@/api/types'
+import { useWorkbenchStore } from '@/stores/workbench'
+import { treeColorLabels } from './treeColors'
+
+export type TreeAction = 'create' | 'rename' | 'move' | 'favorite' | 'trash'
+
+const props = defineProps<{
+  node: KnowledgeTreeNodeResponse
+  depth: number
+  colors: ReadonlyMap<UUID, GraphColorKey>
+}>()
+const emit = defineEmits<{ action: [action: TreeAction, node: KnowledgeTreeNodeResponse] }>()
+
+const store = useWorkbenchStore()
+const menuId = useId()
+const menu = ref<HTMLDivElement | null>(null)
+const color = computed(() => props.colors.get(props.node.id) ?? 'gray')
+const hasChildren = computed(() => Boolean(props.node.children?.length))
+const expanded = computed(() => store.expandedNodeIds[props.node.id] ?? (props.depth === 0))
+const actions = computed<{ id: TreeAction; title: string }[]>(() => [
+  { id: 'favorite', title: props.node.isFavorite ? '取消收藏' : '收藏板块' },
+  { id: 'create', title: '新建子板块' },
+  { id: 'rename', title: '重命名' },
+  { id: 'move', title: '移动板块' },
+  { id: 'trash', title: '移入回收站' },
+])
+
+function run(action: TreeAction) {
+  menu.value?.hidePopover()
+  emit('action', action, props.node)
+}
+</script>
+
+<template>
+  <li>
+    <div
+      class="tree-row group"
+      :class="{ 'is-current': $route.params.nodeId === node.id || ($route.name === 'graph' && store.selectedNodeId === node.id) }"
+      :style="{ paddingInlineStart: `${Math.min(depth, 8) * 12}px` }"
+    >
+      <RouterLink class="wb-row truncate" :to="{ name: 'node', params: { nodeId: node.id } }" :title="node.name">
+        <Box class="size-4 shrink-0" :style="{ color: `var(--status-${color})` }" role="img" :aria-label="treeColorLabels[color]" />
+        <span class="truncate">{{ node.name }}</span>
+      </RouterLink>
+      <button
+        v-if="hasChildren"
+        :aria-expanded="expanded"
+        :aria-label="`${expanded ? '折叠' : '展开'}${node.name}`"
+        type="button"
+        class="wb-icon"
+        @click="store.setNodeExpanded(node.id, !expanded)"
+      >
+        <ChevronDown v-if="expanded" class="size-3.5" />
+        <ChevronRight v-else class="size-3.5" />
+      </button>
+      <button type="button" class="wb-icon tree-extra ml-auto" :aria-label="`${node.name}操作`" :popovertarget="menuId">
+        <MoreHorizontal class="size-4" />
+      </button>
+      <div :id="menuId" ref="menu" popover class="wb-popover">
+        <button v-for="action in actions" :key="action.id" type="button" class="wb-row w-full" @click="run(action.id)">
+          {{ action.title }}
+        </button>
+      </div>
+    </div>
+    <ul v-if="hasChildren && expanded">
+      <KnowledgeTreeItem
+        v-for="child in node.children"
+        :key="child.id"
+        :node="child"
+        :depth="depth + 1"
+        :colors="colors"
+        @action="(action, target) => emit('action', action, target)"
+      />
+    </ul>
+  </li>
+</template>

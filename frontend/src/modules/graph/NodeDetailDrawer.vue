@@ -1,0 +1,238 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { ArrowUpRight, BookOpen, ChevronRight, ListChecks, Loader2, Plus, X } from 'lucide-vue-next'
+import { normalizeApiError } from '@/api/client'
+import {
+  useCreateTaskMutation,
+  useTasksQuery,
+  useUpdateTaskMutation,
+  useWorkflowStatusesQuery,
+} from '@/api/queries'
+import type { TaskResponse, UUID } from '@/api/types'
+import StatusBadge from '@/components/StatusBadge.vue'
+import {
+  type AdapterGraphNode,
+} from './semantics'
+import { useWorkbenchStore } from '@/stores/workbench'
+
+const props = defineProps<{
+  workspaceId: UUID
+  node: AdapterGraphNode
+  pathLabel?: string
+  description?: string | null
+  children: { id: UUID; name: string }[]
+}>()
+
+const emit = defineEmits<{
+  (e: 'close'): void
+}>()
+
+const store = useWorkbenchStore()
+
+const statusesQuery = useWorkflowStatusesQuery(() => props.workspaceId)
+const tasksQuery = useTasksQuery(
+  () => props.workspaceId,
+  () => ({ nodeId: props.node.id }),
+)
+const createTaskMutation = useCreateTaskMutation()
+const updateTaskMutation = useUpdateTaskMutation()
+
+const newTaskTitle = ref('')
+const tasksOpen = ref(false)
+const progress = computed(() => [
+  { key: 'green', count: props.node.doneCount, title: '已完成' },
+  { key: 'blue', count: props.node.inProgressCount, title: '进行中' },
+  { key: 'yellow', count: props.node.reviewCount, title: '待验收' },
+  { key: 'gray', count: props.node.todoCount + props.node.backlogCount, title: '待办与待整理' },
+].filter((part) => part.count > 0))
+
+const statuses = computed(() => statusesQuery.data.value ?? [])
+const tasks = computed(() => tasksQuery.data.value ?? [])
+const topLevelTasks = computed(() => tasks.value.filter((t) => !t.parentTaskId))
+const subtasksByParent = computed(() => {
+  const map = new Map<UUID, TaskResponse[]>()
+  for (const t of tasks.value) {
+    if (!t.parentTaskId) continue
+    const list = map.get(t.parentTaskId)
+    if (list) list.push(t)
+    else map.set(t.parentTaskId, [t])
+  }
+  return map
+})
+
+async function handleCreateTask() {
+  const title = newTaskTitle.value.trim()
+  if (!title || createTaskMutation.isPending.value) return
+  try {
+    await createTaskMutation.mutateAsync({
+      workspaceId: props.workspaceId,
+      payload: {
+        title,
+        nodeId: props.node.id,
+      },
+    })
+    newTaskTitle.value = ''
+    store.pushToast(`已在「${props.node.label}」下新建任务`, 'success')
+  } catch (err) {
+    store.pushToast(normalizeApiError(err).message, 'error')
+  }
+}
+
+async function handleStatusChange(task: TaskResponse, statusId: UUID) {
+  if (task.statusId === statusId) return
+  try {
+    await updateTaskMutation.mutateAsync({
+      workspaceId: props.workspaceId,
+      taskId: task.id,
+      payload: {
+        statusId,
+        version: task.version,
+      },
+    })
+  } catch (err) {
+    store.pushToast(normalizeApiError(err).message, 'error')
+  }
+}
+</script>
+
+<template>
+  <aside
+    class="graph-drawer wb-drawer h-full shrink-0 overflow-auto border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] p-[22px]"
+    aria-label="知识板块详情"
+  >
+    <div class="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+      <span class="min-w-0 truncate">{{ pathLabel ?? '知识板块' }}</span>
+      <button type="button" class="wb-icon" aria-label="关闭板块详情" @click="emit('close')">
+        <X class="size-4" />
+      </button>
+    </div>
+    <h2 class="mt-2 break-words text-[22px] font-semibold">{{ node.label }}</h2>
+    <p v-if="description" class="mt-2 whitespace-pre-wrap break-words text-sm text-[var(--text-secondary)]">{{ description }}</p>
+
+    <section class="inbox-detail-section">
+      <h3 class="text-base font-semibold">任务进度</h3>
+      <div class="my-3 flex flex-wrap items-center gap-2">
+        <span class="tabular-nums text-sm text-[var(--text-secondary)]">{{ node.doneCount }} / {{ node.effectiveTaskCount }} 已完成</span>
+        <StatusBadge :color-key="node.colorKey" compact />
+      </div>
+      <div v-if="progress.length" class="flex h-[7px] gap-0.5 overflow-hidden rounded" :aria-label="progress.map((part) => part.title + ' ' + part.count).join('，')" role="img">
+        <span v-for="part in progress" :key="part.key" class="rounded" :style="{ flex: part.count, background: `var(--status-${part.key})` }" :title="part.title + ' ' + part.count" />
+      </div>
+    </section>
+
+    <section v-if="children.length" class="inbox-detail-section">
+      <h3 class="mb-1 text-base font-semibold">子板块</h3>
+      <ul>
+        <li v-for="child in children" :key="child.id">
+          <RouterLink class="wb-row" :to="{ name: 'node', params: { nodeId: child.id } }">
+            <BookOpen class="size-3.5 shrink-0" />
+            <span class="min-w-0 flex-1 truncate">{{ child.name }}</span>
+            <ChevronRight class="size-3.5 shrink-0" />
+          </RouterLink>
+        </li>
+      </ul>
+    </section>
+
+    <div class="inbox-detail-section flex flex-wrap gap-2">
+      <RouterLink class="wb-button wb-outlined" :to="{ name: 'node', params: { nodeId: node.id } }">
+        <ArrowUpRight class="size-4" /> 打开板块
+      </RouterLink>
+      <button type="button" class="wb-button" :aria-expanded="tasksOpen" @click="tasksOpen = !tasksOpen">
+        <ListChecks class="size-4" /> {{ tasksOpen ? '收起任务' : '查看任务' }}
+      </button>
+    </div>
+
+    <section v-if="tasksOpen" class="inbox-detail-section">
+      <h3 class="font-semibold">当前板块任务 <span class="tabular-nums">{{ topLevelTasks.length }}</span></h3>
+      <form class="mt-2 flex items-center gap-1.5" @submit.prevent="handleCreateTask">
+        <input
+          v-model="newTaskTitle"
+          type="text"
+          maxlength="300"
+          placeholder="新建任务并回车…"
+          aria-label="在当前板块新建任务"
+          class="min-w-0 flex-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] px-2.5 py-1 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+        />
+        <button
+          type="submit"
+          :disabled="!newTaskTitle.trim() || createTaskMutation.isPending.value"
+          class="wb-icon wb-primary"
+          aria-label="添加任务"
+        >
+          <Loader2 v-if="createTaskMutation.isPending.value" class="h-3.5 w-3.5 animate-spin" />
+          <Plus v-else class="h-3.5 w-3.5" />
+        </button>
+      </form>
+
+      <div class="mt-3 flex-1 space-y-1.5 overflow-y-auto">
+        <div
+          v-if="tasksQuery.isLoading.value"
+          class="flex items-center gap-2 py-4 text-xs text-[var(--text-muted)]"
+        >
+          <Loader2 class="h-3.5 w-3.5 animate-spin" />
+          <span>加载任务…</span>
+        </div>
+
+        <p v-else-if="tasksQuery.isError.value" role="alert" class="wb-error">
+          任务加载失败 <button type="button" class="wb-button" @click="tasksQuery.refetch()">重试</button>
+        </p>
+        <div
+          v-else-if="topLevelTasks.length === 0"
+          class="rounded-lg border border-dashed border-[var(--border-subtle)] p-4 text-center text-xs text-[var(--text-muted)]"
+        >
+          该板块下暂无直接挂靠任务
+        </div>
+
+        <div
+          v-for="task in topLevelTasks"
+          :key="task.id"
+          class="border-t border-[var(--border-subtle)] px-1 py-2 text-xs hover:bg-[var(--bg-surface-hover)]"
+        >
+          <div class="flex items-start justify-between gap-2">
+            <span class="font-medium text-[var(--text-primary)] leading-snug">
+              {{ task.title }}
+            </span>
+          </div>
+
+          <div class="mt-1.5 flex items-center justify-between gap-2">
+            <select
+              :value="task.statusId"
+              aria-label="切换任务状态"
+              class="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[11px] text-[var(--text-secondary)]"
+              @change="handleStatusChange(task, ($event.target as HTMLSelectElement).value)"
+            >
+              <option v-for="st in statuses" :key="st.id" :value="st.id">
+                {{ st.name }}
+              </option>
+            </select>
+            <span class="font-mono text-[10px] text-[var(--text-muted)]">{{ task.identifier }}</span>
+          </div>
+
+          <!-- Single-level Subtasks -->
+          <div
+            v-if="subtasksByParent.get(task.id)?.length"
+            class="mt-2 space-y-1 border-t border-[var(--border-subtle)] pt-1.5 pl-2"
+          >
+            <div
+              v-for="sub in subtasksByParent.get(task.id)"
+              :key="sub.id"
+              class="flex items-center justify-between gap-1.5 text-[11px] text-[var(--text-secondary)]"
+            >
+              <span class="truncate">↳ {{ sub.title }}</span>
+              <select
+                :value="sub.statusId"
+                aria-label="切换子任务状态"
+                class="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1 py-0.5 text-[10px] text-[var(--text-secondary)]"
+                @change="handleStatusChange(sub, ($event.target as HTMLSelectElement).value)"
+              >
+                <option v-for="st in statuses" :key="st.id" :value="st.id">
+                  {{ st.name }}
+                </option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </aside>
+</template>
