@@ -336,15 +336,15 @@ public class McpServerService {
             );
             case "add_progress_comment" -> {
                 UUID workspaceId = requireUuid(args, "workspaceId");
-                boolean taskProvided = args.hasNonNull("taskId");
-                boolean nodeProvided = args.hasNonNull("nodeId");
-                if (taskProvided == nodeProvided) {
+                UUID taskId = optionalUuid(args, "taskId");
+                UUID nodeId = optionalUuid(args, "nodeId");
+                if ((taskId != null) == (nodeId != null)) {
                     throw new IllegalArgumentException("Provide exactly one of taskId or nodeId");
                 }
                 String body = requireNonBlank(args, "body");
-                yield taskProvided
-                        ? taskService.addComment(workspaceId, requireUuid(args, "taskId"), body)
-                        : knowledgeNodeService.addComment(workspaceId, requireUuid(args, "nodeId"), body);
+                yield taskId != null
+                        ? taskService.addComment(workspaceId, taskId, body)
+                        : knowledgeNodeService.addComment(workspaceId, nodeId, body);
             }
             default -> throw new IllegalArgumentException("Unsupported tool: " + toolName);
         };

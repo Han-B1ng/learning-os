@@ -318,17 +318,15 @@ public final class McpToolRegistry {
     }
 
     private static Map<String, Object> progressCommentSchema() {
-        Map<String, Object> schema = schema(
+        return schema(
                 orderedMap(
                         "workspaceId", uuidProp("Authorized workspace UUID"),
                         "body", Map.of("type", "string", "minLength", 1, "maxLength", CreateCommentRequest.MAX_BODY_LENGTH),
-                        "taskId", uuidProp("Task UUID when commenting on a task"),
-                        "nodeId", uuidProp("Knowledge node UUID when commenting on a node")
+                        "taskId", uuidProp("Task UUID. Provide exactly one of taskId or nodeId."),
+                        "nodeId", uuidProp("Knowledge node UUID. Provide exactly one of taskId or nodeId.")
                 ),
                 List.of("workspaceId", "body")
         );
-        schema.put("oneOf", List.of(Map.of("required", List.of("taskId")), Map.of("required", List.of("nodeId"))));
-        return schema;
     }
 
     private static Map<String, Object> uuidProp(String description) {

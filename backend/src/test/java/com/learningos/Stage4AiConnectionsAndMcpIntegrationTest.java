@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.StreamSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -311,8 +312,20 @@ class Stage4AiConnectionsAndMcpIntegrationTest extends AbstractPostgresIntegrati
                 "Progress Bot", "chatgpt", List.of(workspaceId), List.of("read", "capture"));
         String markdown = "## 今日实验\n\n- 比较 `EXPLAIN` 结果。\n- 验收待完成。";
 
+        MvcResult toolsResponse = mcpCall(connection.token(), """
+                {"jsonrpc":"2.0","id":1,"method":"tools/list"}
+                """);
+        JsonNode tools = objectMapper.readTree(toolsResponse.getResponse().getContentAsString()).at("/result/tools");
+        JsonNode schema = StreamSupport.stream(tools.spliterator(), false)
+                .filter(tool -> "add_progress_comment".equals(tool.path("name").asText()))
+                .findFirst().orElseThrow().path("inputSchema");
+        assertThat(schema.fieldNames()).toIterable().doesNotContain("oneOf", "anyOf", "allOf");
+        assertThat(objectMapper.convertValue(schema.path("required"), String[].class))
+                .containsExactly("workspaceId", "body");
+        assertThat(schema.path("properties").fieldNames()).toIterable().contains("taskId", "nodeId");
+
         JsonNode aiComment = toolResult(connection.token(), "add_progress_comment", Map.of(
-                "workspaceId", workspaceId, "taskId", taskId, "body", "  " + markdown + "\n"
+                "workspaceId", workspaceId, "taskId", taskId, "nodeId", "", "body", "  " + markdown + "\n"
         ));
         assertThat(aiComment.path("id").asText()).isNotBlank();
         assertThat(aiComment.path("entityType").asText()).isEqualTo("task");
@@ -352,7 +365,7 @@ class Stage4AiConnectionsAndMcpIntegrationTest extends AbstractPostgresIntegrati
                 .andExpect(jsonPath("$.hasMore").value(false));
 
         JsonNode nodeComment = toolResult(connection.token(), "add_progress_comment", Map.of(
-                "workspaceId", workspaceId, "nodeId", nodeId, "body", "- 知识板块小结"
+                "workspaceId", workspaceId, "taskId", "", "nodeId", nodeId, "body", "- 知识板块小结"
         ));
         assertThat(nodeComment.path("action").asText()).isEqualTo("knowledge_node.commented");
         assertThat(nodeComment.path("summary").path("name").asText()).isEqualTo("Query Planning");
@@ -395,6 +408,7 @@ class Stage4AiConnectionsAndMcpIntegrationTest extends AbstractPostgresIntegrati
 
         for (Map<String, Object> args : List.<Map<String, Object>>of(
                 Map.of("workspaceId", workspaceId, "body", "No target"),
+                Map.of("workspaceId", workspaceId, "body", "Blank targets", "taskId", "", "nodeId", ""),
                 Map.of("workspaceId", workspaceId, "body", "Two targets", "taskId", taskId, "nodeId", nodeId)
         )) {
             JsonNode error = assertToolError(token, "add_progress_comment", args, "BAD_REQUEST");
