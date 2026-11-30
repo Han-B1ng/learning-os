@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ChoiceMenu from '@/components/ChoiceMenu.vue'
 import { computed, ref, watch } from 'vue'
 import { ArrowLeft, Settings2, Trash2 } from 'lucide-vue-next'
 import { normalizeApiError } from '@/api/client'
@@ -209,13 +210,10 @@ const presets = [
           <span v-else-if="!templates.data.value?.length" class="text-xs text-[var(--text-muted)]">可在管理模板中添加预设。</span>
         </div>
       </div>
-      <label class="flex items-center gap-3">
+      <div class="flex items-center gap-3">
         <span class="shrink-0 text-xs text-[var(--text-secondary)]">存入</span>
-        <select v-model="nodeId" class="wb-field min-w-0 flex-1" :disabled="!!created">
-          <option value="">收件箱</option>
-          <option v-for="row in nodes" :key="row.id" :value="row.id">{{ row.pathLabel }}</option>
-        </select>
-      </label>
+        <ChoiceMenu v-model="nodeId" label="存入" :options=" [{value:'',label:'收件箱'},...nodes.map((row) => ({value:row.id,label:row.pathLabel}))]" :disabled="!!created" />
+      </div>
       <p v-if="requiresNode" class="text-xs text-[var(--text-secondary)]">该模板包含子任务，请选择一个知识板块。</p>
       <button type="submit" class="wb-button wb-primary justify-self-end" :disabled="!canSubmit">
         {{ created ? '重试保存描述' : nodeId ? 'Enter 新建板块任务' : 'Enter 存入收件箱' }}

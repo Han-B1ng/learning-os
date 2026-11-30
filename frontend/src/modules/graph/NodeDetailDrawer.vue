@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ChoiceMenu from '@/components/ChoiceMenu.vue'
 import { computed, ref } from 'vue'
 import { ArrowUpRight, BookOpen, ChevronRight, ListChecks, Loader2, Pin, Plus, X } from 'lucide-vue-next'
 import { normalizeApiError } from '@/api/client'
@@ -218,16 +219,7 @@ async function handleStatusChange(task: TaskResponse, statusId: UUID) {
           </div>
 
           <div class="mt-1.5 flex items-center justify-between gap-2">
-            <select
-              :value="task.statusId"
-              aria-label="切换任务状态"
-              class="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[11px] text-[var(--text-secondary)]"
-              @change="handleStatusChange(task, ($event.target as HTMLSelectElement).value)"
-            >
-              <option v-for="st in statuses" :key="st.id" :value="st.id">
-                {{ st.name }}
-              </option>
-            </select>
+            <ChoiceMenu :model-value="task.statusId" label="切换任务状态" :options="statuses.map((st) => ({value:st.id,label:st.name}))" @update:model-value="handleStatusChange(task, $event)" />
             <span class="font-mono text-[10px] text-[var(--text-muted)]">{{ task.identifier }}</span>
           </div>
 
@@ -242,16 +234,7 @@ async function handleStatusChange(task: TaskResponse, statusId: UUID) {
               class="flex items-center justify-between gap-1.5 text-[11px] text-[var(--text-secondary)]"
             >
               <span class="truncate">↳ {{ sub.title }}</span>
-              <select
-                :value="sub.statusId"
-                aria-label="切换子任务状态"
-                class="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1 py-0.5 text-[10px] text-[var(--text-secondary)]"
-                @change="handleStatusChange(sub, ($event.target as HTMLSelectElement).value)"
-              >
-                <option v-for="st in statuses" :key="st.id" :value="st.id">
-                  {{ st.name }}
-                </option>
-              </select>
+              <ChoiceMenu :model-value="sub.statusId" label="切换任务状态" :options="statuses.map((st) => ({value:st.id,label:st.name}))" @update:model-value="handleStatusChange(sub, $event)" />
             </div>
           </div>
         </div>

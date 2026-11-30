@@ -1,6 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
+  ArrowDown,
+  ArrowUp,
+  Box,
+  CalendarDays,
+  Copy,
   Archive,
   ArchiveRestore,
   ArrowUpRight,
@@ -22,6 +27,7 @@ import {
   useCreateResourceMutation,
   useCreateTaskMutation,
   useDeleteResourceMutation,
+  useOrganizeTaskMutation,
   useRemoveTaskDependencyMutation,
   useRemoveTaskLinkedNodeMutation,
   useResourcesQuery,
@@ -35,13 +41,19 @@ import type { TaskPriority, TaskResponse, UUID, WorkflowStatusResponse } from '@
 import type { FlatTreeOption } from '@/modules/tree/treeUtils'
 import { useWorkbenchStore } from '@/stores/workbench'
 import { PRIORITY_META, PRIORITY_ORDER, statusCategoryColorVar } from './taskGrouping'
-import WikilinkText from './WikilinkText.vue'
+import MarkdownContent from './MarkdownContent.vue'
+import { safeHttpUrl } from './markdown'
+import { menuPlacement } from '@/components/choiceMenu'
+import { formatDueDate } from './taskGrouping'
+import ChoiceMenu from '@/components/ChoiceMenu.vue'
+import EntityActivity from '@/modules/audit/EntityActivity.vue'
 import WikilinkTextarea from './WikilinkTextarea.vue'
 
 const props = defineProps<{
   workspaceId: UUID
   taskId: UUID | null
   statuses: WorkflowStatusResponse[]
+  taskOrder?: UUID[]
   nodes: FlatTreeOption[]
 }>()
 
@@ -68,6 +80,7 @@ const allTasksQuery = useTasksQuery(
   () => ({ includeInbox: false }),
 )
 
+const organizeTask = useOrganizeTaskMutation()
 const updateTask = useUpdateTaskMutation()
 const createTask = useCreateTaskMutation()
 const addDep = useAddTaskDependencyMutation()
@@ -101,6 +114,82 @@ const editingTitle = ref(false)
 const startDateDraft = ref('')
 const dueDateDraft = ref('')
 const dateError = ref('')
+const dateOpen = ref(false)
+const dateTrigger = ref<HTMLButtonElement>()
+const datePopover = ref<HTMLFormElement>()
+const datePlacement = ref<Record<string, string>>({})
+function openDates() {
+  if (datePopover.value?.matches(':popover-open')) { closeDates(); return }
+  if (!detail.value || !dateTrigger.value || !datePopover.value) return
+  startDateDraft.value = detail.value.startDate ?? ''
+  dueDateDraft.value = detail.value.dueDate ?? ''
+  dateError.value = ''
+  const placement = menuPlacement(dateTrigger.value.getBoundingClientRect(), window.innerWidth, window.innerHeight)
+  datePlacement.value = { left: placement.left + 'px', width: placement.width + 'px',
+    top: placement.up ? 'auto' : placement.top + 'px', bottom: placement.up ? placement.bottom + 'px' : 'auto',
+    maxHeight: placement.maxHeight + 'px' }
+  datePopover.value.showPopover()
+  dateOpen.value = true
+}
+function closeDates() {
+  if (datePopover.value?.matches(':popover-open')) datePopover.value.hidePopover()
+  dateOpen.value = false
+}
+const moveOpen = ref(false)
+const formTitle = ref<HTMLInputElement>()
+const dialog = ref<HTMLDialogElement>()
+const currentIndex = computed(() => props.taskOrder?.indexOf(props.taskId ?? '') ?? -1)
+const taskCount = computed(() => props.taskOrder?.length ?? 0)
+const primaryNode = computed(() => props.nodes.find((node) => node.id === detail.value?.nodeId))
+const parentNode = computed(() => props.nodes.find((node) => node.id === primaryNode.value?.node.parentId))
+const statusValue = computed({ get: () => detail.value?.statusId ?? '', set: (status) => void changeStatus(status) })
+const priorityValue = computed<TaskPriority>({ get: () => detail.value?.priority ?? 'none', set: (value) => void changePriority(value) })
+const moveValue = computed({
+  get: () => detail.value?.nodeId ?? '',
+  set: (nodeId: UUID) => void changeNode(nodeId),
+})
+onMounted(() => dialog.value?.showModal())
+onBeforeUnmount(() => dialog.value?.close())
+
+function step(offset: number) {
+  if (currentIndex.value < 0) return
+  const next = props.taskOrder?.[currentIndex.value + offset]
+  if (next) emit('selectTask', next)
+}
+
+function key(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey ||
+      (event.target instanceof Element && event.target.closest('input,textarea,[contenteditable], [role="listbox"], .los-choice'))) return
+  if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+    event.preventDefault()
+    step(event.key === 'ArrowUp' ? -1 : 1)
+  }
+}
+
+const copyFeedback = ref('')
+watch(() => props.taskId, () => { copyFeedback.value = '' })
+
+async function copy(kind: 'id' | 'link') {
+  if (!detail.value) return
+  try {
+    const href = router.resolve({ query: { ...router.currentRoute.value.query, task: detail.value.id } }).href
+    await navigator.clipboard.writeText(kind === 'id' ? detail.value.identifier : new URL(href, window.location.href).href)
+    copyFeedback.value = kind === 'id' ? '已复制编号' : '已复制链接'
+  } catch {
+    copyFeedback.value = '无法访问剪贴板'
+  }
+}
+
+async function changeNode(nodeId: UUID) {
+  const task = detail.value
+  if (!task || !nodeId || nodeId === task.nodeId || organizeTask.isPending.value) return
+  try {
+    await organizeTask.mutateAsync({ workspaceId: props.workspaceId, taskId: task.id, payload: { nodeId, version: task.version } })
+    moveOpen.value = false
+  } catch (err) {
+    store.pushToast(normalizeApiError(err).message, 'error')
+  }
+}
 
 // Description (Markdown + [[wikilinks]])
 const editingDesc = ref(false)
@@ -154,6 +243,8 @@ watch(
     resourceTitle.value = ''
     resourceUrl.value = ''
     dateError.value = ''
+    closeDates()
+    moveOpen.value = false
   },
 )
 
@@ -245,13 +336,14 @@ async function saveDates() {
     return
   }
   dateError.value = ''
-  if (start === (current.startDate ?? null) && due === (current.dueDate ?? null)) return
+  if (start === (current.startDate ?? null) && due === (current.dueDate ?? null)) { closeDates(); return }
   try {
     await updateTask.mutateAsync({
       workspaceId: props.workspaceId,
       taskId: current.id,
       payload: { startDate: start, dueDate: due, version: current.version },
     })
+    closeDates()
   } catch (err) {
     dateError.value = normalizeApiError(err).message
   }
@@ -390,6 +482,7 @@ async function submitResource() {
   const title = resourceTitle.value.trim()
   const url = resourceUrl.value.trim()
   if (!current || !title || !url) return
+  if (!safeHttpUrl(url)) { store.pushToast('请输入 HTTP 或 HTTPS 链接', 'error'); return }
   try {
     await createResource.mutateAsync({
       workspaceId: props.workspaceId,
@@ -462,118 +555,36 @@ async function handleTrash() {
 </script>
 
 <template>
-  <aside
-    v-if="taskId"
-    class="task-drawer wb-drawer"
-    aria-label="任务详情抽屉"
-  >
-    <div v-if="detailQuery.isLoading.value" class="p-5 text-xs text-[var(--text-muted)]" role="status">
-      正在加载任务详情…
-    </div>
-    <div v-else-if="detailQuery.isError.value" class="p-5 grid gap-2" role="alert">
-      <p class="wb-error text-xs">{{ normalizeApiError(detailQuery.error.value).message }}</p>
-      <div class="flex gap-2">
+  <dialog ref="dialog" class="los-task-view" aria-label="任务详情" @cancel.prevent="emit('close')" @keydown="key">
+    <div class="los-task-shell">
+      <header class="los-task-header">
+        <div class="los-task-path"><span class="truncate">{{ nodePathLabel }}</span>
+          <button v-if="detail" class="wb-button font-mono" type="button" aria-label="复制任务编号" @click="copy('id')">
+            <Copy class="size-3" /> {{ detail.identifier }}
+          </button>
+        </div>
+        <div class="los-task-controls">
+          <span role="status" class="los-copy-feedback">{{ copyFeedback }}</span>
+          <span v-if="currentIndex >= 0" class="los-muted font-mono">{{ currentIndex + 1 }} / {{ taskCount }}</span>
+          <button type="button" class="wb-icon" aria-label="上一条任务" :disabled="currentIndex < 1" @click="step(-1)"><ArrowUp class="size-4" /></button>
+          <button type="button" class="wb-icon" aria-label="下一条任务" :disabled="currentIndex < 0 || currentIndex + 1 >= taskCount" @click="step(1)"><ArrowDown class="size-4" /></button>
+          <button v-if="detail" type="button" class="wb-icon" aria-label="复制任务链接" @click="copy('link')"><Link2 class="size-4" /></button>
+          <button type="button" class="wb-icon" aria-label="关闭任务详情" autofocus @click="emit('close')"><X class="size-4" /></button>
+        </div>
+      </header>
+      <div v-if="detailQuery.isLoading.value" class="p-6 los-muted" role="status">正在加载任务详情…</div>
+      <div v-else-if="detailQuery.isError.value" class="p-6" role="alert">
+        {{ normalizeApiError(detailQuery.error.value).message }}
         <button type="button" class="wb-button" @click="detailQuery.refetch()">重试</button>
-        <button type="button" class="wb-button" @click="emit('close')">关闭</button>
       </div>
-    </div>
-    <template v-else-if="detail">
-      <div class="task-drawer-scroll">
-        <!-- Header -->
-        <div class="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
-          <div class="min-w-0 truncate">
-            <span>{{ nodePathLabel }}</span>
-            <span class="mx-1">/</span>
-            <span class="font-mono tabular-nums">{{ detail.identifier }}</span>
-          </div>
-          <button type="button" class="wb-icon" aria-label="关闭任务详情" @click="emit('close')">
-            <X class="size-4" />
-          </button>
-        </div>
-
-        <!-- Title -->
-        <div class="mt-2.5">
-          <input
-            v-if="editingTitle"
-            v-model="titleDraft"
-            class="wb-field w-full text-[16px] font-semibold"
-            maxlength="300"
-            aria-label="任务标题"
-            autofocus
-            @blur="saveTitle"
-            @keydown.enter="saveTitle"
-            @keydown.escape="editingTitle = false; titleDraft = detail.title"
-          />
-          <button
-            v-else
-            type="button"
-            class="group flex w-full items-start gap-1.5 rounded-md text-left hover:bg-[var(--bg-surface-hover)] p-1 -m-1"
-            @click="editingTitle = true"
-          >
-            <h2 class="min-w-0 flex-1 break-words text-[17px] leading-6 font-semibold text-[var(--text-primary)]">
-              {{ detail.title }}
-            </h2>
-            <Pencil class="mt-1 size-3.5 shrink-0 text-[var(--text-muted)] opacity-0 group-hover:opacity-100" />
-          </button>
-        </div>
-
-        <!-- Properties pills: Status + Priority -->
-        <div class="mt-3 flex flex-wrap items-center gap-1.5">
-          <label class="drawer-pill" aria-label="任务状态">
-            <span
-              class="status-dot"
-              :style="{ backgroundColor: statusCategoryColorVar(currentStatus?.category) }"
-            />
-            <select
-              :value="detail.statusId"
-              class="drawer-pill-select"
-              aria-label="切换任务状态"
-              @change="changeStatus(($event.target as HTMLSelectElement).value)"
-            >
-              <option v-for="st in statuses" :key="st.id" :value="st.id">{{ st.name }}</option>
-            </select>
-          </label>
-
-          <label class="drawer-pill" aria-label="任务优先级">
-            <select
-              :value="detail.priority"
-              class="drawer-pill-select"
-              aria-label="切换任务优先级"
-              :style="{ color: PRIORITY_META[detail.priority].colorVar }"
-              @change="changePriority(($event.target as HTMLSelectElement).value as TaskPriority)"
-            >
-              <option v-for="p in PRIORITY_ORDER" :key="p" :value="p">{{ PRIORITY_META[p].label }}</option>
-            </select>
-          </label>
-
-          <span v-if="detail.archivedAt" class="drawer-pill text-[var(--text-muted)]">已归档</span>
-        </div>
-
-        <!-- Dates -->
-        <div class="mt-3 grid grid-cols-2 gap-2">
-          <label class="grid gap-1 text-[11px] text-[var(--text-muted)]">
-            <span>开始日期</span>
-            <input
-              v-model="startDateDraft"
-              type="date"
-              class="wb-field h-7 px-2 py-0.5 text-xs tabular-nums"
-              aria-label="开始日期"
-              @change="saveDates"
-            />
-          </label>
-          <label class="grid gap-1 text-[11px] text-[var(--text-muted)]">
-            <span>截止日期</span>
-            <input
-              v-model="dueDateDraft"
-              type="date"
-              class="wb-field h-7 px-2 py-0.5 text-xs tabular-nums"
-              aria-label="截止日期"
-              @change="saveDates"
-            />
-          </label>
-        </div>
-        <p v-if="dateError" class="wb-error mt-1.5 text-xs" role="alert">{{ dateError }}</p>
-
+      <div v-else-if="detail" class="los-task-split">
+        <div class="los-task-primary">
+          <article class="los-task-document">
+            <input v-if="editingTitle" ref="formTitle" v-model="titleDraft" class="wb-field w-full los-task-title" maxlength="300"
+              aria-label="任务标题" @blur="saveTitle" @keydown.enter.prevent="saveTitle" @keydown.esc.prevent.stop="editingTitle = false" />
+            <h1 v-else class="los-task-title">
+              <button type="button" title="编辑任务标题" @click="editingTitle = true; nextTick(() => formTitle?.focus())">{{ detail.title }}</button>
+            </h1>
         <!-- Learning Goal / Notes (Markdown + [[wikilinks]]) -->
         <section class="drawer-section">
           <div class="drawer-section-head">
@@ -613,85 +624,11 @@ async function handleTrash() {
             class="mt-2 cursor-text rounded-md p-1 -m-1 text-[13px] hover:bg-[var(--bg-surface-hover)]"
             @click="editingDesc = true"
           >
-            <WikilinkText
-              :text="detail.description"
+            <MarkdownContent
+              :text="detail.description" @open-task="emit('selectTask', $event)"
               :nodes="nodes"
               empty-placeholder="点击记录学习目标、关键点或 [[关联板块]]…"
             />
-          </div>
-        </section>
-
-        <!-- Prerequisite Dependencies: Blocked by -->
-        <section class="drawer-section">
-          <div class="drawer-section-head">
-            <h3 class="flex items-center gap-1.5">
-              先修依赖 · Blocked by
-            </h3>
-            <button
-              type="button"
-              class="wb-icon size-6!"
-              aria-label="添加先修依赖"
-              @click="depPickerOpen = !depPickerOpen; depError = ''"
-            >
-              <Plus class="size-3.5" />
-            </button>
-          </div>
-
-          <ul v-if="detail.blockedBy.length" class="mt-2 grid gap-1.5">
-            <li
-              v-for="blocker in detail.blockedBy"
-              :key="blocker.id"
-              class="flex items-center gap-1.5 rounded-md bg-[var(--bg-surface-subtle)] px-2 py-1 text-xs"
-            >
-              <span
-                v-if="blocker.statusCategory !== 'done' && blocker.statusCategory !== 'canceled'"
-                class="blocked-pill shrink-0"
-              >
-                <span class="blocked-dot" /> Blocked
-              </span>
-              <button
-                type="button"
-                class="min-w-0 flex-1 truncate text-left text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                @click="emit('selectTask', blocker.id)"
-              >
-                <span class="font-mono text-[11px] text-[var(--text-muted)]">{{ blocker.identifier }}</span>
-                <span class="mx-1">·</span>
-                <span>{{ blocker.title }}</span>
-              </button>
-              <button
-                type="button"
-                class="wb-icon size-5!"
-                :aria-label="`移除先修依赖 ${blocker.identifier}`"
-                @click="handleRemoveDependency(blocker.id)"
-              >
-                <X class="size-3" />
-              </button>
-            </li>
-          </ul>
-          <p v-else-if="!depPickerOpen" class="mt-1.5 text-xs text-[var(--text-muted)]">无先修阻塞任务</p>
-
-          <div v-if="depPickerOpen" class="mt-2 grid gap-1.5">
-            <input
-              v-model="depQuery"
-              class="wb-field h-7 text-xs"
-              placeholder="搜索同空间任务编号或标题…"
-              aria-label="搜索先修任务"
-            />
-            <ul v-if="depCandidates.length" class="max-h-36 overflow-auto rounded-md border border-[var(--border-subtle)] p-1">
-              <li v-for="cand in depCandidates" :key="cand.id">
-                <button
-                  type="button"
-                  class="wb-row w-full text-xs"
-                  :disabled="addDep.isPending.value"
-                  @click="handleAddDependency(cand.id)"
-                >
-                  <span class="font-mono text-[11px] text-[var(--text-muted)]">{{ cand.identifier }}</span>
-                  <span class="truncate">{{ cand.title }}</span>
-                </button>
-              </li>
-            </ul>
-            <p v-else class="text-xs text-[var(--text-muted)]">没有可添加的同空间任务</p>
-            <p v-if="depError" class="wb-error text-xs" role="alert">{{ depError }}</p>
           </div>
         </section>
 
@@ -761,6 +698,118 @@ async function handleTrash() {
           </form>
         </section>
 
+
+            <EntityActivity mode="stream" entity-type="task" :workspace-id="workspaceId" :entity-id="detail.id" :nodes="nodes" :statuses="statuses"
+              @open-task="emit('selectTask', $event)" />
+          </article>
+        </div>
+        <aside class="los-task-inspector" aria-label="任务属性">
+          <section class="drawer-section">
+            <div class="drawer-section-head"><h3>属性</h3><span v-if="detail.archivedAt" class="wb-badge">已归档</span></div>
+            <div class="los-task-property"><span class="status-dot" :style="{ backgroundColor: statusCategoryColorVar(currentStatus?.category) }" />
+              <ChoiceMenu v-model="statusValue" label="切换任务状态" :options="statuses.map((st) => ({ value: st.id, label: st.name }))"
+                :disabled="updateTask.isPending.value" />
+            </div>
+            <div class="los-task-property">
+              <span class="los-priority-mark" :style="{ color: PRIORITY_META[detail.priority].colorVar }" aria-hidden="true">▮▮</span>
+              <ChoiceMenu v-model="priorityValue" label="切换任务优先级"
+                :options="PRIORITY_ORDER.map((value) => ({ value, label: PRIORITY_META[value].label }))" :disabled="updateTask.isPending.value" />
+            </div>
+            <button ref="dateTrigger" type="button" class="wb-row w-full" :aria-expanded="dateOpen" @click="openDates">
+              <CalendarDays class="size-4" /> {{ detail.startDate ? formatDueDate(detail.startDate).label : '开始日期' }} → {{ detail.dueDate ? formatDueDate(detail.dueDate).label : '截止日期' }}
+            </button>
+            <form ref="datePopover" popover="auto" class="los-date-editor" :style="datePlacement"
+              @toggle="dateOpen = $event.newState === 'open'" @submit.prevent="saveDates"
+              @keydown.esc.prevent.stop="closeDates(); dateTrigger?.focus()">
+              <label>开始日期 <input v-model="startDateDraft" class="wb-field" type="date" /></label>
+              <label>截止日期 <input v-model="dueDateDraft" class="wb-field" type="date" /></label>
+              <p v-if="dateError" class="wb-error" role="alert">{{ dateError }}</p>
+              <button type="submit" class="wb-button wb-outlined" :disabled="updateTask.isPending.value">保存日期</button>
+            </form>
+          </section>
+          <section class="drawer-section">
+            <div class="drawer-section-head"><h3>所属板块</h3>
+              <button v-if="!detail.parentTaskId" type="button" class="wb-button" :aria-expanded="moveOpen" @click="moveOpen = !moveOpen">更换</button>
+            </div>
+            <RouterLink v-if="parentNode" class="wb-row" exact-active-class="los-task-node-link" :to="{ name:'node', params:{nodeId:parentNode.id} }"><Box class="size-4" /> {{ parentNode.name }}</RouterLink>
+            <RouterLink v-if="primaryNode" class="wb-row" exact-active-class="los-task-node-link" :class="{ 'pl-5!': parentNode }" :to="{ name:'node', params:{nodeId:primaryNode.id} }"><Box class="size-4" /> {{ primaryNode.name }}</RouterLink>
+            <span v-else class="los-muted">未归属</span>
+            <ChoiceMenu v-if="moveOpen" v-model="moveValue" label="更换所属板块" :options="nodes.map((node) => ({ value: node.id, label: node.pathLabel }))" />
+          </section>
+        <!-- Prerequisite Dependencies: Blocked by -->
+        <section class="drawer-section">
+          <div class="drawer-section-head">
+            <h3 class="flex items-center gap-1.5">
+              先修依赖 · Blocked by
+            </h3>
+            <button
+              type="button"
+              class="wb-icon size-6!"
+              aria-label="添加先修依赖"
+              @click="depPickerOpen = !depPickerOpen; depError = ''"
+            >
+              <Plus class="size-3.5" />
+            </button>
+          </div>
+
+          <ul v-if="detail.blockedBy.length" class="mt-2 grid gap-1.5">
+            <li
+              v-for="blocker in detail.blockedBy"
+              :key="blocker.id"
+              class="flex items-center gap-1.5 rounded-md bg-[var(--bg-surface-subtle)] px-2 py-1 text-xs"
+            >
+              <span
+                v-if="blocker.statusCategory !== 'done' && blocker.statusCategory !== 'canceled'"
+                class="blocked-pill shrink-0"
+              >
+                <span class="blocked-dot" /> Blocked
+              </span>
+              <button
+                type="button"
+                class="min-w-0 flex-1 truncate text-left text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                @click="emit('selectTask', blocker.id)"
+              >
+                <span class="font-mono text-[11px] text-[var(--text-muted)]">{{ blocker.identifier }}</span>
+                <span class="mx-1">·</span>
+                <span>{{ blocker.title }}</span>
+              </button>
+              <button
+                type="button"
+                class="wb-icon size-5! los-hover-action"
+                :aria-label="`移除先修依赖 ${blocker.identifier}`"
+                @click="handleRemoveDependency(blocker.id)"
+              >
+                <X class="size-3" />
+              </button>
+            </li>
+          </ul>
+          <p v-else-if="!depPickerOpen" class="mt-1.5 text-xs text-[var(--text-muted)]">无先修阻塞任务</p>
+
+          <div v-if="depPickerOpen" class="mt-2 grid gap-1.5">
+            <input
+              v-model="depQuery"
+              class="wb-field h-7 text-xs"
+              placeholder="搜索同空间任务编号或标题…"
+              aria-label="搜索先修任务"
+            />
+            <ul v-if="depCandidates.length" class="max-h-36 overflow-auto rounded-md border border-[var(--border-subtle)] p-1">
+              <li v-for="cand in depCandidates" :key="cand.id">
+                <button
+                  type="button"
+                  class="wb-row w-full text-xs"
+                  :disabled="addDep.isPending.value"
+                  @click="handleAddDependency(cand.id)"
+                >
+                  <span class="font-mono text-[11px] text-[var(--text-muted)]">{{ cand.identifier }}</span>
+                  <span class="truncate">{{ cand.title }}</span>
+                </button>
+              </li>
+            </ul>
+            <p v-else class="text-xs text-[var(--text-muted)]">没有可添加的同空间任务</p>
+            <p v-if="depError" class="wb-error text-xs" role="alert">{{ depError }}</p>
+          </div>
+        </section>
+
         <!-- Linked Nodes -->
         <section class="drawer-section">
           <div class="drawer-section-head">
@@ -791,7 +840,7 @@ async function handleTrash() {
               </button>
               <button
                 type="button"
-                class="wb-icon size-5!"
+                class="wb-icon size-5! los-hover-action"
                 :aria-label="`移除关联板块 ${ln.nodeName}`"
                 @click="handleRemoveLinkedNode(ln.nodeId)"
               >
@@ -802,10 +851,7 @@ async function handleTrash() {
           <p v-else-if="!nodePickerOpen" class="mt-1.5 text-xs text-[var(--text-muted)]">暂无关联板块</p>
 
           <form v-if="nodePickerOpen" class="mt-2 flex gap-1.5" @submit.prevent="handleAddLinkedNode">
-            <select v-model="linkNodeId" class="wb-field h-7 min-w-0 flex-1 text-xs" aria-label="选择关联板块">
-              <option value="">选择板块…</option>
-              <option v-for="row in availableLinkNodes" :key="row.id" :value="row.id">{{ row.pathLabel }}</option>
-            </select>
+            <ChoiceMenu v-model="linkNodeId" label="选择关联板块" :options="availableLinkNodes.map((row) => ({value:row.id,label:row.pathLabel}))" />
             <button type="submit" class="wb-button wb-primary" :disabled="!linkNodeId || addLinkedNode.isPending.value">
               关联
             </button>
@@ -837,7 +883,7 @@ async function handleTrash() {
                 class="size-3.5 shrink-0 text-[var(--text-muted)]"
               />
               <a
-                :href="res.url"
+                :href="safeHttpUrl(res.url)"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="flex min-w-0 flex-1 items-center gap-1 text-[13px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -847,7 +893,7 @@ async function handleTrash() {
               </a>
               <button
                 type="button"
-                class="wb-icon size-5!"
+                class="wb-icon size-5! los-hover-action"
                 :aria-label="`删除资料 ${res.title}`"
                 @click="handleDeleteResource(res.id)"
               >
@@ -861,18 +907,12 @@ async function handleTrash() {
             <input v-model="resourceTitle" class="wb-field h-7 text-xs" placeholder="资料标题" required aria-label="资料标题" />
             <input v-model="resourceUrl" type="url" class="wb-field h-7 text-xs" placeholder="https://…" required aria-label="资料链接" />
             <div class="flex items-center justify-between gap-2">
-              <select v-model="resourceType" class="wb-field h-7 text-xs" aria-label="资料类型">
-                <option value="link">外部链接</option>
-                <option value="note">笔记</option>
-              </select>
+              <ChoiceMenu v-model="resourceType" label="资料类型" :options="[{value:'link',label:'外部链接'},{value:'note',label:'笔记'}]" />
               <button type="submit" class="wb-button wb-primary" :disabled="createResource.isPending.value">保存</button>
             </div>
           </form>
         </section>
-      </div>
-
-      <!-- Footer Lifecycle Actions -->
-      <footer class="task-drawer-footer">
+      <footer class="los-task-lifecycle">
         <button type="button" class="wb-button" @click="handleToggleArchive">
           <ArchiveRestore v-if="detail.archivedAt" class="size-3.5" />
           <Archive v-else class="size-3.5" />
@@ -883,6 +923,9 @@ async function handleTrash() {
           移入回收站
         </button>
       </footer>
-    </template>
-  </aside>
+
+        </aside>
+      </div>
+    </div>
+  </dialog>
 </template>

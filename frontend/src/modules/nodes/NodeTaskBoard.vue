@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ChoiceMenu from '@/components/ChoiceMenu.vue'
 import { computed, ref } from 'vue'
 import type { TaskResponse, UUID, WorkflowStatusResponse } from '@/api/types'
 import {
@@ -116,14 +117,7 @@ function onDragEnd() {
             <span class="tabular-nums text-[var(--text-muted)]">{{ formatDueDate(task.dueDate).label }}</span>
           </div>
           <div class="mt-2 border-t border-[var(--border-subtle)] pt-1.5" @click.stop>
-            <select
-              :value="task.statusId"
-              class="kanban-status-select"
-              :aria-label="`流转 ${task.identifier} 状态`"
-              @change="emit('moveStatus', task, ($event.target as HTMLSelectElement).value)"
-            >
-              <option v-for="st in statuses" :key="st.id" :value="st.id">{{ st.name }}</option>
-            </select>
+            <ChoiceMenu :model-value="task.statusId" label="切换任务状态" :options="statuses.map((st) => ({value:st.id,label:st.name}))" @update:model-value="emit('moveStatus', task, $event)" />
           </div>
         </article>
         <p v-if="!col.tasks.length" class="py-6 text-center text-xs text-[var(--text-muted)]">拖入任务</p>

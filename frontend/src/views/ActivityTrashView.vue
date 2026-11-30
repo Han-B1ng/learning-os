@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ChoiceMenu from '@/components/ChoiceMenu.vue'
 import { computed, ref, watch } from 'vue'
 import { Layers, ListTodo, RotateCcw, SlidersHorizontal, Trash2 } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
@@ -244,23 +245,15 @@ async function submitPermanentDelete() {
       </nav>
 
       <div class="ml-auto flex items-center gap-2 pb-1.5">
-        <label v-if="activeTab === 'activity'" class="wb-button cursor-pointer gap-1.5" aria-label="按来源筛选">
+        <div v-if="activeTab === 'activity'" class="wb-button cursor-pointer gap-1.5" aria-label="按来源筛选">
           <SlidersHorizontal class="size-3.5" />
-          <select v-model="sourceFilter" class="toolbar-inline-select" aria-label="活动来源筛选">
-            <option value="all">全部来源</option>
-            <option value="user">用户操作</option>
-            <option value="ai">AI (MCP)</option>
-          </select>
-        </label>
+          <ChoiceMenu v-model="sourceFilter" label="活动来源筛选" :options="[{value:'all',label:'全部来源'},{value:'user',label:'用户操作'},{value:'ai',label:'AI (MCP)'}]"  />
+        </div>
 
-        <label v-else class="wb-button cursor-pointer gap-1.5" aria-label="按回收站类型筛选">
+        <div v-else class="wb-button cursor-pointer gap-1.5" aria-label="按回收站类型筛选">
           <SlidersHorizontal class="size-3.5" />
-          <select v-model="trashFilter" class="toolbar-inline-select" aria-label="回收站类型筛选">
-            <option value="all">全部类型</option>
-            <option value="node">知识子树</option>
-            <option value="task">任务</option>
-          </select>
-        </label>
+          <ChoiceMenu v-model="trashFilter" label="回收站类型筛选" :options="[{value:'all',label:'全部类型'},{value:'node',label:'知识子树'},{value:'task',label:'任务'}]"  />
+        </div>
       </div>
     </header>
 
@@ -393,16 +386,7 @@ async function submitPermanentDelete() {
             <span class="text-[var(--text-primary)]">移至空间顶层（根节点）</span>
           </label>
 
-          <select
-            v-if="!reparentMoveToRoot"
-            v-model="reparentTargetId"
-            class="wb-field w-full"
-            aria-label="选择恢复目标板块"
-            required
-          >
-            <option value="">{{ flatNodes.length ? '选择活跃板块…' : '当前空间暂无活跃板块' }}</option>
-            <option v-for="row in flatNodes" :key="row.id" :value="row.id">{{ row.pathLabel }}</option>
-          </select>
+          <ChoiceMenu v-model="reparentTargetId" label="选择恢复目标板块" :options="flatNodes.map((row) => ({value:row.id,label:row.pathLabel}))" v-if="!reparentMoveToRoot" />
         </template>
 
         <p v-if="restoreError" class="wb-error" role="alert">{{ restoreError }}</p>

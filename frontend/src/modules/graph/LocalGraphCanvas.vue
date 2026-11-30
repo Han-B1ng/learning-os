@@ -168,7 +168,7 @@ async function renderLocalGraph() {
 
 onMounted(() => {
   void renderLocalGraph()
-  if (containerRef.value && typeof ResizeObserver !== 'undefined') {
+  if (typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver((entries) => {
       const rect = entries[0]?.contentRect
       if (!rect || !graphInstance || graphInstance.destroyed) return
@@ -176,15 +176,21 @@ onMounted(() => {
         graphInstance.setSize(Math.floor(rect.width), Math.floor(rect.height))
       }
     })
-    resizeObserver.observe(containerRef.value)
+    if (containerRef.value) resizeObserver.observe(containerRef.value)
   }
 })
+
+watch(containerRef, (container, previous) => {
+  if (previous) resizeObserver?.unobserve(previous)
+  if (container) resizeObserver?.observe(container)
+}, { flush: 'post' })
 
 watch(
   () => [props.data, props.theme],
   () => {
     void renderLocalGraph()
   },
+  { flush: 'post' },
 )
 
 onBeforeUnmount(() => {

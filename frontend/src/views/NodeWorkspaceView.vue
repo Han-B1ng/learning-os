@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import {
   ChevronDown,
   Columns3,
   List,
   Plus,
   SlidersHorizontal,
-  Star,
+  PanelRight,
 } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import { normalizeApiError } from '@/api/client'
@@ -14,18 +14,19 @@ import {
   useCreateTaskMutation,
   useKnowledgeTreeQuery,
   useTasksQuery,
-  useUpdateNodeMutation,
   useUpdateTaskMutation,
   useWorkflowStatusesQuery,
   useWorkspaceGraphQuery,
   useWorkspacesQuery,
 } from '@/api/queries'
-import type { TaskPriority, TaskResponse, UUID } from '@/api/types'
+import type { TaskResponse, UUID } from '@/api/types'
 import { useTaskHotkeys, type TaskShortcut } from '@/composables/useHotkeys'
 import NodeOverviewTab from '@/modules/nodes/NodeOverviewTab.vue'
 import NodeTaskBoard from '@/modules/nodes/NodeTaskBoard.vue'
 import TaskDetailDrawer from '@/modules/tasks/TaskDetailDrawer.vue'
-import TaskHotkeyBar from '@/modules/tasks/TaskHotkeyBar.vue'
+import ChoiceMenu from '@/components/ChoiceMenu.vue'
+import EntityActivity from '@/modules/audit/EntityActivity.vue'
+import { useTaskPanel } from '@/modules/tasks/useTaskPanel'
 import TaskQuickActionModal from '@/modules/tasks/TaskQuickActionModal.vue'
 import TaskRow from '@/modules/tasks/TaskRow.vue'
 import {
@@ -35,8 +36,9 @@ import {
   PRIORITY_META,
   PRIORITY_ORDER,
   type TaskFilterState,
+  type TaskGroupBy,
 } from '@/modules/tasks/taskGrouping'
-import { findTreeNodeById, flattenKnowledgeTree } from '@/modules/tree/treeUtils'
+import { collectDescendantIds, findTreeNodeById, flattenKnowledgeTree } from '@/modules/tree/treeUtils'
 import { useWorkbenchStore } from '@/stores/workbench'
 
 const route = useRoute()
@@ -57,11 +59,6 @@ const activeWorkspace = computed(
 const flatNodes = computed(() => flattenKnowledgeTree(treeQuery.data.value ?? []))
 const currentFlatNode = computed(() => flatNodes.value.find((row) => row.id === nodeId.value) ?? null)
 const currentNode = computed(() => findTreeNodeById(treeQuery.data.value ?? [], nodeId.value))
-const parentFlatNode = computed(() =>
-  currentNode.value?.parentId
-    ? flatNodes.value.find((row) => row.id === currentNode.value?.parentId) ?? null
-    : null,
-)
 const graphNodesMap = computed(() => new Map((graphQuery.data.value?.nodes ?? []).map((n) => [n.id, n])))
 const nodeColorMap = computed(() => new Map((graphQuery.data.value?.nodes ?? []).map((n) => [n.id, n.defaultColorKey])))
 const nodeNameMap = computed(() => new Map(flatNodes.value.map((n) => [n.id, n.name])))
@@ -70,38 +67,69 @@ const statuses = computed(() => statusesQuery.data.value ?? [])
 const statusMap = computed(() => new Map(statuses.value.map((s) => [s.id, s])))
 
 // Tab state synced with ?tab=
-const activeTab = computed<'overview' | 'tasks'>({
-  get: () => (route.query.tab === 'tasks' ? 'tasks' : 'overview'),
+const activeTab = computed<'overview' | 'activity' | 'tasks'>({
+  get: () => route.query.tab === 'tasks' || route.query.tab === 'activity' ? route.query.tab : 'overview',
   set: (tab) => {
     void router.replace({ query: { ...route.query, tab } })
   },
 })
 
 const viewMode = ref<'list' | 'board'>('list')
-const includeSubtree = ref(false)
+const subtreeOverride = ref<boolean | null>(null)
+const filteredNode = ref<UUID | null>(null)
+const includeSubtree = computed({
+  get: () => subtreeOverride.value ?? Boolean(currentNode.value?.children.length),
+  set: (value: boolean) => { subtreeOverride.value = value; if (!value) filteredNode.value = null },
+})
+const groupBy = ref<TaskGroupBy>('status')
+const childScope = computed(() => {
+  const child = filteredNode.value && findTreeNodeById(treeQuery.data.value ?? [], filteredNode.value)
+  return child ? new Set([child.id, ...collectDescendantIds(child)]) : null
+})
+const groups = [{ value: 'status', label: '按状态分组' }, { value: 'node', label: '按板块分组' }, { value: 'priority', label: '按优先级分组' }] as const
+const tabs = [{ value: 'overview', label: '概览' }, { value: 'activity', label: '动态' }, { value: 'tasks', label: '任务' }] as const
 const filtersOpen = ref(false)
 const filters = reactive<TaskFilterState>({ ...DEFAULT_TASK_FILTERS })
 
 const tasksQuery = useTasksQuery(
-  workspaceId,
+  () => activeTab.value === 'tasks' && currentNode.value ? workspaceId.value : null,
   computed(() => ({
     nodeId: nodeId.value || undefined,
-    includeSubtree: includeSubtree.value,
+    includeSubtree: includeSubtree.value || Boolean(filteredNode.value),
   })),
 )
 
-const updateNode = useUpdateNodeMutation()
 const updateTask = useUpdateTaskMutation()
 const createTask = useCreateTaskMutation()
 
-const filteredTasks = computed(() => filterTasks(tasksQuery.data.value ?? [], filters))
+const filteredTasks = computed(() => filterTasks(tasksQuery.data.value ?? [], filters)
+  .filter((task) => !childScope.value || (task.nodeId !== null && childScope.value.has(task.nodeId))))
+const hiddenCount = computed(() => Math.max(0, filterTasks(tasksQuery.data.value ?? [], {
+  ...DEFAULT_TASK_FILTERS, showArchived: filters.showArchived,
+}).length - filteredTasks.value.length))
 const groupedTasks = computed(() =>
-  groupTasks(filteredTasks.value, 'status', statuses.value, nodeColorMap.value, nodeNameMap.value),
+  groupTasks(filteredTasks.value, groupBy.value, statuses.value, nodeColorMap.value, nodeNameMap.value),
 )
+const selectedGroup = ref<string | null>(null)
+const quickStatus = ref<UUID>()
+const taskInput = ref<HTMLInputElement>()
+const groupTaskInput = ref<HTMLInputElement[]>([])
+function openQuick(group?: string, status?: UUID) {
+  selectedGroup.value = group ?? null
+  quickStatus.value = status
+  collapsedGroups.value[group ?? ''] = false
+  creatingTask.value = true
+  void nextTick(() => (group ? groupTaskInput.value[0] : taskInput.value)?.focus())
+}
+function clearFilters() {
+  Object.assign(filters, DEFAULT_TASK_FILTERS)
+  subtreeOverride.value = null
+  filteredNode.value = null
+}
 
 const collapsedGroups = ref<Record<string, boolean>>({})
 const selectedTaskId = ref<UUID | null>(null)
-const drawerTaskId = ref<UUID | null>(null)
+const drawerTaskId = useTaskPanel()
 const quickAction = ref<TaskShortcut | null>(null)
 
 // Quick inline task creation
@@ -114,7 +142,7 @@ const selectedTask = computed(
 
 watch(nodeId, () => {
   selectedTaskId.value = null
-  drawerTaskId.value = null
+  clearFilters()
   creatingTask.value = false
   newTaskTitle.value = ''
 })
@@ -124,20 +152,6 @@ useTaskHotkeys((action) => {
   quickAction.value = action
   return true
 })
-
-async function toggleFavorite() {
-  const node = currentNode.value
-  if (!node || !workspaceId.value || updateNode.isPending.value) return
-  try {
-    await updateNode.mutateAsync({
-      workspaceId: workspaceId.value,
-      nodeId: node.id,
-      payload: { isFavorite: !node.isFavorite, version: node.version },
-    })
-  } catch (err) {
-    store.pushToast(normalizeApiError(err).message, 'error')
-  }
-}
 
 function handleSelectTask(task: TaskResponse) {
   selectedTaskId.value = task.id
@@ -181,7 +195,7 @@ async function submitQuickTask() {
     const todoSt = statuses.value.find((s) => s.category === 'todo')
     const created = await createTask.mutateAsync({
       workspaceId: workspaceId.value,
-      payload: { title, nodeId: nodeId.value, statusId: todoSt?.id },
+      payload: { title, nodeId: filteredNode.value ?? nodeId.value, statusId: quickStatus.value ?? todoSt?.id },
     })
     newTaskTitle.value = ''
     creatingTask.value = false
@@ -202,7 +216,8 @@ const activeFilterCount = computed(() => {
   if (filters.priority) count++
   if (filters.onlyUnblocked) count++
   if (filters.showArchived) count++
-  if (includeSubtree.value) count++
+  if (subtreeOverride.value !== null && includeSubtree.value !== Boolean(currentNode.value?.children.length)) count++
+  if (filteredNode.value) count++
   return count
 })
 </script>
@@ -217,119 +232,48 @@ const activeFilterCount = computed(() => {
       <RouterLink to="/" class="wb-button wb-primary">返回知识图谱</RouterLink>
     </div>
     <template v-else>
-      <div class="node-workspace-main">
-        <!-- Compact Header -->
-        <header class="node-header">
-          <div class="flex flex-wrap items-center gap-2.5">
-            <h1 class="text-[22px] leading-7 font-semibold text-[var(--text-primary)]">
-              {{ currentNode.name }}
-            </h1>
-            <button
-              type="button"
-              class="wb-icon"
-              :aria-label="currentNode.isFavorite ? '取消星标收藏' : '星标收藏板块'"
-              :aria-pressed="currentNode.isFavorite"
-              @click="toggleFavorite"
-            >
-              <Star
-                class="size-4"
-                :class="currentNode.isFavorite ? 'fill-[var(--status-yellow)] text-[var(--status-yellow)]' : 'text-[var(--text-muted)]'"
-              />
-            </button>
-            <RouterLink
-              v-if="parentFlatNode"
-              :to="{ name: 'node', params: { nodeId: parentFlatNode.id } }"
-              class="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-            >
-              {{ parentFlatNode.name }}
-            </RouterLink>
-          </div>
-
-          <nav class="node-tabs" aria-label="板块视图切换">
-            <button
-              type="button"
-              class="node-tab"
-              :class="{ 'is-active': activeTab === 'overview' }"
-              :aria-current="activeTab === 'overview' ? 'page' : undefined"
-              @click="activeTab = 'overview'"
-            >
-              概览
-            </button>
-            <button
-              type="button"
-              class="node-tab"
-              :class="{ 'is-active': activeTab === 'tasks' }"
-              :aria-current="activeTab === 'tasks' ? 'page' : undefined"
-              @click="activeTab = 'tasks'"
-            >
-              任务
-            </button>
-          </nav>
-        </header>
-
-        <!-- Overview Tab -->
-        <div v-if="activeTab === 'overview'" class="node-body-scroll">
-          <NodeOverviewTab
-            :workspace-id="workspaceId"
-            :workspace="activeWorkspace"
-            :node="currentNode"
-            :graph-node="currentGraphNode"
-            :graph-nodes-map="graphNodesMap"
-            :flat-nodes="flatNodes"
-            :node-path="currentFlatNode?.pathLabel ?? currentNode.name"
-            @switch-to-tasks="activeTab = 'tasks'"
-            @open-task="(id) => { drawerTaskId = id; selectedTaskId = id }"
-          />
-        </div>
-
-        <!-- Tasks Tab -->
-        <div v-else class="node-tasks-pane">
-          <div class="view-toolbar">
+      <header class="los-node-tabs">
+        <nav aria-label="板块视图切换" class="los-tabs">
+          <button v-for="tab in tabs" :key="tab.value" type="button"
+            :aria-current="activeTab === tab.value ? 'page' : undefined" @click="activeTab = tab.value">{{ tab.label }}</button>
+        </nav>
+        <div class="los-node-actions">
+          <template v-if="activeTab === 'tasks'">
             <div class="segmented-toggle" role="group" aria-label="任务展示模式">
-              <button type="button" :aria-pressed="viewMode === 'list'" @click="viewMode = 'list'">
-                <List class="size-3.5" /> 列表
-              </button>
-              <button type="button" :aria-pressed="viewMode === 'board'" @click="viewMode = 'board'">
-                <Columns3 class="size-3.5" /> 看板
-              </button>
+              <button type="button" aria-label="列表" :aria-pressed="viewMode === 'list'" @click="viewMode = 'list'"><List class="size-4" /></button>
+              <button type="button" aria-label="看板" :aria-pressed="viewMode === 'board'" @click="viewMode = 'board'"><Columns3 class="size-4" /></button>
             </div>
-
-            <span class="font-mono text-xs tabular-nums text-[var(--text-muted)]">
-              {{ filteredTasks.length }} 项任务
-            </span>
-
-            <div class="ml-auto flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                class="wb-button wb-outlined"
-                :aria-expanded="filtersOpen"
-                @click="filtersOpen = !filtersOpen"
-              >
-                <SlidersHorizontal class="size-3.5" />
-                筛选
-                <span v-if="activeFilterCount" class="font-mono text-[11px] tabular-nums">({{ activeFilterCount }})</span>
-              </button>
-              <button
-                type="button"
-                class="wb-button wb-primary"
-                @click="creatingTask = !creatingTask"
-              >
-                <Plus class="size-3.5" /> 新建任务
-              </button>
-            </div>
+            <button type="button" class="wb-button" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen">
+              <SlidersHorizontal class="size-3.5" /> 筛选 {{ activeFilterCount || '' }}
+            </button>
+            <ChoiceMenu v-if="viewMode === 'list'" v-model="groupBy" label="分组方式" :options="groups" />
+            <button type="button" class="wb-icon" aria-label="新建任务" @click="openQuick()"><Plus class="size-4" /></button>
+          </template>
+          <button type="button" class="wb-icon" aria-label="板块属性栏" :aria-pressed="store.inspectorOpen" @click="store.toggleInspector()">
+            <PanelRight class="size-4" />
+          </button>
+        </div>
+      </header>
+      <div class="los-node-split" :class="{ 'has-inspector': store.inspectorOpen }">
+        <div v-if="activeTab === 'overview'" class="los-node-scroll">
+          <NodeOverviewTab mode="document" :workspace-id="workspaceId" :workspace="activeWorkspace"
+            :node="currentNode" :graph-node="currentGraphNode" :graph-nodes-map="graphNodesMap"
+            :flat-nodes="flatNodes" :node-path="currentFlatNode?.pathLabel ?? currentNode.name"
+            @open-task="(id) => { drawerTaskId = id; selectedTaskId = id }" />
+        </div>
+        <div v-else-if="activeTab === 'activity'" class="los-node-scroll">
+          <div class="los-node-document">
+            <EntityActivity mode="stream" entity-type="knowledge_node" :workspace-id="workspaceId" :entity-id="nodeId"
+              :nodes="flatNodes" @open-task="drawerTaskId = $event" />
           </div>
-
+        </div>
+        <div v-else class="node-tasks-pane">
           <!-- Filter Bar -->
           <div v-if="filtersOpen" class="filter-strip">
-            <select v-model="filters.statusId" class="wb-field h-7 text-xs" aria-label="按状态筛选">
-              <option value="">全部状态</option>
-              <option v-for="st in statuses" :key="st.id" :value="st.id">{{ st.name }}</option>
-            </select>
-
-            <select v-model="filters.priority" class="wb-field h-7 text-xs" aria-label="按优先级筛选">
-              <option value="">全部优先级</option>
-              <option v-for="p in PRIORITY_ORDER" :key="p" :value="p as TaskPriority">{{ PRIORITY_META[p].label }}</option>
-            </select>
+            <ChoiceMenu v-model="filters.statusId" label="按状态筛选"
+              :options="[{ value: '', label: '全部状态' }, ...statuses.map((status) => ({ value: status.id, label: status.name }))]" />
+            <ChoiceMenu v-model="filters.priority" label="按优先级筛选"
+              :options="[{ value: '', label: '全部优先级' }, ...PRIORITY_ORDER.map((value) => ({ value, label: PRIORITY_META[value].label }))]" />
 
             <label class="filter-check">
               <input v-model="filters.onlyUnblocked" type="checkbox" />
@@ -350,28 +294,17 @@ const activeFilterCount = computed(() => {
               v-if="activeFilterCount"
               type="button"
               class="wb-button ml-auto"
-              @click="Object.assign(filters, DEFAULT_TASK_FILTERS); includeSubtree = false"
+              @click="clearFilters"
             >
               重置
             </button>
           </div>
 
-          <!-- Inline Quick Create -->
-          <form v-if="creatingTask" class="quick-create-bar" @submit.prevent="submitQuickTask">
-            <input
-              v-model="newTaskTitle"
-              class="wb-field h-8 min-w-0 flex-1"
-              maxlength="300"
-              placeholder="输入任务标题，Enter 创建…"
-              aria-label="新建板块任务标题"
-              autofocus
-            />
-            <button type="submit" class="wb-button wb-primary" :disabled="!newTaskTitle.trim() || createTask.isPending.value">
-              创建
-            </button>
+          <form v-if="creatingTask && !selectedGroup" class="quick-create-bar" @submit.prevent="submitQuickTask">
+            <input ref="taskInput" v-model="newTaskTitle" class="wb-field min-w-0 flex-1" maxlength="300" aria-label="新建任务标题" placeholder="输入任务标题…" />
+            <button type="submit" class="wb-button wb-outlined" :disabled="!newTaskTitle.trim() || createTask.isPending.value">创建</button>
             <button type="button" class="wb-button" @click="creatingTask = false">取消</button>
           </form>
-
           <!-- Task Content -->
           <div class="min-h-0 flex-1 overflow-auto">
             <p v-if="tasksQuery.isLoading.value" role="status" class="p-6 text-xs text-[var(--text-muted)]">
@@ -394,7 +327,7 @@ const activeFilterCount = computed(() => {
             </div>
             <div v-else class="task-groups">
               <section v-for="group in groupedTasks" :key="group.key" class="task-group">
-                <button
+                <div class="los-group-header"><button
                   type="button"
                   class="task-group-head"
                   :aria-expanded="!collapsedGroups[group.key]"
@@ -408,7 +341,16 @@ const activeFilterCount = computed(() => {
                   <span class="font-medium text-[var(--text-primary)]">{{ group.label }}</span>
                   <span class="ml-1 font-mono text-xs tabular-nums text-[var(--text-muted)]">{{ group.count }}</span>
                 </button>
+                  <button v-if="group.statusId" type="button" class="wb-icon mr-2" :aria-label="'新建' + group.label + '任务'"
+                    @click="openQuick(group.key, group.statusId)"><Plus class="size-3.5" /></button>
+                </div>
                 <div v-if="!collapsedGroups[group.key]">
+                  <form v-if="creatingTask && selectedGroup === group.key" class="quick-create-bar" @submit.prevent="submitQuickTask">
+                    <input v-model="newTaskTitle" class="wb-field min-w-0 flex-1" maxlength="300" aria-label="新建分组任务标题" placeholder="输入任务标题…"
+                      ref="groupTaskInput" />
+                    <button type="submit" class="wb-button wb-outlined" :disabled="!newTaskTitle.trim() || createTask.isPending.value">创建</button>
+                    <button type="button" class="wb-button" @click="creatingTask = false">取消</button>
+                  </form>
                   <TaskRow
                     v-for="task in group.tasks"
                     :key="task.id"
@@ -426,17 +368,24 @@ const activeFilterCount = computed(() => {
                 </div>
               </section>
             </div>
+            <p v-if="hiddenCount && !tasksQuery.isError.value" class="los-filter-hidden">
+              {{ hiddenCount }} 项任务已被筛选隐藏
+              <button type="button" class="wb-button" @click="clearFilters">清除筛选 ×</button>
+            </p>
           </div>
-
-          <TaskHotkeyBar v-if="viewMode === 'list'" />
         </div>
+        <NodeOverviewTab v-if="store.inspectorOpen" mode="inspector" :workspace-id="workspaceId" :workspace="activeWorkspace"
+          :node="currentNode" :graph-node="currentGraphNode" :graph-nodes-map="graphNodesMap"
+          :flat-nodes="flatNodes" :node-path="currentFlatNode?.pathLabel ?? currentNode.name"
+          :tasks-active="activeTab === 'tasks'" :filtered-node-id="filteredNode"
+          @filter-node="filteredNode = $event" @switch-to-activity="activeTab = 'activity'" />
       </div>
 
       <!-- Full-height Task Detail Drawer -->
       <TaskDetailDrawer
         v-if="drawerTaskId && workspaceId"
         :workspace-id="workspaceId"
-        :task-id="drawerTaskId"
+        :task-id="drawerTaskId" :task-order="groupedTasks.flatMap((group) => group.tasks.map((task) => task.id))"
         :statuses="statuses"
         :nodes="flatNodes"
         @close="drawerTaskId = null"

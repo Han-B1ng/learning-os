@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ChoiceMenu from '@/components/ChoiceMenu.vue'
 import { computed, ref } from 'vue'
 import { Check, Copy, KeyRound, Plus, ShieldAlert, ShieldOff, Zap } from 'lucide-vue-next'
 import { normalizeApiError } from '@/api/client'
@@ -251,14 +252,10 @@ async function confirmRevoke() {
           />
         </label>
 
-        <label class="grid gap-1 text-xs">
+        <div class="grid gap-1 text-xs">
           <span class="font-medium text-[var(--text-secondary)]">客户端 Provider</span>
-          <select v-model="providerDraft" class="wb-field" aria-label="客户端 Provider">
-            <option v-for="opt in PROVIDER_OPTIONS" :key="opt.value" :value="opt.value">
-              {{ opt.label }}
-            </option>
-          </select>
-        </label>
+          <ChoiceMenu v-model="providerDraft" label="客户端 Provider" :options="PROVIDER_OPTIONS"  />
+        </div>
 
         <fieldset class="grid gap-1.5 text-xs">
           <legend class="mb-1 font-medium text-[var(--text-secondary)]">限定工作空间</legend>

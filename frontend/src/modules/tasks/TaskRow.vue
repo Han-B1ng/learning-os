@@ -32,11 +32,7 @@ const resolvedNodeLabel = computed(() => props.nodeLabel ?? props.task.nodeName 
   <div
     class="task-row"
     :class="{ 'is-selected': selected, 'is-done': isDone, 'is-archived': Boolean(task.archivedAt) }"
-    role="button"
-    tabindex="0"
-    :aria-selected="selected"
     @click="emit('select', task)"
-    @keydown.enter.self="emit('select', task)"
   >
     <button
       type="button"
@@ -52,7 +48,7 @@ const resolvedNodeLabel = computed(() => props.nodeLabel ?? props.task.nodeName 
 
     <span class="task-key font-mono tabular-nums">{{ task.identifier }}</span>
 
-    <span class="task-title truncate">{{ task.title }}</span>
+    <button type="button" class="task-title truncate text-left" aria-haspopup="dialog" @click.stop="emit('select', task)">{{ task.title }}</button>
 
     <span v-if="task.archivedAt" class="task-meta-pill">已归档</span>
 

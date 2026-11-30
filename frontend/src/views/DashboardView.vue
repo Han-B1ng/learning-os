@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { Box, ChevronRight, CircleDot, Clock, ListChecks } from 'lucide-vue-next'
 import { useRouter } from 'vue-router'
 import {
@@ -9,6 +9,7 @@ import {
   useWorkspaceGraphQuery,
 } from '@/api/queries'
 import type { UUID } from '@/api/types'
+import { useTaskPanel } from '@/modules/tasks/useTaskPanel'
 import TaskDetailDrawer from '@/modules/tasks/TaskDetailDrawer.vue'
 import {
   formatDueDate,
@@ -35,7 +36,7 @@ const statusMap = computed(() => new Map(statuses.value.map((s) => [s.id, s])))
 const flatNodes = computed(() => flattenKnowledgeTree(treeQuery.data.value ?? []))
 const graphNodeMap = computed(() => new Map((graphQuery.data.value?.nodes ?? []).map((n) => [n.id, n])))
 
-const drawerTaskId = ref<UUID | null>(null)
+const drawerTaskId = useTaskPanel()
 
 const activeTopLevelTasks = computed(() =>
   (tasksQuery.data.value ?? []).filter((t) => !t.parentTaskId && !t.archivedAt),
@@ -245,7 +246,7 @@ function formatNodeDate(ts: number): string {
     <TaskDetailDrawer
       v-if="drawerTaskId && workspaceId"
       :workspace-id="workspaceId"
-      :task-id="drawerTaskId"
+      :task-id="drawerTaskId" :task-order="Array.from(new Set([...inProgressTasks, ...upcomingDueTasks, ...readyTasks].map((task) => task.id)))"
       :statuses="statuses"
       :nodes="flatNodes"
       @close="drawerTaskId = null"
