@@ -18,6 +18,7 @@ export function computeRadialTreeLayout(
 
   const childrenMap = new Map<string, string[]>()
   for (const edge of model.edges) {
+    if (edge.kind !== 'hierarchy') continue
     const kids = childrenMap.get(edge.source)
     if (kids) kids.push(edge.target)
     else childrenMap.set(edge.source, [edge.target])
@@ -101,6 +102,13 @@ export function computeRadialTreeLayout(
         y: Math.sin(angle) * baseRingGap,
       })
       orphanIdx++
+    }
+  }
+
+  // Respect persisted pinned coordinates (Pin locks node position over automatic layout)
+  for (const node of model.nodes) {
+    if (!node.isRoot && typeof node.pinnedX === 'number' && typeof node.pinnedY === 'number') {
+      positions.set(node.id, { x: node.pinnedX, y: node.pinnedY })
     }
   }
 

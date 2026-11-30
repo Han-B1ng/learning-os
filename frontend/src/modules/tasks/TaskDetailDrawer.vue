@@ -53,9 +53,11 @@ const emit = defineEmits<{
 const router = useRouter()
 const store = useWorkbenchStore()
 
+const trashing = ref(false)
+
 const detailQuery = useTaskDetailQuery(
   () => props.workspaceId,
-  () => props.taskId,
+  () => (trashing.value ? null : props.taskId),
 )
 const resourcesQuery = useResourcesQuery(
   () => (props.taskId ? props.workspaceId : null),
@@ -444,6 +446,7 @@ async function handleToggleArchive() {
 async function handleTrash() {
   const current = detail.value
   if (!current) return
+  trashing.value = true
   try {
     await trashTask.mutateAsync({
       workspaceId: props.workspaceId,
@@ -452,6 +455,7 @@ async function handleTrash() {
     store.pushToast('已移入回收站', 'success')
     emit('close')
   } catch (err) {
+    trashing.value = false
     store.pushToast(normalizeApiError(err).message, 'error')
   }
 }

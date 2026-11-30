@@ -39,6 +39,7 @@ const navigation = [...personalNavigation, ...Object.values(workspaceNavigation)
 const title = computed(() => {
   if (route.name === 'node') return flatNodes.value.find((row) => row.id === route.params.nodeId)?.pathLabel ?? '知识板块'
   if (route.name === 'saved-view') return '视图'
+  if (route.name === 'activity' || route.name === 'trash') return '活动与回收站'
   if (benchmark.value) return '图谱压测'
   return navigation.find((item) => item.name === route.name)?.label ?? 'Learning OS'
 })

@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { AlertCircle, Loader2, Network } from 'lucide-vue-next'
 import { normalizeApiError } from '@/api/client'
 import {
   useKnowledgeTreeQuery,
+  useTasksQuery,
+  useUpdateNodeMutation,
   useWorkspaceGraphQuery,
   useWorkspacesQuery,
 } from '@/api/queries'
@@ -27,12 +29,34 @@ const activeWorkspace = computed(() =>
 const workspaceId = computed(() => activeWorkspace.value?.id ?? null)
 const graphQuery = useWorkspaceGraphQuery(workspaceId)
 const treeQuery = useKnowledgeTreeQuery(workspaceId)
+const tasksQuery = useTasksQuery(workspaceId, { includeInbox: false })
+const updateNode = useUpdateNodeMutation()
+
+const canvasRef = ref<InstanceType<typeof KnowledgeGraphCanvas> | null>(null)
+
+const flatNodes = computed(() => flattenKnowledgeTree(treeQuery.data.value ?? []))
+const nodeVersionMap = computed(() => new Map(flatNodes.value.map((row) => [row.id, row.node.version])))
+
+const blockedNodeIds = computed(() => {
+  const set = new Set<string>()
+  for (const task of tasksQuery.data.value ?? []) {
+    if (!task.archivedAt && !task.parentTaskId && task.isBlocked && task.nodeId) {
+      set.add(task.nodeId)
+    }
+  }
+  return set
+})
 
 const graphModel = computed(() => {
   const ws = activeWorkspace.value
   if (!ws) return null
   if (graphQuery.data.value) {
-    return buildGraphModelFromApi(ws.id, ws.name, graphQuery.data.value.nodes)
+    return buildGraphModelFromApi(
+      ws.id,
+      ws.name,
+      graphQuery.data.value.nodes,
+      graphQuery.data.value.links ?? [],
+    )
   }
   if (treeQuery.data.value) {
     return buildGraphModelFromTree(ws.id, ws.name, treeQuery.data.value)
@@ -47,21 +71,65 @@ const selectedNode = computed<AdapterGraphNode | null>(() => {
 
 const selectedEntry = computed(() =>
   store.selectedNodeId
-    ? flattenKnowledgeTree(treeQuery.data.value ?? []).find((row) => row.id === store.selectedNodeId)
+    ? flatNodes.value.find((row) => row.id === store.selectedNodeId)
     : undefined,
 )
-const children = computed(() => selectedEntry.value?.node.children
-  ?? graphModel.value?.nodes.filter((node) => node.parentId === selectedNode.value?.id)
-    .map((node) => ({ id: node.id, name: node.label }))
-  ?? [])
 
-const isLoading = computed(
-  () => graphQuery.isLoading.value && treeQuery.isLoading.value,
+const children = computed(
+  () =>
+    selectedEntry.value?.node.children ??
+    graphModel.value?.nodes
+      .filter((node) => node.parentId === selectedNode.value?.id)
+      .map((node) => ({ id: node.id, name: node.label })) ??
+    [],
 )
 
-const isError = computed(
-  () => graphQuery.isError.value && treeQuery.isError.value,
-)
+const isLoading = computed(() => graphQuery.isLoading.value && treeQuery.isLoading.value)
+const isError = computed(() => graphQuery.isError.value && treeQuery.isError.value)
+
+async function handlePinNode(payload: { nodeId: string; x: number; y: number }) {
+  const wsId = workspaceId.value
+  const version = nodeVersionMap.value.get(payload.nodeId)
+  if (!wsId || version === undefined || updateNode.isPending.value) return
+  try {
+    await updateNode.mutateAsync({
+      workspaceId: wsId,
+      nodeId: payload.nodeId,
+      payload: { pinnedX: payload.x, pinnedY: payload.y, version },
+    })
+  } catch (err) {
+    store.pushToast(normalizeApiError(err).message, 'error')
+  }
+}
+
+async function handleTogglePin() {
+  const wsId = workspaceId.value
+  const node = selectedNode.value
+  if (!wsId || !node || updateNode.isPending.value) return
+  const version = nodeVersionMap.value.get(node.id)
+  if (version === undefined) return
+  const isPinned = typeof node.pinnedX === 'number' && typeof node.pinnedY === 'number'
+  try {
+    if (isPinned) {
+      await updateNode.mutateAsync({
+        workspaceId: wsId,
+        nodeId: node.id,
+        payload: { clearPin: true, version },
+      })
+      store.pushToast(`已取消「${node.label}」坐标固定`, 'success')
+    } else {
+      const pos = canvasRef.value?.getNodePosition(node.id) ?? { x: 0, y: 0 }
+      await updateNode.mutateAsync({
+        workspaceId: wsId,
+        nodeId: node.id,
+        payload: { pinnedX: pos.x, pinnedY: pos.y, version },
+      })
+      store.pushToast(`已固定「${node.label}」画布坐标`, 'success')
+    }
+  } catch (err) {
+    store.pushToast(normalizeApiError(err).message, 'error')
+  }
+}
 </script>
 
 <template>
@@ -97,12 +165,16 @@ const isError = computed(
 
       <template v-else-if="graphModel">
         <KnowledgeGraphCanvas
+          ref="canvasRef"
           :model="graphModel"
           :selected-node-id="store.selectedNodeId"
           :focused-node-id="store.focusedNodeId"
           :theme="store.resolvedTheme"
+          :blocked-node-ids="blockedNodeIds"
+          :enable-pin="true"
           @select-node="store.selectNode($event)"
           @focus-node="store.focusNode($event)"
+          @pin-node="handlePinNode"
         />
 
         <!-- Subtle empty-tree overlay hint (root node still renders cleanly) -->
@@ -127,7 +199,9 @@ const isError = computed(
       :path-label="selectedEntry?.pathLabel"
       :description="selectedEntry?.node.description"
       :children="children"
+      :pin-busy="updateNode.isPending.value"
       @close="store.selectNode(null)"
+      @toggle-pin="handleTogglePin"
     />
   </div>
 </template>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ArrowUpRight, BookOpen, ChevronRight, ListChecks, Loader2, Plus, X } from 'lucide-vue-next'
+import { ArrowUpRight, BookOpen, ChevronRight, ListChecks, Loader2, Pin, Plus, X } from 'lucide-vue-next'
 import { normalizeApiError } from '@/api/client'
 import {
   useCreateTaskMutation,
@@ -21,11 +21,17 @@ const props = defineProps<{
   pathLabel?: string
   description?: string | null
   children: { id: UUID; name: string }[]
+  pinBusy?: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'close'): void
+  (e: 'toggle-pin'): void
 }>()
+
+const isPinned = computed(
+  () => typeof props.node.pinnedX === 'number' && typeof props.node.pinnedY === 'number',
+)
 
 const store = useWorkbenchStore()
 
@@ -102,9 +108,23 @@ async function handleStatusChange(task: TaskResponse, statusId: UUID) {
   >
     <div class="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
       <span class="min-w-0 truncate">{{ pathLabel ?? '知识板块' }}</span>
-      <button type="button" class="wb-icon" aria-label="关闭板块详情" @click="emit('close')">
-        <X class="size-4" />
-      </button>
+      <div class="flex items-center gap-1">
+        <button
+          type="button"
+          class="wb-icon"
+          :class="{ 'wb-outlined text-[var(--text-primary)]!': isPinned }"
+          :aria-pressed="isPinned"
+          :aria-label="isPinned ? '取消固定节点坐标' : '固定节点坐标'"
+          :title="isPinned ? '已固定坐标（点击恢复自动布局）' : '固定当前节点坐标'"
+          :disabled="pinBusy"
+          @click="emit('toggle-pin')"
+        >
+          <Pin class="size-3.5" :class="{ 'fill-current': isPinned }" />
+        </button>
+        <button type="button" class="wb-icon" aria-label="关闭板块详情" @click="emit('close')">
+          <X class="size-4" />
+        </button>
+      </div>
     </div>
     <h2 class="mt-2 break-words text-[22px] font-semibold">{{ node.label }}</h2>
     <p v-if="description" class="mt-2 whitespace-pre-wrap break-words text-sm text-[var(--text-secondary)]">{{ description }}</p>
@@ -137,8 +157,11 @@ async function handleStatusChange(task: TaskResponse, statusId: UUID) {
       <RouterLink class="wb-button wb-outlined" :to="{ name: 'node', params: { nodeId: node.id } }">
         <ArrowUpRight class="size-4" /> 打开板块
       </RouterLink>
+      <RouterLink class="wb-button" :to="{ name: 'node', params: { nodeId: node.id }, query: { tab: 'tasks' } }">
+        <ListChecks class="size-4" /> 查看任务
+      </RouterLink>
       <button type="button" class="wb-button" :aria-expanded="tasksOpen" @click="tasksOpen = !tasksOpen">
-        <ListChecks class="size-4" /> {{ tasksOpen ? '收起任务' : '查看任务' }}
+        {{ tasksOpen ? '收起预览' : '快速任务' }}
       </button>
     </div>
 

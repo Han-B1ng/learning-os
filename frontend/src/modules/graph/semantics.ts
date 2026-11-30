@@ -1,7 +1,9 @@
 import type {
   GraphColorKey,
+  GraphLinkResponse,
   GraphNodeResponse,
   KnowledgeTreeNodeResponse,
+  LocalGraphResponse,
 } from '@/api/types'
 
 export const GRAPH_SEMANTIC_DISCLAIMER =
@@ -204,13 +206,15 @@ export interface AdapterGraphNode {
   completionRate: number | null
   colorKey: GraphColorKey
   radius: number
+  pinnedX?: number | null
+  pinnedY?: number | null
 }
 
 export interface AdapterGraphEdge {
   id: string
   source: string
   target: string
-  kind: 'hierarchy'
+  kind: 'hierarchy' | 'link'
 }
 
 export interface KnowledgeGraphModel {
@@ -229,6 +233,7 @@ export function buildGraphModelFromApi(
   workspaceId: string,
   workspaceName: string,
   apiNodes: GraphNodeResponse[],
+  apiLinks: GraphLinkResponse[] = [],
 ): KnowledgeGraphModel {
   const rootId = `workspace-root:${workspaceId}`
   const nodeById = new Map<string, GraphNodeResponse>()
@@ -319,12 +324,29 @@ export function buildGraphModelFromApi(
       completionRate: n.completionRate ?? (n.effectiveTaskCount > 0 ? n.doneCount / n.effectiveTaskCount : null),
       colorKey: n.defaultColorKey,
       radius: computeNodeRadius(n.effectiveTaskCount),
+      pinnedX: n.pinnedX ?? null,
+      pinnedY: n.pinnedY ?? null,
     })
     edges.push({
       id: `${parentId}->${n.id}`,
       source: parentId,
       target: n.id,
       kind: 'hierarchy',
+    })
+  }
+
+  const seenLinks = new Set<string>()
+  for (const link of apiLinks) {
+    if (!nodeById.has(link.sourceNodeId) || !nodeById.has(link.targetNodeId)) continue
+    if (link.sourceNodeId === link.targetNodeId) continue
+    const pairKey = [link.sourceNodeId, link.targetNodeId].sort().join('::')
+    if (seenLinks.has(pairKey)) continue
+    seenLinks.add(pairKey)
+    edges.push({
+      id: `link:${link.id}`,
+      source: link.sourceNodeId,
+      target: link.targetNodeId,
+      kind: 'link',
     })
   }
 
@@ -386,6 +408,7 @@ export function extractSubtreeModel(
   }
   const childrenMap = new Map<string, string[]>()
   for (const edge of model.edges) {
+    if (edge.kind !== 'hierarchy') continue
     const list = childrenMap.get(edge.source)
     if (list) list.push(edge.target)
     else childrenMap.set(edge.source, [edge.target])
@@ -405,10 +428,130 @@ export function extractSubtreeModel(
 
   if (!included.has(focusNodeId)) return model
 
+  // Include direct cross-node linked neighbors of the focused node for context
+  for (const edge of model.edges) {
+    if (edge.kind !== 'link') continue
+    if (edge.source === focusNodeId) included.add(edge.target)
+    else if (edge.target === focusNodeId) included.add(edge.source)
+  }
+
   return {
     rootId: focusNodeId,
     workspaceName: model.workspaceName,
     nodes: model.nodes.filter((n) => included.has(n.id)),
     edges: model.edges.filter((e) => included.has(e.source) && included.has(e.target)),
+  }
+}
+
+export interface GraphLensAnalysis {
+  islandNodeIds: Set<string>
+  bottleneckNodeIds: Set<string>
+}
+
+/**
+ * Compute lens highlights for the global knowledge graph:
+ * - islandNodeIds: non-root nodes with no child nodes and no cross-node links
+ * - bottleneckNodeIds: non-root nodes with reviewCount > 0 or containing blocked tasks
+ */
+export function computeGraphLenses(
+  model: KnowledgeGraphModel,
+  blockedNodeIds: ReadonlySet<string> = new Set(),
+): GraphLensAnalysis {
+  const hasChildren = new Set<string>()
+  const hasExternalLink = new Set<string>()
+
+  for (const edge of model.edges) {
+    if (edge.kind === 'hierarchy') {
+      hasChildren.add(edge.source)
+    } else if (edge.kind === 'link') {
+      hasExternalLink.add(edge.source)
+      hasExternalLink.add(edge.target)
+    }
+  }
+
+  const islandNodeIds = new Set<string>()
+  const bottleneckNodeIds = new Set<string>()
+
+  for (const node of model.nodes) {
+    if (node.isRoot) continue
+    if (!hasChildren.has(node.id) && !hasExternalLink.has(node.id)) {
+      islandNodeIds.add(node.id)
+    }
+    if (node.reviewCount > 0 || blockedNodeIds.has(node.id)) {
+      bottleneckNodeIds.add(node.id)
+    }
+  }
+
+  return { islandNodeIds, bottleneckNodeIds }
+}
+
+export interface LocalGraphAdapterNode {
+  id: string
+  label: string
+  isCenter: boolean
+  colorKey: GraphColorKey
+  effectiveTaskCount: number
+  doneCount: number
+  radius: number
+}
+
+export interface LocalGraphAdapterModel {
+  centerNodeId: string
+  depth: number
+  nodes: LocalGraphAdapterNode[]
+  edges: AdapterGraphEdge[]
+}
+
+/**
+ * Adapt GET /nodes/{nodeId}/local-graph?depth=1|2 into an engine-agnostic local graph model
+ * preserving solid hierarchy edges and dashed cross-node link edges.
+ */
+export function buildLocalGraphModel(response: LocalGraphResponse): LocalGraphAdapterModel {
+  const nodeIds = new Set(response.nodes.map((n) => n.id))
+  const nodes: LocalGraphAdapterNode[] = response.nodes.map((n) => ({
+    id: n.id,
+    label: n.name,
+    isCenter: n.id === response.centerNodeId,
+    colorKey: n.defaultColorKey,
+    effectiveTaskCount: n.effectiveTaskCount,
+    doneCount: n.doneCount,
+    radius: n.id === response.centerNodeId ? 13 : 9,
+  }))
+
+  const edges: AdapterGraphEdge[] = []
+  const seen = new Set<string>()
+
+  for (const h of response.hierarchyEdges) {
+    if (!nodeIds.has(h.parentNodeId) || !nodeIds.has(h.childNodeId)) continue
+    const key = `h:${h.parentNodeId}->${h.childNodeId}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    edges.push({
+      id: key,
+      source: h.parentNodeId,
+      target: h.childNodeId,
+      kind: 'hierarchy',
+    })
+  }
+
+  for (const l of response.links) {
+    if (!nodeIds.has(l.sourceNodeId) || !nodeIds.has(l.targetNodeId)) continue
+    if (l.sourceNodeId === l.targetNodeId) continue
+    const key = `l:${[l.sourceNodeId, l.targetNodeId].sort().join('::')}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    edges.push({
+      id: `link:${l.id}`,
+      source: l.sourceNodeId,
+      target: l.targetNodeId,
+      kind: 'link',
+    })
+  }
+
+  return {
+    centerNodeId: response.centerNodeId,
+    depth: response.depth,
+    nodes,
+    edges,
   }
 }

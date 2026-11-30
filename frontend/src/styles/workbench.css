@@ -1063,3 +1063,179 @@
     box-shadow: -12px 0 32px rgb(0 0 0 / 0.25);
   }
 }
+
+/* ===== Stage F3: Graph Display Overlay, AI Connections, Activity Timeline & Trash ===== */
+
+.graph-display-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  width: 212px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface-subtle);
+  box-shadow: 0 14px 36px rgb(0 0 0 / 0.28);
+  animation: wb-pop-in 140ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.graph-lens-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding-inline: 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.graph-lens-row:hover {
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+
+.graph-lens-row > span:first-child {
+  flex: 1;
+}
+
+.graph-switch {
+  appearance: none;
+  width: 28px;
+  height: 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-app);
+  position: relative;
+  cursor: pointer;
+  flex: none;
+}
+
+.graph-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--text-muted);
+}
+
+.graph-switch:checked {
+  background: var(--wb-primary);
+  border-color: var(--accent);
+}
+
+.graph-switch:checked::after {
+  left: 14px;
+  background: #f4f5f6;
+}
+
+.ai-conn-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.ai-conn-row:hover {
+  background: var(--bg-surface-hover);
+}
+
+.ai-conn-row.is-revoked {
+  opacity: 0.65;
+}
+
+.audit-header {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  flex: none;
+  padding: 8px 24px 0;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-app);
+}
+
+.activity-timeline {
+  position: relative;
+  display: grid;
+}
+
+.activity-timeline::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 18px;
+  bottom: 18px;
+  width: 1px;
+  background: var(--border-subtle);
+}
+
+.activity-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 40px;
+  padding: 6px 8px 6px 2px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.activity-row:hover {
+  background: var(--bg-surface-hover);
+}
+
+.activity-dot {
+  position: relative;
+  z-index: 1;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--text-muted);
+  margin-left: 2px;
+  flex: none;
+}
+
+.activity-row:first-child .activity-dot {
+  background: var(--text-primary);
+}
+
+.activity-source-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 68px;
+  height: 22px;
+  padding-inline: 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-subtle);
+  font-size: 11px;
+  color: var(--text-secondary);
+  flex: none;
+}
+
+.activity-source-badge.is-ai {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.trash-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 54px;
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.trash-row:hover {
+  background: var(--bg-surface-hover);
+}
