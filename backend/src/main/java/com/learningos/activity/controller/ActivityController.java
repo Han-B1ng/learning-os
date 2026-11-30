@@ -31,8 +31,12 @@ public class ActivityController {
             @Parameter(description = "Page size (1..100, default 20)")
             @RequestParam(required = false) Integer limit,
             @Parameter(description = "Opaque cursor returned by previous page")
-            @RequestParam(required = false) String cursor
+            @RequestParam(required = false) String cursor,
+            @Parameter(description = "Optional entity type filter, for example task or knowledge_node")
+            @RequestParam(required = false) String entityType,
+            @Parameter(description = "Optional entity UUID filter")
+            @RequestParam(required = false) UUID entityId
     ) {
-        return activityService.listActivities(workspaceId, limit, cursor);
+        return activityService.listActivities(workspaceId, limit, cursor, entityType, entityId);
     }
 }

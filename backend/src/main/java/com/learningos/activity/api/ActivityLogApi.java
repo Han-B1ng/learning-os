@@ -1,5 +1,7 @@
 package com.learningos.activity.api;
 
+import com.learningos.activity.vo.ActivityLogResponse;
+
 import java.util.Map;
 import java.util.UUID;
 
@@ -10,6 +12,15 @@ import java.util.UUID;
 public interface ActivityLogApi {
 
     void recordUserRestActivity(
+            UUID workspaceId,
+            UUID actorUserId,
+            String action,
+            String entityType,
+            UUID entityId,
+            Map<String, Object> summary
+    );
+
+    ActivityLogResponse recordActivityReturning(
             UUID workspaceId,
             UUID actorUserId,
             String action,

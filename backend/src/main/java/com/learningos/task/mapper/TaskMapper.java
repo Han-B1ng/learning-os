@@ -43,6 +43,15 @@ public interface TaskMapper extends BaseMapper<TaskEntity> {
             """)
     TaskViewRow findTaskViewById(@Param("id") UUID id, @Param("workspaceId") UUID workspaceId);
 
+    @Select(TASK_VIEW_SELECT + """
+            WHERE t.id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND t.workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND t.deleted_at IS NULL
+              AND t.archived_at IS NULL
+            FOR SHARE OF t
+            """)
+    TaskViewRow findActiveTaskViewForShare(@Param("id") UUID id, @Param("workspaceId") UUID workspaceId);
+
     @Select("<script>" + TASK_VIEW_SELECT + """
             WHERE t.workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
               AND t.node_id IS NULL

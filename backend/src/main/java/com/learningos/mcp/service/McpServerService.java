@@ -3,24 +3,35 @@ package com.learningos.mcp.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.learningos.activity.service.ActivityService;
 import com.learningos.common.identity.RequestActor;
 import com.learningos.common.web.ConflictException;
 import com.learningos.common.web.ResourceNotFoundException;
 import com.learningos.graph.service.GraphService;
 import com.learningos.graph.vo.WorkspaceGraphResponse;
+import com.learningos.knowledge.dto.CreateKnowledgeLinkRequest;
 import com.learningos.knowledge.dto.CreateKnowledgeNodeRequest;
 import com.learningos.knowledge.dto.MoveKnowledgeNodeRequest;
+import com.learningos.knowledge.dto.UpdateKnowledgeNodeRequest;
+import com.learningos.knowledge.service.KnowledgeLinkService;
 import com.learningos.knowledge.service.KnowledgeNodeService;
 import com.learningos.knowledge.vo.KnowledgeTreeNodeResponse;
 import com.learningos.mcp.protocol.McpToolRegistry;
+import com.learningos.task.dto.AddTaskDependencyRequest;
+import com.learningos.task.dto.CreateExternalResourceRequest;
 import com.learningos.task.dto.CreateInboxTaskRequest;
 import com.learningos.task.dto.CreateTaskRequest;
+import com.learningos.task.dto.LinkTaskNodeRequest;
 import com.learningos.task.dto.OrganizeTaskRequest;
 import com.learningos.task.dto.UpdateTaskRequest;
+import com.learningos.task.service.ExternalResourceService;
 import com.learningos.task.service.InboxService;
 import com.learningos.task.service.TaskService;
 import com.learningos.task.vo.TaskResponse;
+import com.learningos.workflow.api.WorkflowStatusApi;
+import com.learningos.workspace.api.WorkspaceAccessApi;
 import com.learningos.workspace.service.WorkspaceService;
+import jakarta.validation.Validator;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -48,6 +59,12 @@ public class McpServerService {
     private final GraphService graphService;
     private final InboxService inboxService;
     private final TaskService taskService;
+    private final WorkspaceAccessApi workspaceAccessApi;
+    private final WorkflowStatusApi workflowStatusApi;
+    private final ActivityService activityService;
+    private final KnowledgeLinkService knowledgeLinkService;
+    private final ExternalResourceService externalResourceService;
+    private final Validator validator;
 
     public McpServerService(
             ObjectMapper objectMapper,
@@ -55,7 +72,13 @@ public class McpServerService {
             KnowledgeNodeService knowledgeNodeService,
             GraphService graphService,
             InboxService inboxService,
-            TaskService taskService
+            TaskService taskService,
+            WorkspaceAccessApi workspaceAccessApi,
+            WorkflowStatusApi workflowStatusApi,
+            ActivityService activityService,
+            KnowledgeLinkService knowledgeLinkService,
+            ExternalResourceService externalResourceService,
+            Validator validator
     ) {
         this.objectMapper = objectMapper;
         this.workspaceService = workspaceService;
@@ -63,6 +86,12 @@ public class McpServerService {
         this.graphService = graphService;
         this.inboxService = inboxService;
         this.taskService = taskService;
+        this.workspaceAccessApi = workspaceAccessApi;
+        this.workflowStatusApi = workflowStatusApi;
+        this.activityService = activityService;
+        this.knowledgeLinkService = knowledgeLinkService;
+        this.externalResourceService = externalResourceService;
+        this.validator = validator;
     }
 
     /**
@@ -126,7 +155,7 @@ public class McpServerService {
         }
 
         try {
-            Object payload = executeTool(toolName, args);
+            Object payload = executeTool(toolName, args, actor);
             return jsonRpcResult(id, toolSuccess(payload));
         } catch (ResourceNotFoundException ex) {
             return jsonRpcResult(id, toolError("NOT_FOUND", "Resource not found or workspace not authorized"));
@@ -137,9 +166,29 @@ public class McpServerService {
         }
     }
 
-    private Object executeTool(String toolName, JsonNode args) {
+    private Object executeTool(String toolName, JsonNode args, RequestActor actor) {
         return switch (toolName) {
             case "list_workspaces" -> workspaceService.listWorkspaces();
+            case "list_workflow_statuses" -> {
+                UUID workspaceId = requireUuid(args, "workspaceId");
+                workspaceAccessApi.requireOwnedWorkspace(workspaceId, actor.user().id());
+                yield workflowStatusApi.listByWorkspaceId(workspaceId);
+            }
+            case "list_activities" -> {
+                UUID workspaceId = requireUuid(args, "workspaceId");
+                Integer limit = optionalInt(args, "limit");
+                String entityType = optionalText(args, "entityType");
+                if (entityType != null && !List.of("task", "knowledge_node").contains(entityType)) {
+                    throw new IllegalArgumentException("entityType must be task or knowledge_node");
+                }
+                yield activityService.listActivities(
+                        workspaceId,
+                        limit == null ? null : Math.min(50, limit),
+                        optionalText(args, "cursor"),
+                        entityType,
+                        optionalUuid(args, "entityId")
+                );
+            }
             case "get_knowledge_tree" -> {
                 UUID workspaceId = requireUuid(args, "workspaceId");
                 List<KnowledgeTreeNodeResponse> tree = knowledgeNodeService.getTree(workspaceId);
@@ -149,6 +198,7 @@ public class McpServerService {
                 combined.put("tree", tree);
                 combined.put("nodeStats", graph.nodes());
                 combined.put("links", graph.links());
+                combined.put("statuses", workflowStatusApi.listByWorkspaceId(workspaceId));
                 yield combined;
             }
             case "get_local_graph" -> {
@@ -243,8 +293,69 @@ public class McpServerService {
                             requireLong(args, "version")
                     )
             );
+            case "update_knowledge_node" -> knowledgeNodeService.updateNode(
+                    requireUuid(args, "workspaceId"),
+                    requireUuid(args, "nodeId"),
+                    validated(new UpdateKnowledgeNodeRequest(
+                            optionalText(args, "name"),
+                            optionalText(args, "description"),
+                            optionalText(args, "icon"),
+                            optionalInt(args, "sort"),
+                            optionalBoolean(args, "isFavorite"),
+                            null, null, null,
+                            requireLong(args, "version")
+                    ))
+            );
+            case "create_knowledge_link" -> knowledgeLinkService.createLink(
+                    requireUuid(args, "workspaceId"),
+                    new CreateKnowledgeLinkRequest(
+                            requireUuid(args, "sourceNodeId"),
+                            requireUuid(args, "targetNodeId")
+                    )
+            );
+            case "add_task_dependency" -> taskService.addDependency(
+                    requireUuid(args, "workspaceId"),
+                    requireUuid(args, "taskId"),
+                    new AddTaskDependencyRequest(requireUuid(args, "blockerTaskId"))
+            );
+            case "link_task_node" -> taskService.addLinkedNode(
+                    requireUuid(args, "workspaceId"),
+                    requireUuid(args, "taskId"),
+                    new LinkTaskNodeRequest(requireUuid(args, "nodeId"))
+            );
+            case "add_external_resource" -> externalResourceService.createResource(
+                    requireUuid(args, "workspaceId"),
+                    validated(new CreateExternalResourceRequest(
+                            optionalUuid(args, "nodeId"),
+                            optionalUuid(args, "taskId"),
+                            requireNonBlank(args, "title"),
+                            requireNonBlank(args, "url"),
+                            optionalText(args, "resourceType"),
+                            optionalInt(args, "sort")
+                    ))
+            );
+            case "add_progress_comment" -> {
+                UUID workspaceId = requireUuid(args, "workspaceId");
+                UUID taskId = optionalUuid(args, "taskId");
+                UUID nodeId = optionalUuid(args, "nodeId");
+                if ((taskId != null) == (nodeId != null)) {
+                    throw new IllegalArgumentException("Provide exactly one of taskId or nodeId");
+                }
+                String body = requireNonBlank(args, "body");
+                yield taskId != null
+                        ? taskService.addComment(workspaceId, taskId, body)
+                        : knowledgeNodeService.addComment(workspaceId, nodeId, body);
+            }
             default -> throw new IllegalArgumentException("Unsupported tool: " + toolName);
         };
+    }
+
+    private <T> T validated(T input) {
+        var violations = validator.validate(input);
+        if (!violations.isEmpty()) {
+            throw new IllegalArgumentException(violations.iterator().next().getMessage());
+        }
+        return input;
     }
 
     private Map<String, Object> toolSuccess(Object payload) {
@@ -314,22 +425,44 @@ public class McpServerService {
     }
 
     private static String requireNonBlank(JsonNode args, String field) {
-        if (args == null || !args.hasNonNull(field) || args.get(field).asText().isBlank()) {
+        String value = optionalText(args, field);
+        if (value == null || value.isBlank()) {
             throw new IllegalArgumentException(field + " must not be blank");
         }
-        return args.get(field).asText();
+        return value;
     }
 
     private static String optionalText(JsonNode args, String field) {
-        return args != null && args.hasNonNull(field) ? args.get(field).asText() : null;
+        if (args == null || !args.hasNonNull(field)) {
+            return null;
+        }
+        JsonNode value = args.get(field);
+        if (!value.isTextual()) {
+            throw new IllegalArgumentException(field + " must be a string");
+        }
+        return value.textValue();
     }
 
     private static Integer optionalInt(JsonNode args, String field) {
-        return args != null && args.hasNonNull(field) ? args.get(field).asInt() : null;
+        if (args == null || !args.hasNonNull(field)) {
+            return null;
+        }
+        JsonNode value = args.get(field);
+        if (!value.isIntegralNumber() || !value.canConvertToInt()) {
+            throw new IllegalArgumentException(field + " must be an integer");
+        }
+        return value.intValue();
     }
 
     private static Boolean optionalBoolean(JsonNode args, String field) {
-        return args != null && args.hasNonNull(field) ? args.get(field).asBoolean() : null;
+        if (args == null || !args.hasNonNull(field)) {
+            return null;
+        }
+        JsonNode value = args.get(field);
+        if (!value.isBoolean()) {
+            throw new IllegalArgumentException(field + " must be a boolean");
+        }
+        return value.booleanValue();
     }
 
     private static LocalDate optionalLocalDate(JsonNode args, String field) {
@@ -363,9 +496,13 @@ public class McpServerService {
     }
 
     private static long requireLong(JsonNode args, String field) {
-        if (args == null || !args.hasNonNull(field) || !args.get(field).isNumber()) {
+        if (args == null || !args.hasNonNull(field)) {
             throw new IllegalArgumentException(field + " is required");
         }
-        return args.get(field).asLong();
+        JsonNode value = args.get(field);
+        if (!value.isIntegralNumber() || !value.canConvertToLong()) {
+            throw new IllegalArgumentException(field + " must be an integer");
+        }
+        return value.longValue();
     }
 }

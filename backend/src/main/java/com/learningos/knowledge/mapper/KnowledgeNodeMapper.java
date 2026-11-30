@@ -70,6 +70,17 @@ public interface KnowledgeNodeMapper extends BaseMapper<KnowledgeNodeEntity> {
             @Param("workspaceId") UUID workspaceId
     );
 
+    @Select("""
+            SELECT name
+            FROM knowledge_nodes
+            WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND deleted_at IS NULL
+              AND archived_at IS NULL
+            FOR SHARE
+            """)
+    String findActiveNodeNameForShare(@Param("id") UUID id, @Param("workspaceId") UUID workspaceId);
+
     @Update("""
             UPDATE knowledge_nodes
             SET name = #{name},

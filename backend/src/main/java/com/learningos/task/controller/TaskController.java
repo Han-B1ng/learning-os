@@ -1,5 +1,7 @@
 package com.learningos.task.controller;
 
+import com.learningos.activity.dto.CreateCommentRequest;
+import com.learningos.activity.vo.ActivityLogResponse;
 import com.learningos.task.dto.AddTaskDependencyRequest;
 import com.learningos.task.dto.CreateTaskFromTemplateRequest;
 import com.learningos.task.dto.CreateTaskRequest;
@@ -40,6 +42,17 @@ public class TaskController {
 
     public TaskController(TaskService taskService) {
         this.taskService = taskService;
+    }
+
+    @Operation(summary = "Record a Markdown learning progress comment on an active task")
+    @PostMapping("/{taskId}/comments")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ActivityLogResponse addTaskComment(
+            @PathVariable UUID workspaceId,
+            @PathVariable UUID taskId,
+            @Valid @RequestBody CreateCommentRequest request
+    ) {
+        return taskService.addComment(workspaceId, taskId, request.body());
     }
 
     @Operation(summary = "Create an assigned task, subtask, or Inbox task")

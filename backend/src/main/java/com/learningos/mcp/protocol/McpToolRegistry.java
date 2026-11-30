@@ -1,5 +1,6 @@
 package com.learningos.mcp.protocol;
 
+import com.learningos.activity.dto.CreateCommentRequest;
 import com.learningos.common.identity.RequestActor;
 
 import java.util.LinkedHashMap;
@@ -47,9 +48,30 @@ public final class McpToolRegistry {
             ),
             new ToolDefinition(
                     "get_knowledge_tree",
-                    "Get the knowledge tree and subtree-aggregated task statistics for an authorized workspace.",
+                    "Get the knowledge tree, subtree task statistics, links, and workflow statuses.",
                     Set.of("read"),
                     schema(Map.of("workspaceId", uuidProp("Authorized workspace UUID")), List.of("workspaceId"))
+            ),
+            new ToolDefinition(
+                    "list_workflow_statuses",
+                    "List workflow statuses and their IDs for an authorized workspace.",
+                    Set.of("read"),
+                    schema(Map.of("workspaceId", uuidProp("Authorized workspace UUID")), List.of("workspaceId"))
+            ),
+            new ToolDefinition(
+                    "list_activities",
+                    "Read workspace activity and progress comments, optionally filtered by entity.",
+                    Set.of("read"),
+                    schema(
+                            orderedMap(
+                                    "workspaceId", uuidProp("Authorized workspace UUID"),
+                                    "entityType", Map.of("type", "string", "enum", List.of("task", "knowledge_node")),
+                                    "entityId", uuidProp("Optional entity UUID filter"),
+                                    "limit", Map.of("type", "integer", "minimum", 1, "maximum", 50, "default", 20),
+                                    "cursor", Map.of("type", "string", "description", "Opaque cursor from the previous page")
+                            ),
+                            List.of("workspaceId")
+                    )
             ),
             new ToolDefinition(
                     "get_local_graph",
@@ -196,6 +218,87 @@ public final class McpToolRegistry {
                             ),
                             List.of("workspaceId", "nodeId", "version")
                     )
+            ),
+            new ToolDefinition(
+                    "update_knowledge_node",
+                    "Update node metadata or favorite status with optimistic locking.",
+                    Set.of("organize", "write"),
+                    schema(
+                            orderedMap(
+                                    "workspaceId", uuidProp("Authorized workspace UUID"),
+                                    "nodeId", uuidProp("Knowledge node UUID"),
+                                    "version", Map.of("type", "integer", "description", "Current optimistic lock version"),
+                                    "name", Map.of("type", "string", "maxLength", 200),
+                                    "description", Map.of("type", "string"),
+                                    "icon", Map.of("type", "string", "maxLength", 64),
+                                    "sort", Map.of("type", "integer"),
+                                    "isFavorite", Map.of("type", "boolean")
+                            ),
+                            List.of("workspaceId", "nodeId", "version")
+                    )
+            ),
+            new ToolDefinition(
+                    "create_knowledge_link",
+                    "Link two knowledge nodes in the same authorized workspace.",
+                    Set.of("organize", "write"),
+                    schema(
+                            orderedMap(
+                                    "workspaceId", uuidProp("Authorized workspace UUID"),
+                                    "sourceNodeId", uuidProp("Source knowledge node UUID"),
+                                    "targetNodeId", uuidProp("Target knowledge node UUID")
+                            ),
+                            List.of("workspaceId", "sourceNodeId", "targetNodeId")
+                    )
+            ),
+            new ToolDefinition(
+                    "add_task_dependency",
+                    "Add a prerequisite task to a task in the same workspace, with cycle protection.",
+                    Set.of("write", "organize"),
+                    schema(
+                            orderedMap(
+                                    "workspaceId", uuidProp("Authorized workspace UUID"),
+                                    "taskId", uuidProp("Blocked task UUID"),
+                                    "blockerTaskId", uuidProp("Prerequisite task UUID")
+                            ),
+                            List.of("workspaceId", "taskId", "blockerTaskId")
+                    )
+            ),
+            new ToolDefinition(
+                    "link_task_node",
+                    "Add a secondary knowledge node link to a task in the same workspace.",
+                    Set.of("organize", "write"),
+                    schema(
+                            orderedMap(
+                                    "workspaceId", uuidProp("Authorized workspace UUID"),
+                                    "taskId", uuidProp("Task UUID"),
+                                    "nodeId", uuidProp("Secondary knowledge node UUID")
+                            ),
+                            List.of("workspaceId", "taskId", "nodeId")
+                    )
+            ),
+            new ToolDefinition(
+                    "add_external_resource",
+                    "Attach an HTTP or HTTPS learning resource to a node, a task, or both.",
+                    Set.of("write"),
+                    schema(
+                            orderedMap(
+                                    "workspaceId", uuidProp("Authorized workspace UUID"),
+                                    "title", Map.of("type", "string", "maxLength", 200),
+                                    "url", Map.of("type", "string", "format", "uri", "maxLength", 2048,
+                                            "pattern", "^[hH][tT][tT][pP][sS]?://"),
+                                    "resourceType", Map.of("type", "string", "enum", List.of("link", "note"), "default", "link"),
+                                    "nodeId", uuidProp("Optional knowledge node UUID"),
+                                    "taskId", uuidProp("Optional task UUID"),
+                                    "sort", Map.of("type", "integer")
+                            ),
+                            List.of("workspaceId", "title", "url")
+                    )
+            ),
+            new ToolDefinition(
+                    "add_progress_comment",
+                    "Record a Markdown progress comment on exactly one active task or knowledge node.",
+                    Set.of("capture", "write"),
+                    progressCommentSchema()
             )
     );
 
@@ -212,6 +315,18 @@ public final class McpToolRegistry {
         return TOOLS.stream()
                 .filter(tool -> tool.name().equals(name))
                 .findFirst();
+    }
+
+    private static Map<String, Object> progressCommentSchema() {
+        return schema(
+                orderedMap(
+                        "workspaceId", uuidProp("Authorized workspace UUID"),
+                        "body", Map.of("type", "string", "minLength", 1, "maxLength", CreateCommentRequest.MAX_BODY_LENGTH),
+                        "taskId", uuidProp("Task UUID. Provide exactly one of taskId or nodeId."),
+                        "nodeId", uuidProp("Knowledge node UUID. Provide exactly one of taskId or nodeId.")
+                ),
+                List.of("workspaceId", "body")
+        );
     }
 
     private static Map<String, Object> uuidProp(String description) {

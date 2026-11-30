@@ -23,6 +23,12 @@ public interface ActivityLogMapper extends BaseMapper<ActivityLogEntity> {
                    entity_type, entity_id, summary, created_at
             FROM activity_logs
             WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              <if test="entityType != null">
+                AND entity_type = #{entityType}
+              </if>
+              <if test="entityId != null">
+                AND entity_id = #{entityId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              </if>
               <if test="cursorCreatedAt != null and cursorId != null">
                 AND (
                     created_at &lt; #{cursorCreatedAt}
@@ -43,6 +49,8 @@ public interface ActivityLogMapper extends BaseMapper<ActivityLogEntity> {
     })
     List<ActivityLogEntity> findPageByWorkspace(
             @Param("workspaceId") UUID workspaceId,
+            @Param("entityType") String entityType,
+            @Param("entityId") UUID entityId,
             @Param("cursorCreatedAt") Instant cursorCreatedAt,
             @Param("cursorId") UUID cursorId,
             @Param("limit") int limit

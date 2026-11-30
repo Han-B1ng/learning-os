@@ -1,5 +1,7 @@
 package com.learningos.knowledge.controller;
 
+import com.learningos.activity.dto.CreateCommentRequest;
+import com.learningos.activity.vo.ActivityLogResponse;
 import com.learningos.knowledge.dto.CreateKnowledgeNodeRequest;
 import com.learningos.knowledge.dto.MoveKnowledgeNodeRequest;
 import com.learningos.knowledge.dto.NodeVersionRequest;
@@ -41,6 +43,17 @@ public class KnowledgeNodeController {
     ) {
         this.knowledgeNodeService = knowledgeNodeService;
         this.knowledgeBacklinkService = knowledgeBacklinkService;
+    }
+
+    @Operation(summary = "Record a Markdown learning progress comment on an active knowledge node")
+    @PostMapping("/nodes/{nodeId}/comments")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ActivityLogResponse addKnowledgeNodeComment(
+            @PathVariable UUID workspaceId,
+            @PathVariable UUID nodeId,
+            @Valid @RequestBody CreateCommentRequest request
+    ) {
+        return knowledgeNodeService.addComment(workspaceId, nodeId, request.body());
     }
 
     @Operation(summary = "Create a knowledge node (top-level when parentId is null)")

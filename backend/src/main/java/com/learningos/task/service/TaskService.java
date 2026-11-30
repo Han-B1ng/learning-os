@@ -1,6 +1,8 @@
 package com.learningos.task.service;
 
 import com.learningos.activity.api.ActivityLogApi;
+import com.learningos.activity.dto.CreateCommentRequest;
+import com.learningos.activity.vo.ActivityLogResponse;
 import com.learningos.common.identity.CurrentUser;
 import com.learningos.common.identity.CurrentUserProvider;
 import com.learningos.common.web.ConflictException;
@@ -293,6 +295,22 @@ public class TaskService {
                 linkedNodes,
                 blockedBy,
                 blocking
+        );
+    }
+
+    @Transactional
+    public ActivityLogResponse addComment(UUID workspaceId, UUID taskId, String body) {
+        CurrentUser user = currentUserProvider.requireCurrentUser();
+        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+
+        String trimmedBody = CreateCommentRequest.normalizeBody(body);
+        TaskViewRow task = taskMapper.findActiveTaskViewForShare(taskId, workspaceId);
+        if (task == null) {
+            throw new ResourceNotFoundException("Active task not found");
+        }
+        return activityLogApi.recordActivityReturning(
+                workspaceId, user.id(), "task.commented", "task", taskId,
+                Map.of("identifier", task.identifier(), "title", task.getTitle(), "body", trimmedBody)
         );
     }
 

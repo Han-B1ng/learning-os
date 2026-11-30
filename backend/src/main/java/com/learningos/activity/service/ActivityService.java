@@ -33,7 +33,13 @@ public class ActivityService {
         this.activityLogMapper = activityLogMapper;
     }
 
-    public ActivityPageResponse listActivities(UUID workspaceId, Integer limitParam, String cursor) {
+    public ActivityPageResponse listActivities(
+            UUID workspaceId,
+            Integer limitParam,
+            String cursor,
+            String entityType,
+            UUID entityId
+    ) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
         workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
 
@@ -54,12 +60,12 @@ public class ActivityService {
         }
 
         List<ActivityLogEntity> rows = activityLogMapper.findPageByWorkspace(
-                workspaceId, cursorCreatedAt, cursorId, limit + 1);
+                workspaceId, entityType, entityId, cursorCreatedAt, cursorId, limit + 1);
 
         boolean hasMore = rows.size() > limit;
         List<ActivityLogEntity> pageEntities = hasMore ? rows.subList(0, limit) : rows;
         List<ActivityLogResponse> items = pageEntities.stream()
-                .map(this::toResponse)
+                .map(ActivityLogResponse::fromEntity)
                 .toList();
 
         String nextCursor = null;
@@ -69,21 +75,5 @@ public class ActivityService {
         }
 
         return new ActivityPageResponse(items, nextCursor, hasMore);
-    }
-
-    private ActivityLogResponse toResponse(ActivityLogEntity entity) {
-        return new ActivityLogResponse(
-                entity.getId(),
-                entity.getWorkspaceId(),
-                entity.getActorUserId(),
-                entity.getAiConnectionId(),
-                entity.getActorType(),
-                entity.getSource(),
-                entity.getAction(),
-                entity.getEntityType(),
-                entity.getEntityId(),
-                entity.getSummary(),
-                entity.getCreatedAt()
-        );
     }
 }
