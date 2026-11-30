@@ -33,6 +33,7 @@ import type {
   WorkspaceResponse,
 } from '@/api/types'
 import LocalGraphCanvas from '@/modules/graph/LocalGraphCanvas.vue'
+import { splitNodeDescription } from './nodeDescription'
 import { graphColorVar } from '@/modules/tasks/taskGrouping'
 import MarkdownContent from '@/modules/tasks/MarkdownContent.vue'
 import { safeHttpUrl } from '@/modules/tasks/markdown'
@@ -89,11 +90,9 @@ const statusLabel = computed(() => ({
 })[props.graphNode?.defaultColorKey ?? 'gray'])
 const displayedStatus = computed(() => props.graphNode ? statusLabel.value : '暂无统计')
 const parent = computed(() => props.flatNodes.find((item) => item.id === props.node.parentId))
-const summary = computed(() => {
-  const first = (props.node.description ?? '').split(/\n\s*\n/).find((block) =>
-    block.trim() && !/^\s*(?:#|>|[-*+]\s|\d+\.\s|```)/.test(block))
-  return first?.trim().split('\n')[0]
-})
+const parsedDescription = computed(() => splitNodeDescription(props.node.description))
+const summary = computed(() => parsedDescription.value.summary)
+const descriptionRest = computed(() => parsedDescription.value.rest)
 function startRename() {
   nameDraft.value = props.node.name
   rename.value = true
@@ -408,9 +407,9 @@ async function handleDeleteResource(resourceId: UUID) {
           class="los-document-body"
         >
           <MarkdownContent show-outline @open-task="emit('openTask', $event)"
-            :text="node.description"
+            :text="descriptionRest"
             :nodes="flatNodes"
-            empty-placeholder="暂无板块说明"
+            :empty-placeholder="summary ? '点击编辑补充详细大纲…' : '暂无板块说明'"
           />
         </div>
 

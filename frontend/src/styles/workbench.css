@@ -1140,11 +1140,23 @@
 .los-resource-edit { padding: 10px 0; }
 .los-doc-section { margin-top: 30px; min-width: 0; position: relative; }
 .los-doc-section > summary, .los-inspector-section > summary { font-weight: 600; cursor: pointer; margin-bottom: 12px; }
+.los-inspector-section:not([open]) > summary { margin-bottom: 0; }
 .los-doc-section .los-description-edit { position: absolute; top: -5px; right: 0; }
 .los-document-body { padding-top: 4px; }
-.los-inspector { padding: 10px 13px; border-inline-start: 1px solid var(--border-subtle); background: var(--bg-surface-subtle); }
-.los-inspector-section { padding: 11px 6px 14px; }
-.los-inspector-section + .los-inspector-section { border-top: 1px solid var(--border-subtle); }
+.los-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-inline-start: 1px solid var(--border-subtle);
+  background: var(--bg-app);
+}
+.los-inspector-section {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
 .los-property-list { display: grid; gap: 8px; font-size: 12px; }
 .los-property-list > div { display: grid; grid-template-columns: 62px minmax(0, 1fr); }
 .los-property-list dt { color: var(--text-muted); }
@@ -1196,11 +1208,16 @@
 .los-comment-actions { display: flex; align-items: center; justify-content: end; gap: 6px; padding: 4px 7px 7px; }
 
 .los-task-view {
-  width: min(100vw, 1400px); height: 100dvh; max-width: none; max-height: none; margin: auto; padding: 0;
-  background: var(--bg-app); color: var(--text-primary); border: 0; box-shadow: 0 0 60px rgb(0 0 0 / 0.18);
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  width: 100%;
+  height: 100%;
+  background: var(--bg-app);
+  color: var(--text-primary);
   font-size: 13px;
+  outline: none;
 }
-.los-task-view::backdrop { background: color-mix(in srgb, var(--bg-app) 82%, transparent); }
 .los-task-shell { display: flex; flex-direction: column; height: 100%; min-width: 0; }
 .los-task-header { flex: none; display: flex; align-items: center; justify-content: space-between; min-height: 42px; gap: 8px; padding: 4px 14px; border-bottom: 1px solid var(--border-subtle); }
 .los-copy-feedback { color: var(--text-muted); font-size: 11px; }
@@ -1247,7 +1264,7 @@
 
 .wb-stage { container-type: inline-size; }
 @container (max-width: 710px) {
-  .los-node-split.has-inspector { display: flex; flex-direction: column; overflow: auto; }
-  .los-node-scroll, .node-tasks-pane { flex: 1 0 auto; min-width: 0; overflow: visible; }
-  .los-inspector { overflow: visible; border-inline-start: 0; border-top: 1px solid var(--border-subtle); }
+  .los-node-split.has-inspector, .los-task-split { display: flex; flex-direction: column; overflow: auto; }
+  .los-node-scroll, .node-tasks-pane, .los-task-primary { flex: 1 0 auto; min-width: 0; overflow: visible; }
+  .los-inspector, .los-task-inspector { overflow: visible; border-inline-start: 0; border-top: 1px solid var(--border-subtle); }
 }

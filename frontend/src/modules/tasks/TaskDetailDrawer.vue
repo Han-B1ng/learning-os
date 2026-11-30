@@ -137,7 +137,8 @@ function closeDates() {
 }
 const moveOpen = ref(false)
 const formTitle = ref<HTMLInputElement>()
-const dialog = ref<HTMLDialogElement>()
+const panel = ref<HTMLElement>()
+const closeBtn = ref<HTMLButtonElement>()
 const currentIndex = computed(() => props.taskOrder?.indexOf(props.taskId ?? '') ?? -1)
 const taskCount = computed(() => props.taskOrder?.length ?? 0)
 const primaryNode = computed(() => props.nodes.find((node) => node.id === detail.value?.nodeId))
@@ -148,8 +149,37 @@ const moveValue = computed({
   get: () => detail.value?.nodeId ?? '',
   set: (nodeId: UUID) => void changeNode(nodeId),
 })
-onMounted(() => dialog.value?.showModal())
-onBeforeUnmount(() => dialog.value?.close())
+
+let previousFocus: HTMLElement | null = null
+
+function onWindowKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
+  try {
+    if (document.querySelector('dialog[open], [aria-modal="true"], :popover-open')) return
+  } catch {
+    if (document.querySelector('dialog[open], [aria-modal="true"]')) return
+  }
+  if (editingTitle.value || editingDesc.value) return
+  if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]')) return
+  event.preventDefault()
+  emit('close')
+}
+
+onMounted(() => {
+  previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  window.addEventListener('keydown', onWindowKeydown)
+  void nextTick(() => {
+    ;(closeBtn.value ?? panel.value)?.focus()
+  })
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onWindowKeydown)
+  if (previousFocus?.isConnected) {
+    previousFocus.focus()
+  }
+  previousFocus = null
+})
 
 function step(offset: number) {
   if (currentIndex.value < 0) return
@@ -555,7 +585,7 @@ async function handleTrash() {
 </script>
 
 <template>
-  <dialog ref="dialog" class="los-task-view" aria-label="任务详情" @cancel.prevent="emit('close')" @keydown="key">
+  <section ref="panel" class="los-task-view" role="region" aria-label="任务详情" tabindex="-1" @keydown="key">
     <div class="los-task-shell">
       <header class="los-task-header">
         <div class="los-task-path"><span class="truncate">{{ nodePathLabel }}</span>
@@ -569,7 +599,7 @@ async function handleTrash() {
           <button type="button" class="wb-icon" aria-label="上一条任务" :disabled="currentIndex < 1" @click="step(-1)"><ArrowUp class="size-4" /></button>
           <button type="button" class="wb-icon" aria-label="下一条任务" :disabled="currentIndex < 0 || currentIndex + 1 >= taskCount" @click="step(1)"><ArrowDown class="size-4" /></button>
           <button v-if="detail" type="button" class="wb-icon" aria-label="复制任务链接" @click="copy('link')"><Link2 class="size-4" /></button>
-          <button type="button" class="wb-icon" aria-label="关闭任务详情" autofocus @click="emit('close')"><X class="size-4" /></button>
+          <button ref="closeBtn" type="button" class="wb-icon" aria-label="关闭任务详情" @click="emit('close')"><X class="size-4" /></button>
         </div>
       </header>
       <div v-if="detailQuery.isLoading.value" class="p-6 los-muted" role="status">正在加载任务详情…</div>
@@ -927,5 +957,5 @@ async function handleTrash() {
         </aside>
       </div>
     </div>
-  </dialog>
+  </section>
 </template>
