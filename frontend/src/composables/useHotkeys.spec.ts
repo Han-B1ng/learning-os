@@ -12,7 +12,7 @@ function event(key: string, overrides: Partial<KeyboardEvent> = {}) {
 
 describe('workbench hotkeys', () => {
   it.each([
-    ['[', 'sidebar'], ['c', 'capture'], ['h', 'snooze'], ['m', 'organize'], ['p', 'priority'],
+    ['[', 'sidebar'], ['c', 'capture'], ['s', 'status'], ['h', 'snooze'], ['m', 'organize'], ['p', 'priority'],
   ])('resolves %s only when single-key commands are available', (key, expected) => {
     expect(resolveHotkey(event(key), idle)).toBe(expected)
     expect(resolveHotkey(event(key), { ...idle, editing: true })).toBeUndefined()
