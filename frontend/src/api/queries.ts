@@ -1,6 +1,6 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { listActivities } from './activities'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/vue-query'
+import { listActivities, postEntityComment, type ActivityEntity } from './activities'
 import { createConnection, listConnections, revokeConnection } from './aiConnections'
 import { createLink, deleteLink } from './links'
 import { createResource, deleteResource, listResources } from './resources'
@@ -42,6 +42,8 @@ import {
   updateTask,
 } from './tasks'
 import type {
+  ActivityLogResponse,
+  ActivityPageResponse,
   CreateInboxTaskRequest,
   CreateKnowledgeNodeRequest,
   CreateTaskRequest,
@@ -477,5 +479,65 @@ export function useRevokeAiConnectionMutation() {
   return useMutation({
     mutationFn: revokeConnection,
     onSettled: () => client.invalidateQueries({ queryKey: aiConnectionsKey }),
+  })
+}
+
+const entityActivityKey = (workspaceId: UUID, kind: ActivityEntity, entityId: UUID) =>
+  ['workspaces', workspaceId, 'activities', 'entity', kind, entityId] as const
+
+export function useEntityActivitiesQuery(workspaceId: WorkspaceId, kind: ActivityEntity, id: WorkspaceId) {
+  return useInfiniteQuery(computed(() => {
+    const workspace = toValue(workspaceId) ?? ''
+    const entity = toValue(id) ?? ''
+    return {
+      queryKey: entityActivityKey(workspace, kind, entity),
+      enabled: Boolean(workspace && entity),
+      initialPageParam: undefined as string | undefined,
+      queryFn: async ({ pageParam }: { pageParam: string | undefined }) => {
+        const page = await listActivities(workspace, { entityType: kind, entityId: entity, limit: 30, cursor: pageParam })
+        // Older servers may ignore the entity parameters.
+        return { ...page, items: page.items.filter((event) => event.entityType === kind && event.entityId === entity) }
+      },
+      getNextPageParam: (page: ActivityPageResponse) => page.hasMore ? page.nextCursor ?? undefined : undefined,
+      retry: false,
+      staleTime: 10_000,
+    }
+  }))
+}
+
+export function useEntityCommentMutation() {
+  const client = useQueryClient()
+  type Input = { workspaceId: UUID; kind: ActivityEntity; id: UUID; body: string }
+  type Cache = InfiniteData<ActivityPageResponse, string | undefined>
+  function edit(input: Input, transform: (items: ActivityLogResponse[]) => ActivityLogResponse[]) {
+    client.setQueryData<Cache>(entityActivityKey(input.workspaceId, input.kind, input.id), (old) => {
+      const [first = { items: [], hasMore: false, nextCursor: null }, ...rest] = old?.pages ?? []
+      return { pages: [{ ...first, items: transform(first.items) }, ...rest], pageParams: old?.pageParams ?? [undefined] }
+    })
+  }
+  const mutationKey = ['entity-comment']
+  return useMutation({
+    mutationKey,
+    mutationFn: ({ workspaceId, kind, id, body }: Input) => postEntityComment(workspaceId, kind, id, body),
+    onMutate: async (input) => {
+      await client.cancelQueries({ queryKey: entityActivityKey(input.workspaceId, input.kind, input.id) })
+      const optimistic: ActivityLogResponse = {
+        id: 'pending-' + crypto.randomUUID(),
+        workspaceId: input.workspaceId, entityType: input.kind, entityId: input.id,
+        action: input.kind + '.commented', actorType: 'user', actorUserId: '',
+        aiConnectionId: null, source: 'web', createdAt: new Date().toISOString(), summary: { body: input.body },
+      }
+      edit(input, (items) => [optimistic, ...items])
+      return optimistic.id
+    },
+    onSuccess: (comment, input, pending) => edit(input, (items) => [comment, ...items.filter((event) => event.id !== pending && event.id !== comment.id)]),
+    onError: (_, input, pending) => edit(input, (items) => items.filter((event) => event.id !== pending)),
+    onSettled: (_, __, input) => {
+      const pending = client.isMutating({
+        mutationKey,
+        predicate: (mutation) => (mutation.state.variables as Input | undefined)?.workspaceId === input.workspaceId,
+      })
+      if (pending <= 1) return refreshResources(client, input.workspaceId, ['activities'])
+    },
   })
 }

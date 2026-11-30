@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ChevronDown, Layers, PanelLeft, Search, SquarePen, X } from 'lucide-vue-next'
+import { Box, ChevronDown, ChevronRight, Layers, PanelLeft, Search, SquarePen, X } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import { normalizeApiError } from '@/api/client'
 import { useHealthQuery, useInboxQuery, useKnowledgeTreeQuery, useViewsQuery, useWorkspacesQuery } from '@/api/queries'
 import { useHotkeys } from '@/composables/useHotkeys'
 import QuickCapture from '@/modules/inbox/QuickCapture.vue'
 import KnowledgeTreePanel from '@/modules/tree/KnowledgeTreePanel.vue'
-import { flattenKnowledgeTree } from '@/modules/tree/treeUtils'
+import { flattenKnowledgeTree, type FlatTreeOption } from '@/modules/tree/treeUtils'
 import CommandPalette from '@/modules/workbench/CommandPalette.vue'
 import { personalNavigation, themeOptions, workspaceNavigation } from '@/modules/workbench/navigation'
 import WorkspaceSwitcher from '@/modules/workspace/WorkspaceSwitcher.vue'
-import { useWorkbenchStore } from '@/stores/workbench'
+import { clampSidebar, useWorkbenchStore } from '@/stores/workbench'
 
 const store = useWorkbenchStore()
 const route = useRoute()
@@ -43,6 +43,32 @@ const title = computed(() => {
   if (benchmark.value) return '图谱压测'
   return navigation.find((item) => item.name === route.name)?.label ?? 'Learning OS'
 })
+const breadcrumbs = computed(() => {
+  if (route.name !== 'node') return []
+  const nodes = new Map(flatNodes.value.map((node) => [node.id, node]))
+  const path: FlatTreeOption[] = []
+  let row = nodes.get(String(route.params.nodeId))
+  while (row && !path.some((item) => item.id === row?.id)) {
+    path.unshift(row)
+    row = row.node.parentId ? nodes.get(row.node.parentId) : undefined
+  }
+  return path
+})
+
+function resizeSidebar(event: PointerEvent) {
+  if (event.button !== 0 || !(event.currentTarget instanceof HTMLElement)) return
+  const handle = event.currentTarget
+  handle.setPointerCapture(event.pointerId)
+  const start = event.clientX
+  const width = store.sidebarWidth
+  const move = (e: PointerEvent) => { store.sidebarWidth = clampSidebar(width + e.clientX - start) }
+  handle.addEventListener('pointermove', move)
+  handle.addEventListener('lostpointercapture', () => {
+    handle.removeEventListener('pointermove', move)
+    store.setSidebarWidth(store.sidebarWidth)
+  }, { once: true })
+}
+
 const backendStatus = computed(() => {
   if (health.isPending.value) return '检测中…'
   if (health.isError.value) {
@@ -87,6 +113,7 @@ const commands = computed(() => [
     { id: 'create-task', label: '新建任务', hint: 'C', run: openCapture },
     { id: 'create-node', label: '新建知识板块', run: () => treePanel.value?.openCreate() },
   ] : []),
+  { id: 'shortcuts', label: '任务快捷键 · S 状态 / P 优先级 / M 归板块 / H 暂缓', hint: '?', run: () => undefined },
   ...navigation.map((item) => ({
     id: item.name, label: item.label, hint: '跳转',
     run: () => { void router.push(item.to) },
@@ -112,7 +139,7 @@ useHotkeys({
 </script>
 
 <template>
-  <div class="workbench" :class="{ 'sidebar-collapsed': store.sidebarCollapsed }">
+  <div class="workbench" :class="{ 'sidebar-collapsed': store.sidebarCollapsed }" :style="{ '--los-sidebar-width': store.sidebarWidth + 'px' }">
     <aside class="wb-sidebar" :inert="store.sidebarCollapsed" aria-label="工作台侧栏">
       <div class="wb-sidebar-header">
         <WorkspaceSwitcher ref="switcher" :workspaces="workspaceList" :active-workspace="activeWorkspace" :health="backendStatus" @switch="switchWorkspace" />
@@ -145,13 +172,12 @@ useHotkeys({
             <ul v-if="viewsOpen && workspaceId">
               <li v-for="view in savedViews" :key="view.id">
                 <RouterLink class="wb-row pl-5!" :to="{ name: 'saved-view', params: { viewId: view.id } }">
-                  <component :is="workspaceNavigation.ai.icon" class="size-4 shrink-0" /><span class="truncate">{{ view.name }}</span>
+                  <Layers class="size-4 shrink-0" /><span class="truncate">{{ view.name }}</span>
                 </RouterLink>
               </li>
               <li v-if="views.isError.value">
                 <button class="wb-button ml-5" type="button" @click="views.refetch()">重试加载视图</button>
               </li>
-              <li v-else-if="!views.isLoading.value && !savedViews.length" class="wb-nav-hint pl-5!">暂无已保存视图</li>
             </ul>
             <RouterLink class="wb-row" :to="workspaceNavigation.ai.to">
               <component :is="workspaceNavigation.ai.icon" class="size-4" /> AI 连接
@@ -164,6 +190,10 @@ useHotkeys({
 
         <KnowledgeTreePanel v-if="workspaceId" :key="workspaceId" ref="treePanel" :workspace-id="workspaceId" />
       </nav>
+      <div v-if="!store.sidebarCollapsed" class="los-sidebar-resize" role="separator" tabindex="0"
+        aria-label="调整侧栏宽度" aria-orientation="vertical" :aria-valuenow="store.sidebarWidth" :aria-valuemin="210" :aria-valuemax="340"
+        @pointerdown.prevent="resizeSidebar" @keydown.left.prevent="store.setSidebarWidth(store.sidebarWidth - 10)"
+        @keydown.right.prevent="store.setSidebarWidth(store.sidebarWidth + 10)" />
     </aside>
 
     <div class="wb-main">
@@ -171,7 +201,17 @@ useHotkeys({
         <button type="button" class="wb-icon" :aria-label="store.sidebarCollapsed ? '展开侧栏' : '收起侧栏'" aria-keyshortcuts="[" @click="store.toggleSidebar()">
           <PanelLeft class="size-4" />
         </button>
-        <span class="min-w-0 flex-1 truncate font-medium">{{ title }}</span>
+        <nav v-if="breadcrumbs.length" class="los-breadcrumb" aria-label="知识树路径">
+          <RouterLink to="/">知识树</RouterLink>
+          <template v-for="(node, index) in breadcrumbs" :key="node.id">
+            <ChevronRight class="size-3 shrink-0" aria-hidden="true" />
+            <RouterLink v-if="index < breadcrumbs.length - 1" :to="{ name: 'node', params: { nodeId: node.id } }" :title="node.name">
+              <Box class="size-3 shrink-0" aria-hidden="true" /><span class="truncate">{{ node.name }}</span>
+            </RouterLink>
+            <span v-else class="truncate" aria-current="page" :title="node.name">{{ node.name }}</span>
+          </template>
+        </nav>
+        <span v-else class="min-w-0 flex-1 truncate font-medium">{{ title }}</span>
         <template v-if="store.sidebarCollapsed">
           <button class="wb-icon" type="button" aria-label="搜索命令" @click="overlay = 'commands'"><Search class="size-4" /></button>
           <button class="wb-icon" type="button" aria-label="快速新建" :disabled="!workspaceId" @click="openCapture"><SquarePen class="size-4" /></button>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ChoiceMenu from '@/components/ChoiceMenu.vue'
 import { computed, ref } from 'vue'
 import { Box, ChevronDown, Plus, Star } from 'lucide-vue-next'
 import { useRouter } from 'vue-router'
@@ -140,7 +141,6 @@ defineExpose({ openCreate: () => choose('create') })
           <Star class="size-3.5 fill-current" />
         </button>
       </li>
-      <li v-if="favorites.length === 0" class="wb-nav-hint">暂无收藏</li>
     </ul>
   </section>
   <section class="wb-nav-section" aria-label="知识树">
@@ -167,13 +167,10 @@ defineExpose({ openCreate: () => choose('create') })
       <label v-if="mode === 'create' || mode === 'rename'" class="grid gap-1">
         板块名称 <input v-model="name" class="wb-field" required maxlength="160" autofocus />
       </label>
-      <label v-else-if="mode === 'move'" class="grid gap-1">
+      <div v-else-if="mode === 'move'" class="grid gap-1">
         「{{ target?.name }}」的目标位置
-        <select v-model="parentId" class="wb-field" autofocus>
-          <option value="">顶层</option>
-          <option v-for="row in moveOptions" :key="row.id" :value="row.id">{{ row.pathLabel }}</option>
-        </select>
-      </label>
+        <ChoiceMenu v-model="parentId" label="目标位置" :options="[{value:'',label:'顶层'},...moveOptions.map((row) => ({value:row.id,label:row.pathLabel}))]"  />
+      </div>
       <p v-else-if="mode === 'trash'">将「{{ target?.name }}」及其子板块和任务移入回收站？</p>
       <p v-if="error" role="alert" class="wb-error">{{ error }}</p>
       <button type="submit" class="wb-button wb-primary justify-self-end" :disabled="busy">确认</button>

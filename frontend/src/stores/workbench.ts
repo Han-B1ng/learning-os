@@ -13,6 +13,8 @@ export interface ToastItem {
 const STORAGE_KEYS = {
   workspaceId: 'learning-os-active-workspace-id',
   sidebarCollapsed: 'learning-os-sidebar-collapsed',
+  sidebarWidth: 'learning-os-sidebar-width',
+  inspector: 'learning-os-node-inspector-open',
   colorScheme: 'learning-os-color-scheme',
 } as const
 
@@ -43,6 +45,10 @@ function syncMetaColorScheme(preference: ThemePreference) {
   meta.content = preference === 'system' ? 'light dark' : preference
 }
 
+export function clampSidebar(width: number) {
+  return Math.round(Math.max(210, Math.min(340, width)))
+}
+
 export const useWorkbenchStore = defineStore('workbench', () => {
   const activeWorkspaceId = ref<UUID | null>(
     typeof window !== 'undefined' ? safeStorageGet(STORAGE_KEYS.workspaceId) : null,
@@ -53,6 +59,19 @@ export const useWorkbenchStore = defineStore('workbench', () => {
       ? safeStorageGet(STORAGE_KEYS.sidebarCollapsed) === 'true'
       : false,
   )
+
+  const sidebarWidth = ref(clampSidebar(Number(safeStorageGet(STORAGE_KEYS.sidebarWidth)) || 240))
+  const inspectorOpen = ref(safeStorageGet(STORAGE_KEYS.inspector) !== 'false')
+
+  function setSidebarWidth(width: number) {
+    sidebarWidth.value = clampSidebar(width)
+    safeStorageSet(STORAGE_KEYS.sidebarWidth, String(sidebarWidth.value))
+  }
+
+  function toggleInspector() {
+    inspectorOpen.value = !inspectorOpen.value
+    safeStorageSet(STORAGE_KEYS.inspector, String(inspectorOpen.value))
+  }
 
   const initialTheme = (): ThemePreference => {
     if (typeof window === 'undefined') return 'system'
@@ -156,7 +175,7 @@ export const useWorkbenchStore = defineStore('workbench', () => {
 
   return {
     activeWorkspaceId,
-    sidebarCollapsed,
+    sidebarCollapsed, sidebarWidth, inspectorOpen, setSidebarWidth, toggleInspector,
     theme,
     systemPrefersDark,
     resolvedTheme,

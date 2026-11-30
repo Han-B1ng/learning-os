@@ -1,5 +1,5 @@
 import { apiClient } from './client'
-import type { ActivityPageResponse, ListActivitiesParams, UUID } from './types'
+import type { ActivityLogResponse, ActivityPageResponse, ListActivitiesParams, UUID } from './types'
 
 export async function listActivities(
   workspaceId: UUID,
@@ -8,6 +8,22 @@ export async function listActivities(
   const { data } = await apiClient.get<ActivityPageResponse>(
     `/api/v1/workspaces/${workspaceId}/activities`,
     { params },
+  )
+  return data
+}
+
+export type ActivityEntity = 'task' | 'knowledge_node'
+
+export async function postEntityComment(
+  workspaceId: UUID,
+  entityType: ActivityEntity,
+  entityId: UUID,
+  body: string,
+): Promise<ActivityLogResponse> {
+  const collection = entityType === 'task' ? 'tasks' : 'nodes'
+  const { data } = await apiClient.post<ActivityLogResponse>(
+    `/api/v1/workspaces/${workspaceId}/${collection}/${entityId}/comments`,
+    { body },
   )
   return data
 }

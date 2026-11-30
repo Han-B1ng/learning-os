@@ -21,6 +21,7 @@ export function resolveHotkey(
     if (key === 'k' && !event.shiftKey) return 'commands'
     return
   }
+  if (!editing && key === '?') return 'commands'
   if (editing || event.shiftKey) return
   switch (key) {
     case '[':

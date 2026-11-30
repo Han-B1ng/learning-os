@@ -458,6 +458,8 @@ export interface ListInboxParams {
 }
 
 export interface ListActivitiesParams {
+  entityType?: 'task' | 'knowledge_node'
+  entityId?: UUID
   limit?: number
   cursor?: string
 }

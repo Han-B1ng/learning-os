@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ChoiceMenu from '@/components/ChoiceMenu.vue'
 import { computed, reactive, ref } from 'vue'
 import { ChevronDown, Layers, SlidersHorizontal, Star } from 'lucide-vue-next'
 import { useRouter } from 'vue-router'
@@ -11,11 +12,11 @@ import {
   useWorkflowStatusesQuery,
   useWorkspaceGraphQuery,
 } from '@/api/queries'
-import type { TaskPriority, TaskResponse, UUID } from '@/api/types'
+import type { TaskResponse, UUID } from '@/api/types'
 import BaseModal from '@/components/BaseModal.vue'
 import { useTaskHotkeys, type TaskShortcut } from '@/composables/useHotkeys'
+import { useTaskPanel } from '@/modules/tasks/useTaskPanel'
 import TaskDetailDrawer from '@/modules/tasks/TaskDetailDrawer.vue'
-import TaskHotkeyBar from '@/modules/tasks/TaskHotkeyBar.vue'
 import TaskQuickActionModal from '@/modules/tasks/TaskQuickActionModal.vue'
 import TaskRow from '@/modules/tasks/TaskRow.vue'
 import {
@@ -61,7 +62,7 @@ const groupedTasks = computed(() =>
 )
 
 const selectedTaskId = ref<UUID | null>(null)
-const drawerTaskId = ref<UUID | null>(null)
+const drawerTaskId = useTaskPanel()
 const quickAction = ref<TaskShortcut | null>(null)
 
 // Save as View modal
@@ -161,14 +162,10 @@ async function submitSaveView() {
             <span v-if="activeFilterCount" class="font-mono text-[11px] tabular-nums">({{ activeFilterCount }})</span>
           </button>
 
-          <label class="wb-button cursor-pointer gap-1.5" aria-label="分组 Grouping">
+          <div class="wb-button cursor-pointer gap-1.5" aria-label="分组 Grouping">
             <Layers class="size-3.5 shrink-0" />
-            <select v-model="groupBy" class="toolbar-inline-select" aria-label="分组方式">
-              <option value="status">分组 · 按状态</option>
-              <option value="node">分组 · 按板块</option>
-              <option value="priority">分组 · 按优先级</option>
-            </select>
-          </label>
+            <ChoiceMenu v-model="groupBy" label="分组方式" :options="[{value:'status',label:'按状态分组'},{value:'node',label:'按板块分组'},{value:'priority',label:'按优先级分组'}]"  />
+          </div>
 
           <button type="button" class="wb-button" @click="openSaveViewModal">
             <Star class="size-3.5" /> 保存为视图
@@ -178,23 +175,11 @@ async function submitSaveView() {
 
       <!-- Filter Strip -->
       <div v-if="filtersOpen" class="filter-strip">
-        <select v-model="filters.statusId" class="wb-field h-7 text-xs" aria-label="按状态筛选">
-          <option value="">全部状态</option>
-          <option v-for="st in statuses" :key="st.id" :value="st.id">{{ st.name }}</option>
-        </select>
+        <ChoiceMenu v-model="filters.statusId" label="按状态筛选" :options="[{value:'',label:'全部状态'},...statuses.map((st) => ({value:st.id,label:st.name}))]"  />
 
-        <select v-model="filters.priority" class="wb-field h-7 text-xs" aria-label="按优先级筛选">
-          <option value="">全部优先级</option>
-          <option v-for="p in PRIORITY_ORDER" :key="p" :value="p as TaskPriority">{{ PRIORITY_META[p].label }}</option>
-        </select>
+        <ChoiceMenu v-model="filters.priority" label="按优先级筛选" :options="[{value:'',label:'全部优先级'},...PRIORITY_ORDER.map((value) => ({value,label:PRIORITY_META[value].label}))]"  />
 
-        <select v-model="filters.dueFilter" class="wb-field h-7 text-xs" aria-label="按截止时间筛选">
-          <option value="all">全部截止时间</option>
-          <option value="overdue">已逾期</option>
-          <option value="today">今天到期</option>
-          <option value="week">本周内（7天）</option>
-          <option value="none">无截止日</option>
-        </select>
+        <ChoiceMenu v-model="filters.dueFilter" label="按截止时间筛选" :options="[{value:'all',label:'全部截止时间'},{value:'overdue',label:'已逾期'},{value:'today',label:'今天到期'},{value:'week',label:'本周内（7天）'},{value:'none',label:'无截止日'}]"  />
 
         <label class="filter-check">
           <input v-model="filters.onlyUnblocked" type="checkbox" />
@@ -264,13 +249,12 @@ async function submitSaveView() {
         </div>
       </div>
 
-      <TaskHotkeyBar />
     </div>
 
     <TaskDetailDrawer
       v-if="drawerTaskId && workspaceId"
       :workspace-id="workspaceId"
-      :task-id="drawerTaskId"
+      :task-id="drawerTaskId" :task-order="groupedTasks.flatMap((group) => group.tasks.map((task) => task.id))"
       :statuses="statuses"
       :nodes="flatNodes"
       @close="drawerTaskId = null"

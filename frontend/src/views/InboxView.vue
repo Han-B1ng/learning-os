@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ChoiceMenu from '@/components/ChoiceMenu.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { BookOpen, ChevronRight, Clock, Inbox, Plus, X } from 'lucide-vue-next'
 import { normalizeApiError } from '@/api/client'
@@ -58,7 +59,7 @@ const selected = computed(() => rows.value.find((task) => task.id === selectedId
 const actionTask = computed(() => rows.value.find((task) => task.id === dialogTaskId.value)
   ?? allInbox.data.value?.find((task) => task.id === dialogTaskId.value))
 const nodeId = ref('')
-const nodeField = ref<HTMLSelectElement | null>(null)
+const nodeField = ref<{ focus: () => void } | null>(null)
 const action = ref<'snooze' | 'priority' | null>(null)
 const dialogTaskId = ref<UUID | null>(null)
 const customTime = ref('')
@@ -230,13 +231,10 @@ function displayDate(value: string) {
 
         <form class="inbox-detail-section grid gap-3" @submit.prevent="submitOrganize">
           <h3 class="font-semibold">归入知识板块</h3>
-          <label class="flex items-center gap-2">
+          <div class="flex items-center gap-2">
             <BookOpen class="size-4 shrink-0 text-[var(--text-muted)]" />
-            <select ref="nodeField" v-model="nodeId" class="wb-field min-w-0 flex-1" aria-label="选择知识板块" required>
-              <option value="">{{ nodeOptions.length ? '选择板块' : '当前空间暂无知识板块' }}</option>
-              <option v-for="row in nodeOptions" :key="row.id" :value="row.id">{{ row.pathLabel }}</option>
-            </select>
-          </label>
+            <ChoiceMenu v-model="nodeId" label="选择知识板块" :options="nodeOptions.map((row) => ({value:row.id,label:row.pathLabel}))" ref="nodeField" class="min-w-0 flex-1" />
+          </div>
           <button type="submit" class="wb-button wb-primary justify-self-start" :disabled="busy || !nodeId">
             <Plus class="size-4" /> 归入板块 <kbd>M</kbd>
           </button>

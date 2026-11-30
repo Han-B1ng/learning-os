@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ChoiceMenu from '@/components/ChoiceMenu.vue'
 import { computed, ref, watch } from 'vue'
 import { normalizeApiError } from '@/api/client'
 import { useOrganizeTaskMutation, useUpdateTaskMutation } from '@/api/queries'
@@ -191,10 +192,7 @@ function submitCustomSnooze() {
     </div>
 
     <form v-else-if="action === 'organize'" class="grid gap-3" @submit.prevent="submitMoveNode">
-      <select v-model="targetNodeId" class="wb-field w-full" aria-label="目标知识板块" required>
-        <option value="">选择目标板块</option>
-        <option v-for="row in nodes" :key="row.id" :value="row.id">{{ row.pathLabel }}</option>
-      </select>
+      <ChoiceMenu v-model="targetNodeId" label="目标知识板块" :options="nodes.map((row) => ({value:row.id,label:row.pathLabel}))"  />
       <p class="text-xs text-[var(--text-muted)]">移动主任务时，其下属单层子任务会自动级联迁移至目标板块。</p>
       <div class="flex justify-end gap-2">
         <button type="button" class="wb-button" :disabled="busy" @click="emit('close')">取消</button>
