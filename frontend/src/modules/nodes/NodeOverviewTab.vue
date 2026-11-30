@@ -31,6 +31,7 @@ import type {
   UUID,
   WorkspaceResponse,
 } from '@/api/types'
+import LocalGraphCanvas from '@/modules/graph/LocalGraphCanvas.vue'
 import { graphColorVar } from '@/modules/tasks/taskGrouping'
 import WikilinkText from '@/modules/tasks/WikilinkText.vue'
 import WikilinkTextarea from '@/modules/tasks/WikilinkTextarea.vue'
@@ -105,7 +106,7 @@ watch(
 const childCards = computed(() =>
   (props.node.children ?? []).map((child) => {
     const stat = props.graphNodesMap.get(child.id)
-    const total = stat ? stat.effectiveTaskCount + stat.backlogCount : 0
+    const total = stat?.effectiveTaskCount ?? 0
     return {
       node: child,
       colorVar: graphColorVar(stat?.defaultColorKey),
@@ -186,40 +187,11 @@ const progressStats = computed(() => {
   }
 })
 
-// Lightweight local graph SVG preview (F3 will plug in G6 canvas)
-const localGraphPreview = computed(() => {
+// Neighbor list for quick jump pills beneath G6 local graph
+const localGraphNeighbors = computed(() => {
   const data = localGraphQuery.data.value
-  if (!data || !data.nodes.length) return { center: null, neighbors: [] as { id: UUID; name: string; color: string; x: number; y: number; dashed: boolean }[] }
-  const center = data.nodes.find((n) => n.id === data.centerNodeId) ?? data.nodes[0]
-  const others = data.nodes.filter((n) => n.id !== center.id).slice(0, 6)
-  const linkPairSet = new Set(
-    data.links.flatMap((l) => [`${l.sourceNodeId}:${l.targetNodeId}`, `${l.targetNodeId}:${l.sourceNodeId}`]),
-  )
-  const cx = 134
-  const cy = 62
-  const rx = 92
-  const ry = 42
-  const neighbors = others.map((n, idx) => {
-    const angle = (idx / Math.max(others.length, 1)) * Math.PI * 2 - Math.PI / 2
-    return {
-      id: n.id,
-      name: n.name,
-      color: graphColorVar(n.defaultColorKey),
-      x: Math.round(cx + Math.cos(angle) * rx),
-      y: Math.round(cy + Math.sin(angle) * ry),
-      dashed: linkPairSet.has(`${center.id}:${n.id}`),
-    }
-  })
-  return {
-    center: {
-      id: center.id,
-      name: center.name,
-      color: graphColorVar(center.defaultColorKey),
-      x: cx,
-      y: cy,
-    },
-    neighbors,
-  }
+  if (!data) return []
+  return data.nodes.filter((n) => n.id !== data.centerNodeId).slice(0, 8)
 })
 
 async function saveDescription() {
@@ -575,7 +547,7 @@ async function handleDeleteResource(resourceId: UUID) {
         </button>
       </section>
 
-      <!-- 局部伴随图谱（1 跳 / 2 跳）容器 -->
+      <!-- 局部伴随图谱（1 跳 / 2 跳）G6 画布 -->
       <section class="aside-card">
         <div class="flex items-center justify-between gap-2">
           <h3 class="text-sm font-semibold text-[var(--text-primary)]">局部伴随图谱</h3>
@@ -585,65 +557,17 @@ async function handleDeleteResource(resourceId: UUID) {
           </div>
         </div>
 
-        <div class="local-graph-preview mt-3">
-          <svg
-            v-if="localGraphPreview.center"
-            viewBox="0 0 268 124"
-            class="h-[124px] w-full"
-            role="img"
-            :aria-label="`${node.name} ${depth} 跳局部图谱预览`"
-          >
-            <line
-              v-for="nb in localGraphPreview.neighbors"
-              :key="`edge-${nb.id}`"
-              :x1="localGraphPreview.center.x"
-              :y1="localGraphPreview.center.y"
-              :x2="nb.x"
-              :y2="nb.y"
-              stroke="var(--border-strong)"
-              stroke-width="1"
-              :stroke-dasharray="nb.dashed ? '4 3' : undefined"
-            />
-            <g
-              v-for="nb in localGraphPreview.neighbors"
-              :key="`node-${nb.id}`"
-              class="cursor-pointer"
-              @click="router.push({ name: 'node', params: { nodeId: nb.id } })"
-            >
-              <circle :cx="nb.x" :cy="nb.y" r="4" :fill="nb.color" />
-              <text
-                :x="nb.x"
-                :y="nb.y + 14"
-                text-anchor="middle"
-                fill="var(--text-muted)"
-                font-size="10"
-              >
-                {{ nb.name.length > 8 ? `${nb.name.slice(0, 7)}…` : nb.name }}
-              </text>
-            </g>
-            <circle
-              :cx="localGraphPreview.center.x"
-              :cy="localGraphPreview.center.y"
-              r="5.5"
-              :fill="localGraphPreview.center.color"
-            />
-            <text
-              :x="localGraphPreview.center.x"
-              :y="localGraphPreview.center.y + 16"
-              text-anchor="middle"
-              fill="var(--text-primary)"
-              font-size="11"
-              font-weight="500"
-            >
-              {{ localGraphPreview.center.name.length > 10 ? `${localGraphPreview.center.name.slice(0, 9)}…` : localGraphPreview.center.name }}
-            </text>
-          </svg>
-          <p v-else class="py-8 text-center text-xs text-[var(--text-muted)]">暂无邻接板块</p>
+        <div class="mt-3">
+          <LocalGraphCanvas
+            :data="localGraphQuery.data.value ?? null"
+            :theme="store.resolvedTheme"
+            @navigate="(id) => router.push({ name: 'node', params: { nodeId: id } })"
+          />
         </div>
 
-        <div v-if="localGraphPreview.neighbors.length" class="mt-2 flex flex-wrap gap-1.5">
+        <div v-if="localGraphNeighbors.length" class="mt-2.5 flex flex-wrap gap-1.5">
           <button
-            v-for="nb in localGraphPreview.neighbors"
+            v-for="nb in localGraphNeighbors"
             :key="nb.id"
             type="button"
             class="wb-badge hover:bg-[var(--bg-surface-hover)] text-[11px]!"
