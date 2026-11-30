@@ -60,6 +60,11 @@ import type {
 } from './types'
 import { createWorkspace, listWorkspaces, updateWorkspace } from './workspaces'
 import { updateInboxSnooze } from './snoozeCache'
+import {
+  applyOptimisticTaskUpdate,
+  rollbackOptimisticTaskUpdate,
+  syncConfirmedTaskUpdate,
+} from './taskOptimistic'
 
 export const queryKeys = {
   health: ['health'] as const,
@@ -254,6 +259,19 @@ export function useUpdateTaskMutation() {
       taskId: UUID
       payload: UpdateTaskRequest
     }) => updateTask(workspaceId, taskId, payload),
+    async onMutate({ workspaceId, taskId, payload }) {
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: ['workspaces', workspaceId, 'tasks'] }),
+        queryClient.cancelQueries({ queryKey: ['workspaces', workspaceId, 'task-detail'] }),
+      ])
+      return applyOptimisticTaskUpdate(queryClient, workspaceId, taskId, payload)
+    },
+    onSuccess(confirmed, { workspaceId }) {
+      syncConfirmedTaskUpdate(queryClient, workspaceId, confirmed)
+    },
+    onError(_error, _variables, snapshots) {
+      rollbackOptimisticTaskUpdate(queryClient, snapshots)
+    },
     onSettled: (_, __, { workspaceId }) => refreshTaskQueries(queryClient, workspaceId),
   })
 }

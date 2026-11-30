@@ -75,6 +75,7 @@ watch(selectedId, () => { nodeId.value = '' })
 watch(snoozed, () => { selectedId.value = null })
 
 function openAction(next: InboxShortcut, id: UUID | null = selectedId.value) {
+  if (next === 'status') return false
   if (busy.value || !id || !rows.value.some((task) => task.id === id)) return false
   selectedId.value = id
   if (next === 'organize') {
