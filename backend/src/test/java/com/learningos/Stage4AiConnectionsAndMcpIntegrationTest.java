@@ -22,6 +22,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -149,7 +150,7 @@ class Stage4AiConnectionsAndMcpIntegrationTest extends AbstractPostgresIntegrati
         UUID ws = createWorkspace("ReadOnly MCP WS");
         String token = createConnection("ReadOnly Bot", "chatgpt", List.of(ws), List.of("read")).token();
 
-        // tools/list returns ONLY the 5 read tools
+        // tools/list exposes only read tools
         MvcResult listToolsRes = mcpCall(token, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}");
         JsonNode tools = objectMapper.readTree(listToolsRes.getResponse().getContentAsString()).get("result").get("tools");
         List<String> toolNames = new ArrayList<>();
@@ -157,7 +158,8 @@ class Stage4AiConnectionsAndMcpIntegrationTest extends AbstractPostgresIntegrati
             toolNames.add(t.get("name").asText());
         }
         assertThat(toolNames).containsExactlyInAnyOrder(
-                "list_workspaces", "get_knowledge_tree", "get_local_graph", "search_tasks", "get_task_detail");
+                "list_workspaces", "get_knowledge_tree", "get_local_graph", "search_tasks", "get_task_detail",
+                "list_workflow_statuses", "list_activities");
 
         // Forced tools/call for capture_inbox is rejected with -32003 and writes nothing to DB
         mockMvc.perform(post("/mcp")
@@ -171,6 +173,15 @@ class Stage4AiConnectionsAndMcpIntegrationTest extends AbstractPostgresIntegrati
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"update_task\",\"arguments\":{\"workspaceId\":\"" + ws + "\",\"taskId\":\"" + UUID.randomUUID() + "\",\"version\":0,\"title\":\"Blocked\"}}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.error.code").value(-32003));
+
+        mockMvc.perform(post("/mcp")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toolCallBody("add_progress_comment", Map.of(
+                                "workspaceId", ws, "taskId", UUID.randomUUID(), "body", "Read-only comment"
+                        ))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.error.code").value(-32003));
 
@@ -198,6 +209,15 @@ class Stage4AiConnectionsAndMcpIntegrationTest extends AbstractPostgresIntegrati
         JsonNode treeBResult = objectMapper.readTree(treeBRes.getResponse().getContentAsString()).get("result");
         assertThat(treeBResult.get("isError").asBoolean()).isTrue();
         assertThat(treeBResult.get("content").get(0).get("text").asText()).contains("NOT_FOUND");
+
+        JsonNode statuses = toolResult(token, "list_workflow_statuses", Map.of("workspaceId", wsA));
+        assertThat(statuses).hasSize(6);
+        assertThat(statuses.get(0).fieldNames())
+                .toIterable().contains("id", "name", "color", "category", "sort", "isDefault");
+        JsonNode tree = toolResult(token, "get_knowledge_tree", Map.of("workspaceId", wsA));
+        assertThat(tree.path("statuses")).isEqualTo(statuses);
+        assertToolError(token, "list_workflow_statuses", Map.of("workspaceId", wsB), "NOT_FOUND");
+        assertToolError(token, "list_activities", Map.of("workspaceId", wsB), "NOT_FOUND");
 
         // capture_inbox on wsB is rejected and writes zero rows to wsB
         MvcResult capBRes = mcpCall(token, "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"capture_inbox\",\"arguments\":{\"workspaceId\":\"" + wsB + "\",\"title\":\"Cross-WS Inject\"}}}");
@@ -279,6 +299,231 @@ class Stage4AiConnectionsAndMcpIntegrationTest extends AbstractPostgresIntegrati
             assertThat(aiItem.get("source").asText()).isEqualTo("mcp");
             assertThat(aiItem.get("aiConnectionId").asText()).isEqualTo(conn.id().toString());
         }
+    }
+
+    @Test
+    void progressCommentsReachTheFilteredTimelineWithActorAndMarkdownIntact() throws Exception {
+        UUID workspaceId = createWorkspace("Progress Comments");
+        UUID nodeId = createNode(workspaceId, "Query Planning");
+        JsonNode task = createTask(workspaceId, nodeId, "Read execution plans");
+        UUID taskId = UUID.fromString(task.path("id").asText());
+        CreatedConn connection = createConnection(
+                "Progress Bot", "chatgpt", List.of(workspaceId), List.of("read", "capture"));
+        String markdown = "## 今日实验\n\n- 比较 `EXPLAIN` 结果。\n- 验收待完成。";
+
+        JsonNode aiComment = toolResult(connection.token(), "add_progress_comment", Map.of(
+                "workspaceId", workspaceId, "taskId", taskId, "body", "  " + markdown + "\n"
+        ));
+        assertThat(aiComment.path("id").asText()).isNotBlank();
+        assertThat(aiComment.path("entityType").asText()).isEqualTo("task");
+        assertThat(aiComment.path("entityId").asText()).isEqualTo(taskId.toString());
+        assertThat(aiComment.path("summary").path("identifier").asText()).isEqualTo(task.path("identifier").asText());
+        assertThat(aiComment.path("summary").path("title").asText()).isEqualTo("Read execution plans");
+
+        MvcResult taskFeed = mockMvc.perform(get("/api/v1/workspaces/{workspaceId}/activities", workspaceId)
+                        .param("entityType", "task")
+                        .param("entityId", taskId.toString())
+                        .param("limit", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].action").value("task.commented"))
+                .andExpect(jsonPath("$.items[0].actorType").value("ai"))
+                .andExpect(jsonPath("$.items[0].source").value("mcp"))
+                .andExpect(jsonPath("$.items[0].aiConnectionId").value(connection.id().toString()))
+                .andExpect(jsonPath("$.items[0].summary.body").value(markdown))
+                .andExpect(jsonPath("$.hasMore").value(true))
+                .andReturn();
+        String taskFeedBody = taskFeed.getResponse().getContentAsString();
+        assertThat(taskFeedBody).doesNotContain(connection.token());
+        JsonNode taskPage = objectMapper.readTree(taskFeedBody);
+        assertThat(taskPage.path("items").get(0)).isEqualTo(aiComment);
+        assertThat(toolResult(connection.token(), "list_activities", Map.of(
+                "workspaceId", workspaceId, "entityType", "task", "entityId", taskId, "limit", 1
+        ))).isEqualTo(taskPage);
+
+        mockMvc.perform(get("/api/v1/workspaces/{workspaceId}/activities", workspaceId)
+                        .param("entityType", "task")
+                        .param("entityId", taskId.toString())
+                        .param("cursor", taskPage.path("nextCursor").asText())
+                        .param("limit", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].action").value("task.created"))
+                .andExpect(jsonPath("$.hasMore").value(false));
+
+        JsonNode nodeComment = toolResult(connection.token(), "add_progress_comment", Map.of(
+                "workspaceId", workspaceId, "nodeId", nodeId, "body", "- 知识板块小结"
+        ));
+        assertThat(nodeComment.path("action").asText()).isEqualTo("knowledge_node.commented");
+        assertThat(nodeComment.path("summary").path("name").asText()).isEqualTo("Query Planning");
+        assertThat(nodeComment.path("actorType").asText()).isEqualTo("ai");
+
+        mockMvc.perform(post("/api/v1/workspaces/{workspaceId}/nodes/{nodeId}/comments", workspaceId, nodeId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("body", "  **人工补记**  "))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.action").value("knowledge_node.commented"))
+                .andExpect(jsonPath("$.actorType").value("user"))
+                .andExpect(jsonPath("$.source").value("rest"))
+                .andExpect(jsonPath("$.aiConnectionId").doesNotExist())
+                .andExpect(jsonPath("$.summary.body").value("**人工补记**"));
+
+        mockMvc.perform(get("/api/v1/workspaces/{workspaceId}/activities", workspaceId)
+                        .param("entityId", nodeId.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(3))
+                .andExpect(jsonPath("$.items[0].entityId").value(nodeId.toString()));
+
+        mockMvc.perform(post("/api/v1/workspaces/{workspaceId}/tasks/{taskId}/comments", workspaceId, taskId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("body", "细化下一步"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.action").value("task.commented"))
+                .andExpect(jsonPath("$.actorType").value("user"));
+    }
+
+    @Test
+    void progressCommentsRejectInvalidBodiesAmbiguousTargetsAndInactiveEntities() throws Exception {
+        UUID workspaceId = createWorkspace("Comment Validation");
+        UUID otherWorkspaceId = createWorkspace("Other Comment Workspace");
+        UUID nodeId = createNode(workspaceId, "Comment Target");
+        UUID foreignNodeId = createNode(otherWorkspaceId, "Outside Scope");
+        JsonNode task = createTask(workspaceId, nodeId, "Commentable Task");
+        UUID taskId = UUID.fromString(task.path("id").asText());
+        String token = createConnection(
+                "Write-only Progress Bot", "chatgpt", List.of(workspaceId), List.of("write")).token();
+
+        for (Map<String, Object> args : List.<Map<String, Object>>of(
+                Map.of("workspaceId", workspaceId, "body", "No target"),
+                Map.of("workspaceId", workspaceId, "body", "Two targets", "taskId", taskId, "nodeId", nodeId)
+        )) {
+            JsonNode error = assertToolError(token, "add_progress_comment", args, "BAD_REQUEST");
+            assertThat(error.path("message").asText()).isEqualTo("Provide exactly one of taskId or nodeId");
+        }
+
+        String longBody = "x".repeat(20_001);
+        for (String invalidBody : List.of("  \n", longBody)) {
+            mockMvc.perform(post("/api/v1/workspaces/{workspaceId}/tasks/{taskId}/comments", workspaceId, taskId)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("body", invalidBody))))
+                    .andExpect(status().isBadRequest());
+            assertToolError(token, "add_progress_comment", Map.of(
+                    "workspaceId", workspaceId, "taskId", taskId, "body", invalidBody
+            ), "BAD_REQUEST");
+        }
+
+        assertToolError(token, "add_progress_comment", Map.of(
+                "workspaceId", workspaceId, "nodeId", foreignNodeId, "body", "Cross-workspace target"
+        ), "NOT_FOUND");
+
+        mockMvc.perform(post("/api/v1/workspaces/{workspaceId}/nodes/{nodeId}/trash", workspaceId, nodeId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":0}"))
+                .andExpect(status().isOk());
+        assertToolError(token, "add_progress_comment", Map.of(
+                "workspaceId", workspaceId, "nodeId", nodeId, "body", "Trashed node"
+        ), "NOT_FOUND");
+        assertToolError(token, "add_progress_comment", Map.of(
+                "workspaceId", workspaceId, "taskId", taskId, "body", "Trashed task"
+        ), "NOT_FOUND");
+    }
+
+    @Test
+    void relationToolsPersistThroughSharedServicesAndRespectPermissions() throws Exception {
+        UUID workspaceId = createWorkspace("Learning Relations");
+        UUID sourceNode = createNode(workspaceId, "Foundations");
+        UUID targetNode = createNode(workspaceId, "Applied");
+        UUID blockerTask = UUID.fromString(createTask(workspaceId, sourceNode, "Prerequisite").path("id").asText());
+        UUID blockedTask = UUID.fromString(createTask(workspaceId, targetNode, "Apply the concept").path("id").asText());
+        String organize = createConnection(
+                "Organization Bot", "chatgpt", List.of(workspaceId), List.of("organize")).token();
+        String write = createConnection(
+                "Resource Bot", "chatgpt", List.of(workspaceId), List.of("write")).token();
+
+        JsonNode updated = toolResult(organize, "update_knowledge_node", Map.of(
+                "workspaceId", workspaceId, "nodeId", sourceNode, "version", 0,
+                "name", "Core Concepts", "description", "## Notes", "icon", "book", "sort", 2, "isFavorite", true
+        ));
+        assertThat(updated.path("name").asText()).isEqualTo("Core Concepts");
+        assertThat(updated.path("isFavorite").asBoolean()).isTrue();
+        assertThat(updated.path("version").asLong()).isEqualTo(1);
+        assertToolError(organize, "update_knowledge_node", Map.of(
+                "workspaceId", workspaceId, "nodeId", sourceNode, "version", 0, "name", "Stale"
+        ), "CONFLICT");
+
+        JsonNode link = toolResult(organize, "create_knowledge_link", Map.of(
+                "workspaceId", workspaceId, "sourceNodeId", sourceNode, "targetNodeId", targetNode
+        ));
+        assertThat(link.path("sourceNodeId").asText()).isEqualTo(sourceNode.toString());
+        assertThat(link.path("targetNodeId").asText()).isEqualTo(targetNode.toString());
+
+        JsonNode dependent = toolResult(organize, "add_task_dependency", Map.of(
+                "workspaceId", workspaceId, "taskId", blockedTask, "blockerTaskId", blockerTask
+        ));
+        assertThat(dependent.path("blockedBy").get(0).path("id").asText()).isEqualTo(blockerTask.toString());
+        assertToolError(write, "add_task_dependency", Map.of(
+                "workspaceId", workspaceId, "taskId", blockerTask, "blockerTaskId", blockedTask
+        ), "CONFLICT");
+
+        JsonNode linked = toolResult(write, "link_task_node", Map.of(
+                "workspaceId", workspaceId, "taskId", blockedTask, "nodeId", sourceNode
+        ));
+        assertThat(linked.path("nodeId").asText()).isEqualTo(sourceNode.toString());
+
+        String resourceUrl = "https://example.org/study/notes";
+        Map<String, Object> resourceArgs = Map.of(
+                "workspaceId", workspaceId, "nodeId", targetNode, "taskId", blockedTask,
+                "title", "Study notes", "url", resourceUrl, "resourceType", "note", "sort", 3
+        );
+        JsonNode denied = objectMapper.readTree(mcpCall(
+                organize, toolCallBody("add_external_resource", resourceArgs)
+        ).getResponse().getContentAsString());
+        assertThat(denied.path("error").path("code").asInt()).isEqualTo(-32003);
+        JsonNode resource = toolResult(write, "add_external_resource", resourceArgs);
+        assertThat(resource.path("url").asText()).isEqualTo(resourceUrl);
+        assertThat(resource.path("resourceType").asText()).isEqualTo("note");
+        assertThat(resource.path("sort").asInt()).isEqualTo(3);
+        assertToolError(write, "add_external_resource", Map.of(
+                "workspaceId", workspaceId, "taskId", blockedTask, "title", "Invalid URL", "url", "file:///study"
+        ), "BAD_REQUEST");
+
+        mockMvc.perform(get("/api/v1/workspaces/{workspaceId}/tasks/{taskId}", workspaceId, blockedTask))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.linkedNodes[0].nodeId").value(sourceNode.toString()))
+                .andExpect(jsonPath("$.blockedBy[0].id").value(blockerTask.toString()));
+        mockMvc.perform(get("/api/v1/workspaces/{workspaceId}/resources", workspaceId)
+                        .param("taskId", blockedTask.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(resource.path("id").asText()));
+    }
+
+    private String toolCallBody(String tool, Map<String, Object> arguments) throws Exception {
+        return objectMapper.writeValueAsString(Map.of(
+                "jsonrpc", "2.0", "id", 1, "method", "tools/call",
+                "params", Map.of("name", tool, "arguments", arguments)
+        ));
+    }
+
+    private JsonNode toolResult(String token, String tool, Map<String, Object> arguments) throws Exception {
+        return extractToolResultJson(mcpCall(token, toolCallBody(tool, arguments)));
+    }
+
+    private JsonNode assertToolError(String token, String tool, Map<String, Object> arguments, String code) throws Exception {
+        MvcResult response = mcpCall(token, toolCallBody(tool, arguments));
+        JsonNode result = objectMapper.readTree(response.getResponse().getContentAsString()).path("result");
+        assertThat(result.path("isError").asBoolean()).isTrue();
+        JsonNode error = objectMapper.readTree(result.path("content").get(0).path("text").asText());
+        assertThat(error.path("error").asText()).isEqualTo(code);
+        return error;
+    }
+
+    private JsonNode createTask(UUID workspaceId, UUID nodeId, String title) throws Exception {
+        MvcResult response = mockMvc.perform(post("/api/v1/workspaces/{workspaceId}/tasks", workspaceId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("nodeId", nodeId, "title", title))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return objectMapper.readTree(response.getResponse().getContentAsString());
     }
 
     private record CreatedConn(UUID id, String token) {

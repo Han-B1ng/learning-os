@@ -84,7 +84,15 @@ class OpenApiExportIntegrationTest extends AbstractPostgresIntegrationTest {
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/views/{viewId}")).isTrue();
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/templates")).isTrue();
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/templates/{templateId}")).isTrue();
-        assertThat(paths.has("/api/v1/workspaces/{workspaceId}/activities")).isTrue();
+        JsonNode activityParameters = paths.path("/api/v1/workspaces/{workspaceId}/activities").path("get").path("parameters");
+        assertThat(activityParameters.findValuesAsText("name")).contains("entityType", "entityId", "limit", "cursor");
+        for (String commentPath : new String[]{"tasks/{taskId}/comments", "nodes/{nodeId}/comments"}) {
+            JsonNode post = paths.path("/api/v1/workspaces/{workspaceId}/" + commentPath).path("post");
+            assertThat(post.at("/requestBody/content/application~1json/schema/$ref").asText())
+                    .isEqualTo("#/components/schemas/CreateCommentRequest");
+            assertThat(post.at("/responses/201/content/*~1*/schema/$ref").asText())
+                    .isEqualTo("#/components/schemas/ActivityLogResponse");
+        }
         assertThat(paths.has("/api/v1/ai-connections")).isTrue();
         assertThat(paths.has("/api/v1/ai-connections/{connectionId}/revoke")).isTrue();
         assertThat(paths.has("/mcp")).isTrue();

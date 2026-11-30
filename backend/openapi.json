@@ -248,6 +248,19 @@
         },
         "type" : "object"
       },
+      "CreateCommentRequest" : {
+        "description" : "Markdown learning progress comment",
+        "properties" : {
+          "body" : {
+            "description" : "Markdown comment body",
+            "maxLength" : 20000,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "body" ],
+        "type" : "object"
+      },
       "CreateExternalResourceRequest" : {
         "description" : "Request payload for attaching an external learning resource (URL must use http:// or https://)",
         "properties" : {
@@ -1994,6 +2007,23 @@
           "schema" : {
             "type" : "string"
           }
+        }, {
+          "description" : "Optional entity type filter, for example task or knowledge_node",
+          "in" : "query",
+          "name" : "entityType",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Optional entity UUID filter",
+          "in" : "query",
+          "name" : "entityId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -2334,6 +2364,52 @@
           }
         },
         "summary" : "Aggregate explicit links and [[NodeName]] mentions referencing this knowledge node",
+        "tags" : [ "Knowledge Tree" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/nodes/{nodeId}/comments" : {
+      "post" : {
+        "operationId" : "addKnowledgeNodeComment",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "nodeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateCommentRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ActivityLogResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Record a Markdown learning progress comment on an active knowledge node",
         "tags" : [ "Knowledge Tree" ]
       }
     },
@@ -3012,6 +3088,52 @@
           }
         },
         "summary" : "Archive a task (archived done tasks continue to count in graph stats; incomplete archived tasks are excluded)",
+        "tags" : [ "Tasks" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/tasks/{taskId}/comments" : {
+      "post" : {
+        "operationId" : "addTaskComment",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "taskId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateCommentRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ActivityLogResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Record a Markdown learning progress comment on an active task",
         "tags" : [ "Tasks" ]
       }
     },

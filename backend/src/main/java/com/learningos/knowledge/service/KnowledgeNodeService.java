@@ -1,6 +1,8 @@
 package com.learningos.knowledge.service;
 
 import com.learningos.activity.api.ActivityLogApi;
+import com.learningos.activity.dto.CreateCommentRequest;
+import com.learningos.activity.vo.ActivityLogResponse;
 import com.learningos.common.identity.CurrentUser;
 import com.learningos.common.identity.CurrentUserProvider;
 import com.learningos.common.web.ConflictException;
@@ -104,6 +106,22 @@ public class KnowledgeNodeService implements KnowledgeNodeAccessApi {
         return roots.stream()
                 .map(root -> buildTreeNode(root, childrenByParent))
                 .toList();
+    }
+
+    @Transactional
+    public ActivityLogResponse addComment(UUID workspaceId, UUID nodeId, String body) {
+        CurrentUser user = currentUserProvider.requireCurrentUser();
+        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+
+        String trimmedBody = CreateCommentRequest.normalizeBody(body);
+        String name = knowledgeNodeMapper.findActiveNodeNameForShare(nodeId, workspaceId);
+        if (name == null) {
+            throw new ResourceNotFoundException("Active knowledge node not found");
+        }
+        return activityLogApi.recordActivityReturning(
+                workspaceId, user.id(), "knowledge_node.commented", "knowledge_node", nodeId,
+                Map.of("name", name, "body", trimmedBody)
+        );
     }
 
     @Transactional

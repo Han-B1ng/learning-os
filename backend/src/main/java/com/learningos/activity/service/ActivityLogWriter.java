@@ -3,11 +3,14 @@ package com.learningos.activity.service;
 import com.learningos.activity.api.ActivityLogApi;
 import com.learningos.activity.entity.ActivityLogEntity;
 import com.learningos.activity.mapper.ActivityLogMapper;
+import com.learningos.activity.vo.ActivityLogResponse;
 import com.learningos.common.identity.RequestActor;
 import com.learningos.common.identity.RequestActorContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.UUID;
 
@@ -34,6 +37,19 @@ public class ActivityLogWriter implements ActivityLogApi {
             UUID entityId,
             Map<String, Object> summary
     ) {
+        recordActivityReturning(workspaceId, actorUserId, action, entityType, entityId, summary);
+    }
+
+    @Override
+    @Transactional
+    public ActivityLogResponse recordActivityReturning(
+            UUID workspaceId,
+            UUID actorUserId,
+            String action,
+            String entityType,
+            UUID entityId,
+            Map<String, Object> summary
+    ) {
         RequestActor actor = RequestActorContext.get().orElse(null);
 
         ActivityLogEntity entity = new ActivityLogEntity();
@@ -52,6 +68,8 @@ public class ActivityLogWriter implements ActivityLogApi {
         entity.setEntityType(entityType);
         entity.setEntityId(entityId);
         entity.setSummary(summary != null ? summary : Map.of());
+        entity.setCreatedAt(Instant.now().truncatedTo(ChronoUnit.MICROS));
         activityLogMapper.insert(entity);
+        return ActivityLogResponse.fromEntity(entity);
     }
 }
