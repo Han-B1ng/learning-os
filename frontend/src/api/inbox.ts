@@ -1,9 +1,13 @@
 import { apiClient } from './client'
-import type { CreateInboxTaskRequest, InboxTaskResponse, UUID } from './types'
+import type { CreateInboxTaskRequest, InboxTaskResponse, ListInboxParams, UUID } from './types'
 
-export async function listInboxTasks(workspaceId: UUID): Promise<InboxTaskResponse[]> {
+export async function listInboxTasks(
+  workspaceId: UUID,
+  params?: ListInboxParams,
+): Promise<InboxTaskResponse[]> {
   const { data } = await apiClient.get<InboxTaskResponse[]>(
     `/api/v1/workspaces/${workspaceId}/inbox`,
+    { params },
   )
   return data
 }

@@ -49,3 +49,7 @@ export function collectDescendantIds(node: KnowledgeTreeNodeResponse): Set<UUID>
   walk(node)
   return ids
 }
+
+export function favoriteTreeOptions(options: FlatTreeOption[]) {
+  return options.filter(({ node }) => node.isFavorite)
+}

@@ -44,7 +44,7 @@ const emit = defineEmits<{
 
 const containerRef = ref<HTMLDivElement | null>(null)
 const hoveredNode = ref<AdapterGraphNode | null>(null)
-const legendOpen = ref(true)
+const legendOpen = ref(false)
 const firstRenderMs = ref<number>(0)
 const currentFps = ref<number>(60)
 
@@ -70,11 +70,11 @@ function buildG6Data(model: KnowledgeGraphModel): GraphData {
   const isDark = props.theme === 'dark'
   const denseGraph = model.nodes.length >= 300
   const labelColor = isDark ? '#e2e8f0' : '#1e293b'
-  const edgeColor = isDark ? '#334155' : '#cbd5e1'
-  const rootFill = isDark ? '#1e293b' : '#0f172a'
-  const rootStroke = isDark ? '#6c8cff' : '#3b5bdb'
+  const edgeColor = isDark ? '#303238' : '#c9ccd3'
+  const rootFill = isDark ? '#2a2c31' : '#3a3d43'
+  const rootStroke = isDark ? '#a0a8b8' : '#515c70'
 
-  const nodes = model.nodes.map((node) => {
+  const nodes: NonNullable<GraphData['nodes']> = model.nodes.map((node) => {
     const pos = positions.get(node.id) ?? { x: 0, y: 0 }
     const palette = GRAPH_STATUS_META[node.colorKey][isDark ? 'dark' : 'light']
     const isSelected = props.selectedNodeId === node.id
@@ -114,7 +114,7 @@ function buildG6Data(model: KnowledgeGraphModel): GraphData {
         labelOffsetY: 5,
         labelBackground: !denseGraph || node.isRoot || isSelected,
         labelBackgroundFill: isDark ? 'rgba(14, 16, 20, 0.78)' : 'rgba(248, 249, 251, 0.85)',
-        labelBackgroundRadius: 3,
+        labelBackgroundRadius: 4,
         labelPadding: [1, 4, 1, 4],
       },
     }
@@ -187,7 +187,7 @@ async function renderGraph() {
     container,
     width,
     height,
-    autoFit: 'view',
+    autoFit: { type: 'view', options: { when: 'overflow' } },
     padding: 40,
     animation: false,
     zoomRange: [0.08, 4],
@@ -239,7 +239,9 @@ async function renderGraph() {
 
 async function resetView() {
   if (!graphInstance || graphInstance.destroyed) return
-  await graphInstance.fitView()
+  const graph = graphInstance
+  await graph.zoomTo(1, false)
+  if (!graph.destroyed) await graph.fitView({ when: 'overflow' }, false)
 }
 
 async function zoomBy(ratio: number) {
@@ -300,10 +302,27 @@ onBeforeUnmount(() => {
       aria-label="知识图谱画布"
     />
 
-    <!-- Top-right Canvas Controls -->
-    <div
-      class="absolute top-3 right-3 z-10 flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 p-1 shadow-sm backdrop-blur-sm"
-    >
+    <div v-if="focusedNodeId || selectedNodeId" class="absolute top-5 right-5 z-10">
+      <button
+        v-if="focusedNodeId"
+        type="button"
+        class="wb-button wb-outlined bg-[var(--bg-surface-subtle)]"
+        @click="emit('focus-node', null)"
+      >
+        <RotateCcw class="size-3.5" /> 退出聚焦
+      </button>
+      <button
+        v-else
+        type="button"
+        class="wb-button wb-outlined bg-[var(--bg-surface-subtle)]"
+        @click="emit('focus-node', selectedNodeId)"
+      >
+        <Crosshair class="size-3.5" /> 聚焦子树
+      </button>
+    </div>
+    <span v-if="focusedNodeId && !hoveredNode" class="absolute top-6 left-6 text-xs text-[var(--text-muted)]">聚焦视图</span>
+
+    <div class="absolute right-5 bottom-5 z-10 flex items-center gap-1 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-1.5">
       <button
         type="button"
         class="flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
@@ -326,31 +345,11 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
-        title="重置视图 (Fit View)"
+        title="重置视图"
         @click="resetView"
       >
         <Maximize2 class="h-3.5 w-3.5" />
-        <span>Reset View</span>
-      </button>
-      <button
-        v-if="focusedNodeId"
-        type="button"
-        class="flex h-7 items-center gap-1 rounded-md bg-[var(--accent-soft)] px-2 text-xs font-medium text-[var(--accent)] hover:opacity-90"
-        title="返回全局图谱"
-        @click="emit('focus-node', null)"
-      >
-        <RotateCcw class="h-3.5 w-3.5" />
-        <span>退出 Focus</span>
-      </button>
-      <button
-        v-else-if="selectedNodeId"
-        type="button"
-        class="flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
-        title="聚焦当前选中节点的子树"
-        @click="emit('focus-node', selectedNodeId)"
-      >
-        <Crosshair class="h-3.5 w-3.5" />
-        <span>Focus 子树</span>
+        <span>重置视图</span>
       </button>
     </div>
 
@@ -422,7 +421,7 @@ onBeforeUnmount(() => {
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-1.5 font-medium text-[var(--text-secondary)]">
           <Info class="h-3.5 w-3.5 text-[var(--text-muted)]" />
-          <span>图谱状态语义（节点尺寸 = 有效任务数非线性缩放）</span>
+          <span>图谱状态图例</span>
         </div>
         <button
           type="button"
@@ -446,7 +445,7 @@ onBeforeUnmount(() => {
           {{ GRAPH_SEMANTIC_DISCLAIMER }}
         </p>
         <p class="text-[10px] text-[var(--text-muted)]">
-          交互提示：滚轮缩放 · 拖动画布平移 · 单击节点查看详情 · 双击节点 Focus 子树
+          滚轮缩放 · 拖动画布平移 · 单击查看详情 · 双击聚焦子树
         </p>
       </div>
     </div>

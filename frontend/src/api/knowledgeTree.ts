@@ -1,20 +1,20 @@
 import { apiClient } from './client'
 import type {
   CreateKnowledgeNodeRequest,
+  KnowledgeLinkResponse,
   KnowledgeNodeResponse,
   KnowledgeTreeNodeResponse,
+  LocalGraphResponse,
   MoveKnowledgeNodeRequest,
-  UpdateKnowledgeNodeRequest,
+  NodeBacklinksResponse,
+  NodeVersionRequest,
+  RestoreKnowledgeNodeRequest,
   UUID,
+  UpdateKnowledgeNodeRequest,
 } from './types'
 
-export async function getKnowledgeTree(
-  workspaceId: UUID,
-): Promise<KnowledgeTreeNodeResponse[]> {
-  const { data } = await apiClient.get<KnowledgeTreeNodeResponse[]>(
-    `/api/v1/workspaces/${workspaceId}/tree`,
-  )
-  return data
+export interface LocalGraphParams {
+  depth?: 1 | 2
 }
 
 export async function createKnowledgeNode(
@@ -26,6 +26,10 @@ export async function createKnowledgeNode(
     payload,
   )
   return data
+}
+
+export async function permanentlyDeleteNode(workspaceId: UUID, nodeId: UUID): Promise<void> {
+  await apiClient.delete(`/api/v1/workspaces/${workspaceId}/nodes/${nodeId}`)
 }
 
 export async function updateKnowledgeNode(
@@ -40,6 +44,32 @@ export async function updateKnowledgeNode(
   return data
 }
 
+export async function getBacklinks(workspaceId: UUID, nodeId: UUID): Promise<NodeBacklinksResponse> {
+  const { data } = await apiClient.get<NodeBacklinksResponse>(
+    `/api/v1/workspaces/${workspaceId}/nodes/${nodeId}/backlinks`,
+  )
+  return data
+}
+
+export async function listNodeLinks(workspaceId: UUID, nodeId: UUID): Promise<KnowledgeLinkResponse[]> {
+  const { data } = await apiClient.get<KnowledgeLinkResponse[]>(
+    `/api/v1/workspaces/${workspaceId}/nodes/${nodeId}/links`,
+  )
+  return data
+}
+
+export async function getLocalGraph(
+  workspaceId: UUID,
+  nodeId: UUID,
+  params?: LocalGraphParams,
+): Promise<LocalGraphResponse> {
+  const { data } = await apiClient.get<LocalGraphResponse>(
+    `/api/v1/workspaces/${workspaceId}/nodes/${nodeId}/local-graph`,
+    { params },
+  )
+  return data
+}
+
 export async function moveKnowledgeNode(
   workspaceId: UUID,
   nodeId: UUID,
@@ -48,6 +78,37 @@ export async function moveKnowledgeNode(
   const { data } = await apiClient.post<KnowledgeNodeResponse>(
     `/api/v1/workspaces/${workspaceId}/nodes/${nodeId}/move`,
     payload,
+  )
+  return data
+}
+
+export async function restoreNode(
+  workspaceId: UUID,
+  nodeId: UUID,
+  payload: RestoreKnowledgeNodeRequest,
+): Promise<KnowledgeNodeResponse> {
+  const { data } = await apiClient.post<KnowledgeNodeResponse>(
+    `/api/v1/workspaces/${workspaceId}/nodes/${nodeId}/restore`,
+    payload,
+  )
+  return data
+}
+
+export async function trashNode(
+  workspaceId: UUID,
+  nodeId: UUID,
+  payload: NodeVersionRequest,
+): Promise<KnowledgeNodeResponse> {
+  const { data } = await apiClient.post<KnowledgeNodeResponse>(
+    `/api/v1/workspaces/${workspaceId}/nodes/${nodeId}/trash`,
+    payload,
+  )
+  return data
+}
+
+export async function getKnowledgeTree(workspaceId: UUID): Promise<KnowledgeTreeNodeResponse[]> {
+  const { data } = await apiClient.get<KnowledgeTreeNodeResponse[]>(
+    `/api/v1/workspaces/${workspaceId}/tree`,
   )
   return data
 }

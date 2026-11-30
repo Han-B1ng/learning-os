@@ -1,49 +1,50 @@
 @import "tailwindcss";
+@import "./workbench.css";
 
 :root {
   color-scheme: light dark;
 
   /* Raw Light Tokens (Linear / Apple HIG Calm High-Density) */
-  --bg-app-light: #f8f9fb;
-  --bg-sidebar-light: #f3f4f7;
+  --bg-app-light: #f5f6f8;
+  --bg-sidebar-light: #eff0f3;
   --bg-surface-light: #ffffff;
-  --bg-surface-subtle-light: #f1f3f6;
-  --bg-surface-hover-light: #eaedf2;
-  --bg-surface-active-light: #e2e7f0;
-  --border-subtle-light: #e4e6ec;
-  --border-strong-light: #cfd4df;
-  --text-primary-light: #14171f;
-  --text-secondary-light: #4b5263;
-  --text-muted-light: #767f94;
-  --accent-light: #3b5bdb;
-  --accent-soft-light: #eef2ff;
+  --bg-surface-subtle-light: #f0f1f4;
+  --bg-surface-hover-light: #e9ebef;
+  --bg-surface-active-light: #e2e5eb;
+  --border-subtle-light: #d9dce3;
+  --border-strong-light: #b9bec8;
+  --text-primary-light: #20232a;
+  --text-secondary-light: #444a56;
+  --text-muted-light: #626975;
+  --accent-light: #515c70;
+  --accent-soft-light: #e2e5eb;
 
   /* Raw Dark Tokens */
-  --bg-app-dark: #0e1014;
-  --bg-sidebar-dark: #13161c;
-  --bg-surface-dark: #171a21;
-  --bg-surface-subtle-dark: #1d212a;
-  --bg-surface-hover-dark: #232834;
-  --bg-surface-active-dark: #2a3142;
-  --border-subtle-dark: #242936;
-  --border-strong-dark: #343b4d;
-  --text-primary-dark: #eceff4;
-  --text-secondary-dark: #a6b0c3;
-  --text-muted-dark: #747f96;
-  --accent-dark: #6c8cff;
-  --accent-soft-dark: #1e2742;
+  --bg-app-dark: #101012;
+  --bg-sidebar-dark: #0c0c0e;
+  --bg-surface-dark: #16171b;
+  --bg-surface-subtle-dark: #191b20;
+  --bg-surface-hover-dark: #25272d;
+  --bg-surface-active-dark: #202227;
+  --border-subtle-dark: #24262c;
+  --border-strong-dark: #353944;
+  --text-primary-dark: #f4f5f6;
+  --text-secondary-dark: #a7abb4;
+  --text-muted-dark: #8b909b;
+  --accent-dark: #a1aabd;
+  --accent-soft-dark: #25272d;
 
   /* Semantic Graph / Status Tokens (5 states) */
   --status-blue-light: #2563eb;
-  --status-blue-dark: #60a5fa;
+  --status-blue-dark: #85aef9;
   --status-yellow-light: #d97706;
-  --status-yellow-dark: #fbbf24;
+  --status-yellow-dark: #edc780;
   --status-green-light: #16a34a;
-  --status-green-dark: #4ade80;
+  --status-green-dark: #80cba9;
   --status-purple-light: #7c3aed;
-  --status-purple-dark: #a78bfa;
+  --status-purple-dark: #c3acf8;
   --status-gray-light: #64748b;
-  --status-gray-dark: #94a3b8;
+  --status-gray-dark: #a4abba;
 
   /* Fallback defaults (light) */
   --bg-app: var(--bg-app-light);
@@ -155,18 +156,24 @@ body,
 dialog.app-modal {
   padding: 0;
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
-  background-color: var(--bg-surface);
+  border-radius: 12px;
+  background-color: var(--bg-surface-subtle);
   color: var(--text-primary);
-  max-width: min(460px, calc(100vw - 2rem));
+  max-width: min(492px, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
   width: 100%;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
   margin: auto;
   box-shadow: 0 20px 50px rgb(0 0 0 / 0.28);
 }
 
 dialog.app-modal[open] {
+  visibility: visible;
   display: flex;
   flex-direction: column;
+  animation: wb-pop-in 140ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 dialog.app-modal:modal {
@@ -175,7 +182,6 @@ dialog.app-modal:modal {
 
 dialog.app-modal::backdrop {
   background-color: rgb(9 11 16 / 0.52);
-  backdrop-filter: blur(2px);
   overflow: hidden;
   overscroll-behavior: contain;
 }

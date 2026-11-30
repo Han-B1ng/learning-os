@@ -22,7 +22,7 @@ const colorVar = computed(() => `var(--status-${props.colorKey})`)
 
 <template>
   <span
-    class="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] font-medium text-[var(--text-secondary)]"
+    class="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] font-medium text-[var(--text-secondary)]"
     :class="compact ? 'px-1.5 py-0.5 text-[11px]' : 'px-2 py-0.5 text-xs'"
     :title="meta.description"
   >

@@ -4,6 +4,7 @@ import { X } from 'lucide-vue-next'
 
 const props = defineProps<{
   open: boolean
+  busy?: boolean
   title: string
   subtitle?: string
 }>()
@@ -35,7 +36,7 @@ function handlePointerDown(event: PointerEvent) {
 function handlePointerUp(event: PointerEvent) {
   const dialog = dialogRef.value
   if (!dialog) return
-  if (pressedOutside && isOutsideDialog(event, dialog)) {
+  if (!props.busy && pressedOutside && isOutsideDialog(event, dialog)) {
     dialog.close()
   }
   pressedOutside = false
@@ -78,36 +79,40 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <dialog
-    ref="dialogRef"
-    class="app-modal"
-    closedby="any"
-    :aria-labelledby="titleId"
-    @close="handleNativeClose"
-    @pointerdown="handlePointerDown"
-    @pointerup="handlePointerUp"
-  >
-    <div class="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-4 py-3">
-      <div class="min-w-0">
-        <h1 :id="titleId" class="text-sm font-semibold text-[var(--text-primary)]">
-          {{ title }}
-        </h1>
-        <p v-if="subtitle" class="mt-0.5 text-xs text-[var(--text-muted)]">
-          {{ subtitle }}
-        </p>
+  <Teleport to="body">
+    <dialog
+      ref="dialogRef"
+      class="app-modal"
+      :closedby="busy ? 'none' : 'closerequest'"
+      @cancel="busy && $event.preventDefault()"
+      :aria-labelledby="titleId"
+      @close="handleNativeClose"
+      @pointerdown="handlePointerDown"
+      @pointerup="handlePointerUp"
+    >
+      <div class="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-4 py-3">
+        <div class="min-w-0">
+          <h1 :id="titleId" class="text-sm font-semibold text-[var(--text-primary)]">
+            {{ title }}
+          </h1>
+          <p v-if="subtitle" class="mt-0.5 text-xs text-[var(--text-muted)]">
+            {{ subtitle }}
+          </p>
+        </div>
+        <button
+          type="button"
+          class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
+          aria-label="关闭弹窗"
+          :disabled="busy"
+          @click="dialogRef?.close()"
+        >
+          <X class="h-4 w-4" />
+        </button>
       </div>
-      <button
-        type="button"
-        class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
-        aria-label="关闭弹窗"
-        @click="dialogRef?.close()"
-      >
-        <X class="h-4 w-4" />
-      </button>
-    </div>
 
-    <div class="p-4">
-      <slot />
-    </div>
-  </dialog>
+      <div class="p-4">
+        <slot />
+      </div>
+    </dialog>
+  </Teleport>
 </template>

@@ -1,79 +1,246 @@
-/**
- * Strict TypeScript API types aligned with backend/openapi.json (OpenAPI 3.1.0).
- */
+// DTOs and response projections for backend/openapi.json (V005).
 
 export type UUID = string
+
 export type ISODateTime = string
+
+export type ISODate = string
+
+export type TaskPriority = 'urgent' | 'high' | 'medium' | 'low' | 'none'
 
 export type GraphColorKey = 'blue' | 'yellow' | 'green' | 'purple' | 'gray'
 
-export type WorkflowStatusCategory =
-  | 'backlog'
-  | 'todo'
-  | 'in_progress'
-  | 'review'
-  | 'done'
-  | 'canceled'
+export type WorkflowStatusCategory = 'backlog' | 'todo' | 'in_progress' | 'review' | 'done' | 'canceled'
 
-// ---------------------------------------------------------------------------
-// Workspaces
-// ---------------------------------------------------------------------------
-
-export interface WorkspaceResponse {
-  id: UUID
-  name: string
-  icon?: string | null
-  version: number
+export interface ActivityLogResponse {
+  action: string
+  actorType: string
+  actorUserId: UUID
+  aiConnectionId: UUID | null
   createdAt: ISODateTime
+  entityId: UUID
+  entityType: string
+  id: UUID
+  source: string
+  summary: Record<string, unknown>
+  workspaceId: UUID
+}
+
+export interface ActivityPageResponse {
+  hasMore: boolean
+  items: ActivityLogResponse[]
+  nextCursor: string | null
+}
+
+export interface AddTaskDependencyRequest {
+  blockerTaskId: UUID
+}
+
+export interface AiConnectionResponse {
+  createdAt: ISODateTime
+  expiresAt: ISODateTime | null
+  id: UUID
+  lastUsedAt: ISODateTime | null
+  name: string
+  permissions: string[]
+  provider: string
+  revokedAt: ISODateTime | null
+  tokenPrefix: string
   updatedAt: ISODateTime
+  workspaceIds: UUID[]
+}
+
+export interface BacklinkNodeItem {
+  icon: string | null
+  id: UUID
+  linkId: UUID | null
+  name: string
+  sourceType: 'knowledge_link' | 'mention'
+}
+
+export interface BacklinkTaskItem {
+  id: UUID
+  identifier: string
+  nodeId: UUID | null
+  priority: TaskPriority
+  sourceType: 'task_knowledge_link' | 'mention'
+  statusId: UUID
+  title: string
+}
+
+export interface CreateAiConnectionRequest {
+  expiresAt?: ISODateTime | null
+  name: string
+  permissions: string[]
+  provider: string
+  workspaceIds: UUID[]
+}
+
+export interface CreateAiConnectionResponse {
+  connection: AiConnectionResponse
+  plainTextToken: string
+}
+
+export interface CreateExternalResourceRequest {
+  nodeId?: UUID | null
+  resourceType?: 'link' | 'note'
+  sort?: number
+  taskId?: UUID | null
+  title: string
+  url: string
+}
+
+export interface CreateInboxTaskRequest {
+  description?: string | null
+  priority?: TaskPriority
+  snoozedUntil?: ISODateTime | null
+  title: string
+}
+
+export interface CreateKnowledgeLinkRequest {
+  sourceNodeId: UUID
+  targetNodeId: UUID
+}
+
+export interface CreateKnowledgeNodeRequest {
+  description?: string | null
+  icon?: string | null
+  name: string
+  parentId?: UUID | null
+  sort?: number
+}
+
+export interface CreateSavedViewRequest {
+  displayConfig?: Record<string, unknown>
+  filterConfig?: Record<string, unknown>
+  icon?: string | null
+  name: string
+  sort?: number
+}
+
+export interface CreateTaskFromTemplateRequest {
+  nodeId?: UUID | null
+  statusId?: UUID
+  templateId: UUID
+  title?: string
+}
+
+export interface CreateTaskRequest {
+  description?: string | null
+  dueDate?: ISODate | null
+  nodeId?: UUID | null
+  parentTaskId?: UUID | null
+  priority?: TaskPriority
+  snoozedUntil?: ISODateTime | null
+  sort?: number
+  startDate?: ISODate | null
+  statusId?: UUID
+  title: string
+}
+
+export interface CreateTaskTemplateRequest {
+  defaultPriority?: TaskPriority
+  descriptionTemplate?: string | null
+  name: string
+  sort?: number
+  subtaskTitles?: string[]
 }
 
 export interface CreateWorkspaceRequest {
+  icon?: string | null
+  issuePrefix?: string
   name: string
-  icon?: string | null
 }
 
-export interface UpdateWorkspaceRequest {
-  name?: string
-  icon?: string | null
-  version: number
+export interface ExternalResourceResponse {
+  createdAt: ISODateTime
+  id: UUID
+  nodeId: UUID | null
+  resourceType: string
+  sort: number
+  taskId: UUID | null
+  title: string
+  updatedAt: ISODateTime
+  url: string
+  workspaceId: UUID
 }
 
-// ---------------------------------------------------------------------------
-// Knowledge Tree
-// ---------------------------------------------------------------------------
+export interface GraphLinkResponse {
+  createdAt: ISODateTime
+  id: UUID
+  sourceNodeId: UUID
+  targetNodeId: UUID
+}
+
+export interface GraphNodeResponse {
+  backlogCount: number
+  completionRate: number | null
+  defaultColorKey: GraphColorKey
+  doneCount: number
+  effectiveTaskCount: number
+  icon: string | null
+  id: UUID
+  inProgressCount: number
+  isFavorite: boolean
+  name: string
+  parentId: UUID | null
+  pinnedX: number | null
+  pinnedY: number | null
+  reviewCount: number
+  sort: number
+  todoCount: number
+}
+
+export interface InboxTaskResponse extends Omit<TaskResponse, 'archivedAt' | 'deletedAt'> {
+  nodeId: null
+  nodeName: null
+  parentTaskId: null
+}
+
+export interface KnowledgeLinkResponse {
+  createdAt: ISODateTime
+  id: UUID
+  sourceNodeId: UUID
+  targetNodeId: UUID
+  workspaceId: UUID
+}
 
 export interface KnowledgeNodeResponse {
-  id: UUID
-  workspaceId: UUID
-  parentId?: UUID | null
-  name: string
-  description?: string | null
-  icon?: string | null
-  sort: number
-  version: number
   createdAt: ISODateTime
+  description: string | null
+  icon: string | null
+  id: UUID
+  isFavorite: boolean
+  name: string
+  parentId: UUID | null
+  pinnedX: number | null
+  pinnedY: number | null
+  sort: number
   updatedAt: ISODateTime
+  version: number
+  workspaceId: UUID
 }
 
 export interface KnowledgeTreeNodeResponse extends KnowledgeNodeResponse {
   children: KnowledgeTreeNodeResponse[]
 }
 
-export interface CreateKnowledgeNodeRequest {
-  name: string
-  parentId?: UUID | null
-  description?: string | null
-  icon?: string | null
-  sort?: number
+export interface LinkTaskNodeRequest {
+  nodeId: UUID
 }
 
-export interface UpdateKnowledgeNodeRequest {
-  name?: string
-  description?: string | null
-  icon?: string | null
-  sort?: number
-  version: number
+export interface LocalGraphEdgeResponse {
+  childNodeId: UUID
+  parentNodeId: UUID
+}
+
+export interface LocalGraphResponse {
+  centerNodeId: UUID
+  depth: number
+  hierarchyEdges: LocalGraphEdgeResponse[]
+  links: GraphLinkResponse[]
+  nodes: GraphNodeResponse[]
+  workspaceId: UUID
 }
 
 export interface MoveKnowledgeNodeRequest {
@@ -82,111 +249,220 @@ export interface MoveKnowledgeNodeRequest {
   version: number
 }
 
-// ---------------------------------------------------------------------------
-// Inbox
-// ---------------------------------------------------------------------------
-
-export interface InboxTaskResponse {
-  id: UUID
-  workspaceId: UUID
-  nodeId: null
-  parentTaskId: null
-  statusId: UUID
-  title: string
-  description?: string | null
-  sort: number
-  version: number
-  createdAt: ISODateTime
-  updatedAt: ISODateTime
+export interface NodeBacklinksResponse {
+  linkedNodes: BacklinkNodeItem[]
+  linkedTasks: BacklinkTaskItem[]
+  mentionedByNodes: BacklinkNodeItem[]
+  mentionedByTasks: BacklinkTaskItem[]
+  nodeId: UUID
+  nodeName: string
 }
 
-export interface CreateInboxTaskRequest {
-  title: string
-  description?: string | null
-}
-
-// ---------------------------------------------------------------------------
-// Workflow Statuses & Tasks (Stage 2A)
-// ---------------------------------------------------------------------------
-
-export interface WorkflowStatusResponse {
-  id: UUID
-  name: string
-  category: WorkflowStatusCategory | string
-  color?: string | null
-  sort: number
-  isDefault: boolean
-}
-
-export interface TaskResponse {
-  id: UUID
-  workspaceId: UUID
-  nodeId?: UUID | null
-  parentTaskId?: UUID | null
-  statusId: UUID
-  title: string
-  description?: string | null
-  sort: number
-  version: number
-  createdAt: ISODateTime
-  updatedAt: ISODateTime
-}
-
-export interface TaskDetailResponse extends TaskResponse {
-  subtasks: TaskResponse[]
-}
-
-export interface CreateTaskRequest {
-  title: string
-  description?: string | null
-  nodeId?: UUID | null
-  parentTaskId?: UUID | null
-  statusId?: UUID | null
-  sort?: number
-}
-
-export interface UpdateTaskRequest {
-  title?: string
-  description?: string | null
-  statusId?: UUID | null
-  sort?: number
+export interface NodeVersionRequest {
   version: number
 }
 
 export interface OrganizeTaskRequest {
   nodeId?: UUID | null
   parentTaskId?: UUID | null
-  statusId?: UUID | null
+  statusId?: UUID
   version: number
+}
+
+export interface RestoreKnowledgeNodeRequest {
+  moveToRoot?: boolean
+  parentId?: UUID | null
+  version: number
+}
+
+export interface RestoreTaskRequest {
+  targetNodeId?: UUID
+  version: number
+}
+
+export interface SavedViewResponse {
+  createdAt: ISODateTime
+  displayConfig: Record<string, unknown>
+  filterConfig: Record<string, unknown>
+  icon: string | null
+  id: UUID
+  name: string
+  sort: number
+  updatedAt: ISODateTime
+  workspaceId: UUID
+}
+
+export interface TaskBriefResponse {
+  id: UUID
+  identifier: string
+  statusCategory: WorkflowStatusCategory
+  statusId: UUID
+  title: string
+}
+
+export interface TaskDetailResponse extends TaskResponse {
+  blockedBy: TaskBriefResponse[]
+  blocking: TaskBriefResponse[]
+  linkedNodes: TaskLinkedNodeResponse[]
+  subtasks: TaskResponse[]
+}
+
+export interface TaskLinkedNodeResponse {
+  createdAt: ISODateTime
+  nodeId: UUID
+  nodeName: string
+}
+
+export interface TaskResponse {
+  archivedAt: ISODateTime | null
+  createdAt: ISODateTime
+  deletedAt: ISODateTime | null
+  description: string | null
+  dueDate: ISODate | null
+  id: UUID
+  identifier: string
+  isBlocked: boolean
+  nodeId: UUID | null
+  nodeName: string | null
+  parentTaskId: UUID | null
+  priority: TaskPriority
+  snoozedUntil: ISODateTime | null
+  sort: number
+  startDate: ISODate | null
+  statusId: UUID
+  taskNumber: number
+  title: string
+  updatedAt: ISODateTime
+  version: number
+  workspaceId: UUID
+}
+
+export interface TaskTemplateView {
+  createdAt: ISODateTime
+  defaultPriority: TaskPriority
+  descriptionTemplate: string | null
+  id: UUID
+  name: string
+  sort: number
+  subtaskTitles: string[]
+  updatedAt: ISODateTime
+  workspaceId: UUID
+}
+
+export interface TaskVersionRequest {
+  version: number
+}
+
+export interface TrashedNodeItem {
+  deletedAt: ISODateTime
+  id: UUID
+  name: string
+  parentActive: boolean
+  parentId: UUID | null
+  version: number
+}
+
+export interface TrashedTaskItem {
+  deletedAt: ISODateTime
+  id: UUID
+  primaryNodeActive: boolean
+  primaryNodeId: UUID | null
+  primaryNodeName: string | null
+  taskKey: string
+  title: string
+  version: number
+}
+
+export interface UpdateKnowledgeNodeRequest {
+  clearPin?: boolean
+  description?: string | null
+  icon?: string | null
+  isFavorite?: boolean
+  name?: string
+  pinnedX?: number | null
+  pinnedY?: number | null
+  sort?: number
+  version: number
+}
+
+export interface UpdateSavedViewRequest {
+  displayConfig?: Record<string, unknown>
+  filterConfig?: Record<string, unknown>
+  icon?: string | null
+  name?: string
+  sort?: number
+}
+
+export interface UpdateTaskRequest {
+  clearSnooze?: boolean
+  description?: string | null
+  dueDate?: ISODate | null
+  priority?: TaskPriority
+  snoozedUntil?: ISODateTime | null
+  sort?: number
+  startDate?: ISODate | null
+  statusId?: UUID
+  title?: string
+  version: number
+}
+
+export interface UpdateWorkspaceRequest {
+  icon?: string | null
+  name?: string
+  version: number
+}
+
+export interface WorkflowStatusResponse {
+  category: WorkflowStatusCategory
+  color: string | null
+  id: UUID
+  isDefault: boolean
+  name: string
+  sort: number
+}
+
+export interface WorkspaceGraphResponse {
+  links: GraphLinkResponse[]
+  nodes: GraphNodeResponse[]
+  workspaceId: UUID
+}
+
+export interface WorkspaceResponse {
+  createdAt: ISODateTime
+  icon: string | null
+  id: UUID
+  issuePrefix: string
+  name: string
+  updatedAt: ISODateTime
+  version: number
+}
+
+export interface WorkspaceTrashResponse {
+  trashedNodes: TrashedNodeItem[]
+  trashedTasks: TrashedTaskItem[]
+  workspaceId: UUID
 }
 
 export interface ListTasksParams {
   nodeId?: UUID
+  includeSubtree?: boolean
   statusId?: UUID
+  priority?: TaskPriority
   includeInbox?: boolean
+  includeSnoozed?: boolean
 }
 
-// ---------------------------------------------------------------------------
-// Knowledge Graph (Stage 2A)
-// ---------------------------------------------------------------------------
-
-export interface GraphNodeResponse {
-  id: UUID
-  parentId?: UUID | null
-  name: string
-  icon?: string | null
-  sort: number
-  effectiveTaskCount: number
-  doneCount: number
-  inProgressCount: number
-  reviewCount: number
-  todoCount: number
-  backlogCount: number
-  completionRate?: number | null
-  defaultColorKey: GraphColorKey
+export interface ListInboxParams {
+  includeSnoozed?: boolean
+  priority?: TaskPriority
 }
 
-export interface WorkspaceGraphResponse {
-  workspaceId: UUID
-  nodes: GraphNodeResponse[]
+export interface ListActivitiesParams {
+  limit?: number
+  cursor?: string
+}
+
+export interface ListResourcesParams {
+  nodeId?: UUID
+  taskId?: UUID
 }

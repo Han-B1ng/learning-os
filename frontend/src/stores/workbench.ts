@@ -127,17 +127,6 @@ export const useWorkbenchStore = defineStore('workbench', () => {
     safeStorageSet(STORAGE_KEYS.sidebarCollapsed, String(sidebarCollapsed.value))
   }
 
-  function isNodeExpanded(nodeId: UUID): boolean {
-    return expandedNodeIds.value[nodeId] !== false
-  }
-
-  function toggleNodeExpanded(nodeId: UUID) {
-    expandedNodeIds.value = {
-      ...expandedNodeIds.value,
-      [nodeId]: !isNodeExpanded(nodeId),
-    }
-  }
-
   function setNodeExpanded(nodeId: UUID, expanded: boolean) {
     expandedNodeIds.value = {
       ...expandedNodeIds.value,
@@ -179,8 +168,6 @@ export const useWorkbenchStore = defineStore('workbench', () => {
     setTheme,
     setActiveWorkspaceId,
     toggleSidebar,
-    isNodeExpanded,
-    toggleNodeExpanded,
     setNodeExpanded,
     selectNode,
     focusNode,

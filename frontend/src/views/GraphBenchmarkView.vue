@@ -54,12 +54,8 @@ function selectScale(scale: BenchmarkScale) {
             v-for="scale in scales"
             :key="scale"
             type="button"
-            class="tabular-nums rounded px-2.5 py-1 font-mono text-xs font-medium transition-colors"
-            :class="
-              activeScale === scale
-                ? 'bg-[var(--accent)] text-white'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            "
+            class="wb-button font-mono tabular-nums"
+            :aria-pressed="activeScale === scale"
             @click="selectScale(scale)"
           >
             {{ scale }} 节点

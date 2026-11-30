@@ -1,394 +1,182 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { Box, ChevronDown, Plus, Star } from 'lucide-vue-next'
 import { useRouter } from 'vue-router'
-import { AlertCircle, FolderPlus, Loader2, Plus } from 'lucide-vue-next'
 import { normalizeApiError } from '@/api/client'
 import {
-  useCreateNodeMutation,
-  useKnowledgeTreeQuery,
-  useMoveNodeMutation,
-  useUpdateNodeMutation,
+  useCreateNodeMutation, useKnowledgeTreeQuery, useMoveNodeMutation,
+  useTrashNodeMutation, useUpdateNodeMutation, useWorkspaceGraphQuery,
 } from '@/api/queries'
 import type { KnowledgeTreeNodeResponse, UUID } from '@/api/types'
 import BaseModal from '@/components/BaseModal.vue'
 import { useWorkbenchStore } from '@/stores/workbench'
-import KnowledgeTreeItem from './KnowledgeTreeItem.vue'
-import { collectDescendantIds, flattenKnowledgeTree } from './treeUtils'
+import KnowledgeTreeItem, { type TreeAction } from './KnowledgeTreeItem.vue'
+import { collectDescendantIds, favoriteTreeOptions, flattenKnowledgeTree } from './treeUtils'
+import { treeColorLabels } from './treeColors'
 
-const props = defineProps<{
-  workspaceId: UUID
-}>()
+const props = defineProps<{ workspaceId: UUID }>()
 
 const router = useRouter()
 const store = useWorkbenchStore()
+const tree = useKnowledgeTreeQuery(() => props.workspaceId)
+const graph = useWorkspaceGraphQuery(() => props.workspaceId)
+const create = useCreateNodeMutation()
+const update = useUpdateNodeMutation()
+const move = useMoveNodeMutation()
+const trash = useTrashNodeMutation()
 
-const treeQuery = useKnowledgeTreeQuery(() => props.workspaceId)
-const createMutation = useCreateNodeMutation()
-const updateMutation = useUpdateNodeMutation()
-const moveMutation = useMoveNodeMutation()
-
-const treeNodes = computed(() => treeQuery.data.value ?? [])
-const flatOptions = computed(() => flattenKnowledgeTree(treeNodes.value))
-
-// Create modal state
-const createOpen = ref(false)
-const createParent = ref<KnowledgeTreeNodeResponse | null>(null)
-const createName = ref('')
-const createError = ref('')
-
-// Rename modal state
-const renameOpen = ref(false)
-const renameTarget = ref<KnowledgeTreeNodeResponse | null>(null)
-const renameName = ref('')
-const renameError = ref('')
-
-// Move modal state
-const moveOpen = ref(false)
-const moveTarget = ref<KnowledgeTreeNodeResponse | null>(null)
-const moveParentId = ref<string>('__ROOT__')
-const moveError = ref('')
-
-const moveDescendantIds = computed(() => {
-  if (!moveTarget.value) return new Set<UUID>()
-  return collectDescendantIds(moveTarget.value)
+const treeOpen = ref(true)
+const favoritesOpen = ref(true)
+const mode = ref<Exclude<TreeAction, 'favorite'> | null>(null)
+const targetId = ref<UUID | null>(null)
+const name = ref('')
+const parentId = ref('')
+const error = ref('')
+const busy = computed(() => create.isPending.value || update.isPending.value || move.isPending.value || trash.isPending.value)
+const rows = computed(() => tree.data.value ?? [])
+const flat = computed(() => flattenKnowledgeTree(rows.value))
+const favorites = computed(() => favoriteTreeOptions(flat.value))
+const colors = computed(() => new Map(graph.data.value?.nodes.map((node) => [node.id, node.defaultColorKey])))
+const target = computed(() => flat.value.find((row) => row.id === targetId.value)?.node)
+const moveOptions = computed(() => {
+  if (!target.value) return []
+  const excluded = collectDescendantIds(target.value)
+  excluded.add(target.value.id)
+  return flat.value.filter((row) => !excluded.has(row.id))
 })
+const actionTitles = { create: '新建知识板块', rename: '重命名板块', move: '移动板块', trash: '移入回收站' }
+const modalTitle = computed(() => mode.value ? actionTitles[mode.value] : '')
 
-function handleSelectNode(node: KnowledgeTreeNodeResponse) {
-  store.selectNode(node.id)
-  if (router.currentRoute.value.name !== 'graph') {
-    void router.push({ name: 'graph' })
+async function favorite(node: KnowledgeTreeNodeResponse) {
+  if (busy.value) return
+  try {
+    await update.mutateAsync({
+      workspaceId: props.workspaceId,
+      nodeId: node.id,
+      payload: { version: node.version, isFavorite: !node.isFavorite },
+    })
+  } catch (problem) {
+    store.pushToast(normalizeApiError(problem).message, 'error')
   }
 }
 
-function openCreateModal(parent: KnowledgeTreeNodeResponse | null) {
-  createParent.value = parent
-  createName.value = ''
-  createError.value = ''
-  createOpen.value = true
-}
-
-function openRenameModal(node: KnowledgeTreeNodeResponse) {
-  renameTarget.value = node
-  renameName.value = node.name
-  renameError.value = ''
-  renameOpen.value = true
-}
-
-function openMoveModal(node: KnowledgeTreeNodeResponse) {
-  moveTarget.value = node
-  moveParentId.value = node.parentId ?? '__ROOT__'
-  moveError.value = ''
-  moveOpen.value = true
-}
-
-async function submitCreate() {
-  const name = createName.value.trim()
-  if (!name) {
-    createError.value = '请输入知识板块名称'
+function choose(action: TreeAction, node: KnowledgeTreeNodeResponse | null = null) {
+  if (busy.value) return
+  if (action === 'favorite' && node) {
+    void favorite(node)
     return
   }
-  createError.value = ''
-  try {
-    const created = await createMutation.mutateAsync({
-      workspaceId: props.workspaceId,
-      payload: {
-        name,
-        parentId: createParent.value?.id ?? null,
-      },
-    })
-    if (createParent.value) {
-      store.setNodeExpanded(createParent.value.id, true)
-    }
-    store.selectNode(created.id)
-    store.pushToast(`已创建板块「${created.name}」`, 'success')
-    createOpen.value = false
-  } catch (err) {
-    createError.value = normalizeApiError(err).message
-  }
+  if (action === 'favorite') return
+  targetId.value = node?.id ?? null
+  name.value = action === 'rename' ? node?.name ?? '' : ''
+  parentId.value = node?.parentId ?? ''
+  error.value = ''
+  mode.value = action
 }
 
-async function submitRename() {
-  const target = renameTarget.value
-  const name = renameName.value.trim()
-  if (!target) return
-  if (!name) {
-    renameError.value = '名称不能为空'
+async function submit() {
+  const workspaceId = props.workspaceId
+  const node = target.value
+  if (!mode.value || busy.value) return
+  if (targetId.value && !node) {
+    error.value = '该板块已不可用，请关闭后重试。'
     return
   }
-  renameError.value = ''
+  const label = name.value.trim()
+  if ((mode.value === 'create' || mode.value === 'rename') && !label) return
+  error.value = ''
   try {
-    await updateMutation.mutateAsync({
-      workspaceId: props.workspaceId,
-      nodeId: target.id,
-      payload: {
-        name,
-        version: target.version,
-      },
-    })
-    store.pushToast(`已重命名为「${name}」`, 'success')
-    renameOpen.value = false
-  } catch (err) {
-    renameError.value = normalizeApiError(err).message
+    if (mode.value === 'create') {
+      const created = await create.mutateAsync({ workspaceId, payload: { name: label, parentId: node?.id ?? null } })
+      if (node) store.setNodeExpanded(node.id, true)
+      treeOpen.value = true
+      if (store.activeWorkspaceId === workspaceId) {
+        void router.push({ name: 'node', params: { nodeId: created.id } })
+      }
+    } else if (node && mode.value === 'rename') {
+      await update.mutateAsync({ workspaceId, nodeId: node.id, payload: { name: label, version: node.version } })
+    } else if (node && mode.value === 'move') {
+      if (parentId.value && !moveOptions.value.some((row) => row.id === parentId.value)) {
+        error.value = '请选择有效的目标板块。'
+        return
+      }
+      await move.mutateAsync({ workspaceId, nodeId: node.id, payload: { parentId: parentId.value || null, version: node.version } })
+      if (parentId.value) store.setNodeExpanded(parentId.value, true)
+    } else if (node && mode.value === 'trash') {
+      const removed = collectDescendantIds(node)
+      removed.add(node.id)
+      await trash.mutateAsync({ workspaceId, args: [node.id, { version: node.version }] })
+      if (removed.has(store.selectedNodeId ?? '')) store.selectNode(null)
+      if (removed.has(store.focusedNodeId ?? '')) store.focusNode(null)
+      if (removed.has(String(router.currentRoute.value.params.nodeId ?? ''))) void router.push('/trash')
+      store.pushToast(`已将「${node.name}」移入回收站`, 'success')
+    }
+    mode.value = null
+  } catch (problem) {
+    error.value = normalizeApiError(problem).message
   }
 }
 
-async function submitMove() {
-  const target = moveTarget.value
-  if (!target) return
-  moveError.value = ''
-  const nextParentId = moveParentId.value === '__ROOT__' ? null : moveParentId.value
-
-  try {
-    await moveMutation.mutateAsync({
-      workspaceId: props.workspaceId,
-      nodeId: target.id,
-      payload: {
-        parentId: nextParentId,
-        version: target.version,
-      },
-    })
-    if (nextParentId) {
-      store.setNodeExpanded(nextParentId, true)
-    }
-    store.pushToast(`已移动板块「${target.name}」`, 'success')
-    moveOpen.value = false
-  } catch (err) {
-    const normalized = normalizeApiError(err)
-    moveError.value = normalized.message
-    if (normalized.isConflict) {
-      store.pushToast(normalized.message, 'error', 6000)
-    }
-  }
-}
+defineExpose({ openCreate: () => choose('create') })
 </script>
 
 <template>
-  <div class="flex min-h-0 flex-1 flex-col">
-    <div class="flex items-center justify-between px-3 py-1.5">
-      <span class="text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
-        Knowledge Tree
-      </span>
-      <button
-        type="button"
-        class="flex h-5 w-5 items-center justify-center rounded text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
-        title="新建顶层知识板块"
-        aria-label="新建顶层知识板块"
-        @click="openCreateModal(null)"
-      >
-        <Plus class="h-3.5 w-3.5" />
+  <section class="wb-nav-section" aria-label="收藏">
+    <button type="button" class="wb-section-label" :aria-expanded="favoritesOpen" @click="favoritesOpen = !favoritesOpen">
+      收藏 <ChevronDown class="size-3.5" :class="{ '-rotate-90': !favoritesOpen }" />
+    </button>
+    <ul v-if="favoritesOpen">
+      <li v-for="{ node, pathLabel } in favorites" :key="node.id" class="tree-row group">
+        <RouterLink class="wb-row min-w-0 flex-1" :to="{ name: 'node', params: { nodeId: node.id } }" :title="pathLabel">
+          <Box
+            class="size-4 shrink-0"
+            :style="{ color: `var(--status-${colors.get(node.id) ?? 'gray'})` }"
+            role="img"
+            :aria-label="treeColorLabels[colors.get(node.id) ?? 'gray']"
+          />
+          <span class="truncate">{{ node.name }}</span>
+        </RouterLink>
+        <button type="button" class="wb-icon tree-extra" :aria-label="`取消收藏${node.name}`" :disabled="busy" @click="favorite(node)">
+          <Star class="size-3.5 fill-current" />
+        </button>
+      </li>
+      <li v-if="favorites.length === 0" class="wb-nav-hint">暂无收藏</li>
+    </ul>
+  </section>
+  <section class="wb-nav-section" aria-label="知识树">
+    <div class="flex items-center justify-between">
+      <button type="button" class="wb-section-label" :aria-expanded="treeOpen" @click="treeOpen = !treeOpen">
+        知识树 <ChevronDown class="size-3.5" :class="{ '-rotate-90': !treeOpen }" />
       </button>
+      <button type="button" class="wb-icon" aria-label="新建顶层知识板块" :disabled="busy" @click="choose('create')"><Plus class="size-4" /></button>
     </div>
-
-    <div class="flex-1 overflow-y-auto px-1.5 pb-3" role="tree" aria-label="知识树">
-      <div
-        v-if="treeQuery.isLoading.value"
-        class="flex items-center gap-2 px-3 py-4 text-xs text-[var(--text-muted)]"
-      >
-        <Loader2 class="h-3.5 w-3.5 animate-spin" />
-        <span>加载知识树…</span>
+    <template v-if="treeOpen">
+      <p v-if="tree.isLoading.value" class="wb-nav-hint" role="status">加载中…</p>
+      <div v-else-if="tree.isError.value && !rows.length" class="wb-nav-hint">
+        知识树加载失败 <button type="button" class="wb-button" @click="tree.refetch()">重试</button>
       </div>
+      <ul v-else>
+        <KnowledgeTreeItem v-for="node in rows" :key="node.id" :node="node" :depth="0" :colors="colors" @action="choose" />
+        <li v-if="!rows.length" class="wb-nav-hint">暂无知识板块</li>
+      </ul>
+    </template>
+  </section>
 
-      <div
-        v-else-if="treeQuery.isError.value"
-        class="mx-2 rounded-md border border-red-500/30 bg-red-500/10 p-2.5 text-xs text-red-600 dark:text-red-400"
-      >
-        <div class="flex items-center gap-1.5 font-medium">
-          <AlertCircle class="h-3.5 w-3.5 shrink-0" />
-          <span>知识树加载失败</span>
-        </div>
-        <p class="mt-1 text-[11px] opacity-90">
-          {{ normalizeApiError(treeQuery.error.value).message }}
-        </p>
-        <button
-          type="button"
-          class="mt-2 rounded border border-current/30 px-2 py-0.5 text-[11px] hover:bg-current/10"
-          @click="treeQuery.refetch()"
-        >
-          重试
-        </button>
-      </div>
-
-      <div
-        v-else-if="treeNodes.length === 0"
-        class="mx-2 rounded-lg border border-dashed border-[var(--border-strong)] p-3 text-center"
-      >
-        <FolderPlus class="mx-auto h-5 w-5 text-[var(--text-muted)]" />
-        <p class="mt-1.5 text-xs text-[var(--text-secondary)]">暂无知识板块</p>
-        <button
-          type="button"
-          class="mt-2 inline-flex items-center gap-1 rounded-md bg-[var(--accent)] px-2.5 py-1 text-xs font-medium text-white hover:opacity-90"
-          @click="openCreateModal(null)"
-        >
-          <Plus class="h-3 w-3" />
-          <span>新建首个板块</span>
-        </button>
-      </div>
-
-      <template v-else>
-        <KnowledgeTreeItem
-          v-for="node in treeNodes"
-          :key="node.id"
-          :node="node"
-          :depth="0"
-          @select="handleSelectNode"
-          @create-child="openCreateModal"
-          @rename="openRenameModal"
-          @move="openMoveModal"
-        />
-      </template>
-    </div>
-
-    <!-- Create Node Modal -->
-    <BaseModal
-      :open="createOpen"
-      :title="createParent ? `在「${createParent.name}」下新建子板块` : '新建顶层知识板块'"
-      @close="createOpen = false"
-    >
-      <form class="space-y-3" @submit.prevent="submitCreate">
-        <div>
-          <label class="block text-xs font-medium text-[var(--text-secondary)]" for="node-create-name">
-            板块名称
-          </label>
-          <input
-            id="node-create-name"
-            v-model="createName"
-            type="text"
-            maxlength="200"
-            autofocus
-            placeholder="例如：Operating Systems / 分布式共识"
-            class="mt-1.5 w-full rounded-md border border-[var(--border-strong)] bg-[var(--bg-app)] px-3 py-1.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-          />
-        </div>
-
-        <p v-if="createError" class="text-xs text-red-600 dark:text-red-400">
-          {{ createError }}
-        </p>
-
-        <div class="flex justify-end gap-2 pt-1">
-          <button
-            type="button"
-            class="rounded-md border border-[var(--border-strong)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)]"
-            @click="createOpen = false"
-          >
-            取消
-          </button>
-          <button
-            type="submit"
-            :disabled="createMutation.isPending.value"
-            class="rounded-md bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
-          >
-            {{ createMutation.isPending.value ? '创建中…' : '创建' }}
-          </button>
-        </div>
-      </form>
-    </BaseModal>
-
-    <!-- Rename Node Modal -->
-    <BaseModal
-      :open="renameOpen"
-      title="重命名知识板块"
-      :subtitle="renameTarget ? `当前版本 v${renameTarget.version}` : ''"
-      @close="renameOpen = false"
-    >
-      <form class="space-y-3" @submit.prevent="submitRename">
-        <div>
-          <label class="block text-xs font-medium text-[var(--text-secondary)]" for="node-rename-name">
-            新名称
-          </label>
-          <input
-            id="node-rename-name"
-            v-model="renameName"
-            type="text"
-            maxlength="200"
-            autofocus
-            class="mt-1.5 w-full rounded-md border border-[var(--border-strong)] bg-[var(--bg-app)] px-3 py-1.5 text-sm text-[var(--text-primary)]"
-          />
-        </div>
-
-        <p v-if="renameError" class="text-xs text-red-600 dark:text-red-400">
-          {{ renameError }}
-        </p>
-
-        <div class="flex justify-end gap-2 pt-1">
-          <button
-            type="button"
-            class="rounded-md border border-[var(--border-strong)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)]"
-            @click="renameOpen = false"
-          >
-            取消
-          </button>
-          <button
-            type="submit"
-            :disabled="updateMutation.isPending.value"
-            class="rounded-md bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
-          >
-            {{ updateMutation.isPending.value ? '保存中…' : '保存' }}
-          </button>
-        </div>
-      </form>
-    </BaseModal>
-
-    <!-- Move Node Modal -->
-    <BaseModal
-      :open="moveOpen"
-      title="移动知识板块"
-      :subtitle="moveTarget ? `将「${moveTarget.name}」及其子树移动到新归属` : ''"
-      @close="moveOpen = false"
-    >
-      <form class="space-y-3" @submit.prevent="submitMove">
-        <div>
-          <label class="block text-xs font-medium text-[var(--text-secondary)]" for="node-move-parent">
-            目标父节点
-          </label>
-          <select
-            id="node-move-parent"
-            v-model="moveParentId"
-            class="mt-1.5 w-full rounded-md border border-[var(--border-strong)] bg-[var(--bg-app)] px-2.5 py-1.5 text-sm text-[var(--text-primary)]"
-          >
-            <option value="__ROOT__">顶层（Workspace 逻辑根）</option>
-            <option
-              v-for="opt in flatOptions"
-              :key="opt.id"
-              :value="opt.id"
-            >
-              {{ '　'.repeat(opt.depth) }}{{ opt.name
-              }}{{
-                moveTarget && (opt.id === moveTarget.id || moveDescendantIds.has(opt.id))
-                  ? '（自身/后代，服务端将返回 409 环路拒绝）'
-                  : ''
-              }}
-            </option>
-          </select>
-          <p class="mt-1.5 text-[11px] text-[var(--text-muted)]">
-            后端采用 advisory lock + 递归环路检测 + 乐观锁，非法环路移动将返回 HTTP 409。
-          </p>
-        </div>
-
-        <div
-          v-if="moveError"
-          role="alert"
-          class="rounded-md border border-red-500/35 bg-red-500/10 p-2.5 text-xs text-red-600 dark:text-red-400"
-        >
-          {{ moveError }}
-        </div>
-
-        <div class="flex justify-end gap-2 pt-1">
-          <button
-            type="button"
-            class="rounded-md border border-[var(--border-strong)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)]"
-            @click="moveOpen = false"
-          >
-            取消
-          </button>
-          <button
-            type="submit"
-            :disabled="moveMutation.isPending.value"
-            class="rounded-md bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
-          >
-            {{ moveMutation.isPending.value ? '移动中…' : '确认移动' }}
-          </button>
-        </div>
-      </form>
-    </BaseModal>
-  </div>
+  <BaseModal :open="!!mode" :busy="busy" :title="modalTitle" @close="mode = null">
+    <form class="grid gap-3" @submit.prevent="submit">
+      <label v-if="mode === 'create' || mode === 'rename'" class="grid gap-1">
+        板块名称 <input v-model="name" class="wb-field" required maxlength="160" autofocus />
+      </label>
+      <label v-else-if="mode === 'move'" class="grid gap-1">
+        「{{ target?.name }}」的目标位置
+        <select v-model="parentId" class="wb-field" autofocus>
+          <option value="">顶层</option>
+          <option v-for="row in moveOptions" :key="row.id" :value="row.id">{{ row.pathLabel }}</option>
+        </select>
+      </label>
+      <p v-else-if="mode === 'trash'">将「{{ target?.name }}」及其子板块和任务移入回收站？</p>
+      <p v-if="error" role="alert" class="wb-error">{{ error }}</p>
+      <button type="submit" class="wb-button wb-primary justify-self-end" :disabled="busy">确认</button>
+    </form>
+  </BaseModal>
 </template>

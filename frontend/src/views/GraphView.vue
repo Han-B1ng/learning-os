@@ -14,6 +14,7 @@ import {
   buildGraphModelFromTree,
   type AdapterGraphNode,
 } from '@/modules/graph/semantics'
+import { flattenKnowledgeTree } from '@/modules/tree/treeUtils'
 import { useWorkbenchStore } from '@/stores/workbench'
 
 const store = useWorkbenchStore()
@@ -43,6 +44,16 @@ const selectedNode = computed<AdapterGraphNode | null>(() => {
   if (!graphModel.value || !store.selectedNodeId) return null
   return graphModel.value.nodes.find((n) => n.id === store.selectedNodeId && !n.isRoot) ?? null
 })
+
+const selectedEntry = computed(() =>
+  store.selectedNodeId
+    ? flattenKnowledgeTree(treeQuery.data.value ?? []).find((row) => row.id === store.selectedNodeId)
+    : undefined,
+)
+const children = computed(() => selectedEntry.value?.node.children
+  ?? graphModel.value?.nodes.filter((node) => node.parentId === selectedNode.value?.id)
+    .map((node) => ({ id: node.id, name: node.label }))
+  ?? [])
 
 const isLoading = computed(
   () => graphQuery.isLoading.value && treeQuery.isLoading.value,
@@ -76,7 +87,7 @@ const isError = computed(
           </p>
           <button
             type="button"
-            class="mt-3 rounded-md bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
+            class="wb-button wb-primary mx-auto mt-3"
             @click="graphQuery.refetch()"
           >
             重试
@@ -103,7 +114,7 @@ const isError = computed(
             class="flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-3.5 py-2 text-xs text-[var(--text-secondary)] shadow-sm"
           >
             <Network class="h-3.5 w-3.5 text-[var(--accent)]" />
-            <span>当前空间还没有知识板块，请点击左侧 Knowledge Tree 右上角的「+」新建首个板块。</span>
+            <span>当前空间还没有知识板块，请点击左侧知识树 右上角的「+」新建首个板块。</span>
           </div>
         </div>
       </template>
@@ -113,9 +124,10 @@ const isError = computed(
       v-if="workspaceId && selectedNode"
       :workspace-id="workspaceId"
       :node="selectedNode"
-      :is-focused="store.focusedNodeId === selectedNode.id"
+      :path-label="selectedEntry?.pathLabel"
+      :description="selectedEntry?.node.description"
+      :children="children"
       @close="store.selectNode(null)"
-      @toggle-focus="store.focusNode($event)"
     />
   </div>
 </template>
