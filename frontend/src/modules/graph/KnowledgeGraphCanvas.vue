@@ -7,6 +7,7 @@ import StatusBadge from '@/components/StatusBadge.vue'
 import GraphControlPanel, { type GraphPreferences } from './GraphControlPanel.vue'
 import { createForceLayout, DEFAULT_FORCES } from './forceLayout'
 import { computeRadialTreeLayout, type NodePosition } from './layout'
+import { createWheelClassifier } from './wheelGesture'
 import {
   computeGraphLenses, getSubtreeIds, GRAPH_SEMANTIC_DISCLAIMER, GRAPH_STATUS_META, GRAPH_STATUS_ORDER,
   type AdapterGraphNode, type KnowledgeGraphModel,
@@ -47,7 +48,7 @@ const emit = defineEmits<{
 const storageKey = 'learning-os.graph.preferences.v1'
 const benchmark = inject(routeLocationKey, null)?.name === 'graph-benchmark'
 const defaults: GraphPreferences = {
-  ...DEFAULT_FORCES, layout: 'force', showLinks: true, showRoot: true, showLabels: true,
+  ...DEFAULT_FORCES, layout: 'force', trackpadMode: 'pan', showLinks: true, showRoot: true, showLabels: true,
   showLegend: props.showLegend, islands: false, bottlenecks: false, pinOnDrag: false,
   nodeScale: 1, edgeWidth: 1,
 }
@@ -74,6 +75,7 @@ function loadPreferences(): GraphPreferences {
       if (typeof value === 'number' && Number.isFinite(value)) settings[key] = clamp(value, limits[key][0], limits[key][1])
     }
     if (saved.layout === 'radial') settings.layout = 'radial'
+    if (saved.trackpadMode === 'zoom') settings.trackpadMode = 'zoom'
     return settings
   } catch {
     return defaults
@@ -495,7 +497,7 @@ async function mountGraph() {
   graph?.destroy()
   const currentGraph = new Graph({
     container: host, width: Math.max(1, host.clientWidth), height: Math.max(1, host.clientHeight),
-    animation: false, zoomRange: [0.08, 4], behaviors: ['drag-canvas', 'zoom-canvas'],
+    animation: false, zoomRange: [0.08, 4], behaviors: ['drag-canvas'],
   })
   graph = currentGraph
   start = performance.now()
@@ -538,7 +540,6 @@ async function mountGraph() {
     hoverId.value = null
   })
   currentGraph.on('canvas:dragstart', () => { initialFraming = needsFraming = false })
-  host.addEventListener('wheel', cancelInitialFraming, { passive: true })
   currentGraph.on('aftertransform', () => {
     if (!ready || currentGraph.destroyed || graph !== currentGraph) return
     zoom.value = currentGraph.getZoom()
@@ -619,6 +620,55 @@ watch(query, (_query, _prior, cleanup) => {
 
 defineExpose({ getNodePosition, resetView, zoomIn: () => zoomBy(1.25), zoomOut: () => zoomBy(0.8) })
 
+const classifyWheel = createWheelClassifier()
+let safariPinchZoomStart: number | null = null
+
+interface WebKitGestureEvent extends UIEvent {
+  scale: number
+  clientX: number
+  clientY: number
+}
+
+function viewportOrigin(clientX: number, clientY: number): [number, number] | undefined {
+  const host = containerRef.value
+  if (!host) return undefined
+  const rect = host.getBoundingClientRect()
+  return [clientX - rect.left, clientY - rect.top]
+}
+
+function handleWheel(event: WheelEvent) {
+  event.preventDefault()
+  cancelInitialFraming()
+  if (!graph || !ready || safariPinchZoomStart !== null) return
+  const action = classifyWheel(event, settings.value.trackpadMode)
+  if (action.kind === 'pan') {
+    void graph.translateBy([action.dx, action.dy], false)
+  } else if (action.kind === 'zoom') {
+    const next = clamp(graph.getZoom() * action.factor, 0.08, 4)
+    void graph.zoomTo(next, false, viewportOrigin(event.clientX, event.clientY))
+  }
+}
+
+function handleSafariGestureStart(event: Event) {
+  event.preventDefault()
+  cancelInitialFraming()
+  if (graph && ready) safariPinchZoomStart = graph.getZoom()
+}
+
+function handleSafariGestureChange(event: Event) {
+  event.preventDefault()
+  if (!graph || !ready || safariPinchZoomStart === null) return
+  const gesture = event as WebKitGestureEvent
+  if (!Number.isFinite(gesture.scale) || gesture.scale <= 0) return
+  const next = clamp(safariPinchZoomStart * gesture.scale, 0.08, 4)
+  void graph.zoomTo(next, false, viewportOrigin(gesture.clientX, gesture.clientY))
+}
+
+function handleSafariGestureEnd(event: Event) {
+  event.preventDefault()
+  safariPinchZoomStart = null
+}
+
 function cancelDrag() { finishDrag() }
 function cancelInitialFraming() { initialFraming = needsFraming = false }
 
@@ -627,13 +677,20 @@ onMounted(() => {
   void mountGraph()
   window.addEventListener('blur', cancelDrag)
   monitorBenchmark()
-  if (containerRef.value && typeof ResizeObserver !== 'undefined') {
-    observer = new ResizeObserver(([entry]) => {
-      if (!entry || !graph || !ready) return
-      const { width, height } = entry.contentRect
-      if (width > 0 && height > 0) graph.resize(Math.round(width), Math.round(height))
-    })
-    observer.observe(containerRef.value)
+  const host = containerRef.value
+  if (host) {
+    host.addEventListener('wheel', handleWheel, { passive: false })
+    host.addEventListener('gesturestart', handleSafariGestureStart, { passive: false })
+    host.addEventListener('gesturechange', handleSafariGestureChange, { passive: false })
+    host.addEventListener('gestureend', handleSafariGestureEnd, { passive: false })
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(([entry]) => {
+        if (!entry || !graph || !ready) return
+        const { width, height } = entry.contentRect
+        if (width > 0 && height > 0) graph.resize(Math.round(width), Math.round(height))
+      })
+      observer.observe(host)
+    }
   }
 })
 
@@ -642,7 +699,13 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(animationFrame)
   cancelAnimationFrame(fpsFrame)
   observer?.disconnect()
-  containerRef.value?.removeEventListener('wheel', cancelInitialFraming)
+  const host = containerRef.value
+  if (host) {
+    host.removeEventListener('wheel', handleWheel)
+    host.removeEventListener('gesturestart', handleSafariGestureStart)
+    host.removeEventListener('gesturechange', handleSafariGestureChange)
+    host.removeEventListener('gestureend', handleSafariGestureEnd)
+  }
   window.removeEventListener('blur', cancelDrag)
   graph?.destroy()
   graph = null
