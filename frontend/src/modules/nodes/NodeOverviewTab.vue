@@ -8,6 +8,13 @@ import {
   Link2,
   ListTodo,
   Box,
+  ArrowRight,
+  CheckCircle2,
+  CircleDot,
+  CircleDashed,
+  Clock,
+  Diamond,
+  Ellipsis,
   Star,
   Pencil,
   Plus,
@@ -16,7 +23,12 @@ import {
 import { useRouter } from 'vue-router'
 import { normalizeApiError } from '@/api/client'
 import {
+  useActivitiesQuery,
   useBacklinksQuery,
+  useCreateNodeMutation,
+  useMoveNodeMutation,
+  useTasksQuery,
+  useTrashNodeMutation,
   useCreateLinkMutation,
   useCreateResourceMutation,
   useDeleteLinkMutation,
@@ -28,11 +40,19 @@ import {
 } from '@/api/queries'
 import type {
   GraphNodeResponse,
+  WorkflowStatusCategory,
+  WorkflowStatusResponse,
   KnowledgeTreeNodeResponse,
   UUID,
   WorkspaceResponse,
 } from '@/api/types'
 import LocalGraphCanvas from '@/modules/graph/LocalGraphCanvas.vue'
+import { totalNodeProgress } from './nodeProgress'
+import NodeProgressBar from './NodeProgressBar.vue'
+import NodeAppearancePicker from './NodeAppearancePicker.vue'
+import NodeGlyph from './NodeGlyph.vue'
+import BaseModal from '@/components/BaseModal.vue'
+import { collectDescendantIds } from '@/modules/tree/treeUtils'
 import { splitNodeDescription } from './nodeDescription'
 import { graphColorVar } from '@/modules/tasks/taskGrouping'
 import MarkdownContent from '@/modules/tasks/MarkdownContent.vue'
@@ -53,11 +73,15 @@ const props = defineProps<{
   nodePath: string
   mode: 'document' | 'inspector'
   tasksActive?: boolean
+  targetActivityId?: UUID
   filteredNodeId?: UUID | null
+  statuses?: WorkflowStatusResponse[]
 }>()
 
 const emit = defineEmits<{
-  switchToActivity: []
+  switchToActivity: [id?: UUID]
+  filterStatus: [category: WorkflowStatusCategory | null]
+  createTask: [nodeId: UUID]
   filterNode: [id: UUID | null]
   openTask: [taskId: UUID]
 }>()
@@ -74,6 +98,100 @@ const backlinksQuery = useBacklinksQuery(() => props.workspaceId, () => props.mo
 const localGraphQuery = useLocalGraphQuery(() => props.workspaceId, () => props.mode === 'inspector' ? nodeId.value : null, () => ({ depth: depth.value }))
 
 const updateNode = useUpdateNodeMutation()
+const moveNode = useMoveNodeMutation()
+const createChild = useCreateNodeMutation()
+const trashChild = useTrashNodeMutation()
+const appearanceOpen = ref(false)
+const parentOpen = ref(false)
+const newParent = ref('')
+const createChildOpen = ref(false)
+const childName = ref('')
+const childInput = ref<HTMLInputElement>()
+const childAction = ref<{ kind: 'rename' | 'trash'; id: UUID }>()
+const quickMenu = ref<HTMLDetailsElement>()
+const childToEdit = computed(() => props.node.children.find((child) => child.id === childAction.value?.id))
+const childBusy = computed(() => updateNode.isPending.value || trashChild.isPending.value)
+const validParents = computed(() => {
+  const invalid = collectDescendantIds(props.node)
+  invalid.add(props.node.id)
+  return props.flatNodes.filter((item) => !invalid.has(item.id))
+})
+
+const recent = useActivitiesQuery(() => props.workspaceId, { limit: 100 })
+const relatedTasks = useTasksQuery(() => props.workspaceId, () => ({
+  nodeId: props.node.id, includeSubtree: true, includeSnoozed: true,
+}))
+const relatedEvents = computed(() => {
+  const nodes = collectDescendantIds(props.node)
+  const tasks = new Set(relatedTasks.data.value?.map((task) => task.id))
+  return (recent.data.value?.items ?? []).filter((event) =>
+    (event.entityType === 'knowledge_node' && nodes.has(event.entityId))
+    || (event.entityType === 'task' && (tasks.has(event.entityId)
+      || event.summary?.nodeId === props.node.id
+      || (typeof event.summary?.nodeId === 'string' && nodes.has(event.summary.nodeId)))))
+})
+
+async function saveParent() {
+  const parentId = newParent.value || null
+  if (moveNode.isPending.value || parentId === props.node.parentId) return
+  if (parentId && !validParents.value.some((item) => item.id === parentId)) return
+  try {
+    await moveNode.mutateAsync({ workspaceId: props.workspaceId, nodeId: props.node.id,
+      payload: { parentId, version: props.node.version } })
+    parentOpen.value = false
+  } catch (error) {
+    store.pushToast(normalizeApiError(error).message, 'error')
+  }
+}
+
+function openChildCreate() {
+  childName.value = ''
+  createChildOpen.value = true
+  void nextTick(() => childInput.value?.focus())
+}
+
+async function submitChild() {
+  const name = childName.value.trim()
+  if (!name || createChild.isPending.value) return
+  try {
+    await createChild.mutateAsync({ workspaceId: props.workspaceId, payload: { parentId: props.node.id, name } })
+    createChildOpen.value = false
+  } catch (error) {
+    store.pushToast(normalizeApiError(error).message, 'error')
+  }
+}
+
+const renameChildDraft = ref('')
+function editChild(kind: 'rename' | 'trash', child: KnowledgeTreeNodeResponse) {
+  renameChildDraft.value = child.name
+  childAction.value = { kind, id: child.id }
+}
+
+async function submitChildAction() {
+  const child = childToEdit.value
+  const action = childAction.value
+  if (!child || !action || childBusy.value) return
+  try {
+    if (action.kind === 'trash') {
+      await trashChild.mutateAsync({ workspaceId: props.workspaceId, args: [child.id, { version: child.version }] })
+      if (props.filteredNodeId === child.id) emit('filterNode', null)
+    } else if (renameChildDraft.value.trim()) {
+      await updateNode.mutateAsync({ workspaceId: props.workspaceId, nodeId: child.id,
+        payload: { name: renameChildDraft.value.trim(), version: child.version } })
+    } else return
+    childAction.value = undefined
+  } catch (error) {
+    store.pushToast(normalizeApiError(error).message, 'error')
+  }
+}
+
+function openPropertyAction(action: 'task' | 'resource' | 'link') {
+  if (quickMenu.value) quickMenu.value.open = false
+  if (action === 'task') emit('createTask', props.node.id)
+  else if (action === 'resource') resourceOpen.value = true
+  else linkPickerOpen.value = true
+}
+
 const createLink = useCreateLinkMutation()
 const deleteLink = useDeleteLinkMutation()
 const createResource = useCreateResourceMutation()
@@ -85,6 +203,9 @@ const descDraft = ref('')
 const rename = ref(false)
 const nameDraft = ref('')
 const nameInput = ref<HTMLInputElement>()
+const statusIcon = computed(() => ({
+  blue: CircleDot, yellow: Clock, green: CheckCircle2, purple: CircleDot, gray: CircleDashed,
+})[props.graphNode?.defaultColorKey ?? 'gray'])
 const statusLabel = computed(() => ({
   blue: '进行中', yellow: '待验收', green: '全部完成', purple: '部分完成', gray: '未开始',
 })[props.graphNode?.defaultColorKey ?? 'gray'])
@@ -98,12 +219,13 @@ function startRename() {
   rename.value = true
   void nextTick(() => nameInput.value?.focus())
 }
-async function updateIdentity(patch: { name?: string; isFavorite?: boolean }) {
+async function updateIdentity(patch: { name?: string; isFavorite?: boolean; icon?: string }) {
   if (updateNode.isPending.value) return
   try {
     await updateNode.mutateAsync({ workspaceId: props.workspaceId, nodeId: props.node.id,
       payload: { ...patch, version: props.node.version } })
     rename.value = false
+    appearanceOpen.value = false
   } catch (err) {
     store.pushToast(normalizeApiError(err).message, 'error')
   }
@@ -133,6 +255,10 @@ watch(
     linkPickerOpen.value = false
     linkTargetId.value = ''
     resourceOpen.value = false
+    appearanceOpen.value = false
+    parentOpen.value = false
+    createChildOpen.value = false
+    childAction.value = undefined
   },
   { immediate: true },
 )
@@ -201,34 +327,7 @@ const backlinkNodes = computed(() => {
 })
 
 // Progress stats
-const progressStats = computed(() => {
-  const g = props.graphNode
-  const done = g?.doneCount ?? 0
-  const effective = g?.effectiveTaskCount ?? 0
-  const inProgress = g?.inProgressCount ?? 0
-  const review = g?.reviewCount ?? 0
-  const todo = g?.todoCount ?? 0
-  const backlog = g?.backlogCount ?? 0
-  const totalForBar = inProgress + review + todo + backlog + done
-  const pct = (n: number) => (totalForBar > 0 ? `${(n / totalForBar) * 100}%` : '0%')
-  return {
-    done,
-    effective,
-    inProgress,
-    review,
-    todo,
-    backlog,
-    totalForBar,
-    segments: [
-      { key: 'done', width: pct(done), color: 'var(--status-green)' },
-      { key: 'in_progress', width: pct(inProgress), color: 'var(--status-blue)' },
-      { key: 'review', width: pct(review), color: 'var(--status-yellow)' },
-      { key: 'todo', width: pct(todo), color: 'var(--status-gray)' },
-      { key: 'backlog', width: pct(backlog), color: 'var(--border-strong)' },
-    ],
-  }
-})
-
+const meter = computed(() => props.graphNode ?? totalNodeProgress([]))
 // Neighbor list for quick jump pills beneath G6 local graph
 const localGraphNeighbors = computed(() => {
   const data = localGraphQuery.data.value
@@ -302,7 +401,12 @@ async function handleDeleteResource(resourceId: UUID) {
 
 <template>
   <article v-if="mode === 'document'" class="los-node-document">
-    <div class="los-node-symbol" :style="{ '--node-ink': graphColorVar(graphNode?.defaultColorKey) }"><Box class="size-5" /></div>
+    <button type="button" class="los-node-symbol" :style="{ '--node-ink': graphColorVar(graphNode?.defaultColorKey) }"
+      aria-label="自定义板块外观" :aria-expanded="appearanceOpen" @click="appearanceOpen = !appearanceOpen">
+      <NodeGlyph :value="node.icon" :fallback="graphColorVar(graphNode?.defaultColorKey)" class="size-5" />
+    </button>
+    <NodeAppearancePicker v-if="appearanceOpen" class="document-appearance" :value="node.icon" :busy="updateNode.isPending.value"
+      @save="updateIdentity({ icon: $event })" @cancel="appearanceOpen = false" />
     <div class="los-title-row">
       <form v-if="rename" class="min-w-0 flex-1" @submit.prevent="saveName">
         <input ref="nameInput" v-model="nameDraft" required maxlength="120" class="wb-field w-full" aria-label="板块名称"
@@ -318,7 +422,7 @@ async function handleDeleteResource(resourceId: UUID) {
     <dl class="los-document-meta">
       <div><dt>属性</dt><dd>
         <span class="wb-badge"><span class="status-dot" :style="{ backgroundColor: graphColorVar(graphNode?.defaultColorKey) }" /> {{ displayedStatus }}</span>
-        <span v-if="graphNode" class="los-muted">{{ progressStats.effective }} 项有效任务</span>
+        <span v-if="graphNode" class="los-muted">{{ meter.effectiveTaskCount }} 项有效任务</span>
         <span v-if="node.isFavorite" class="los-muted">已收藏</span>
       </dd></div>
       <div><dt>路径与关联</dt><dd>
@@ -380,8 +484,6 @@ async function handleDeleteResource(resourceId: UUID) {
         </form>
 
     </div>
-    <EntityActivity mode="summary" entity-type="knowledge_node" :workspace-id="workspaceId" :entity-id="node.id"
-      :nodes="flatNodes" @open-task="emit('openTask', $event)" />
     <details class="los-doc-section" open>
       <summary>板块说明</summary>
       <button v-if="!editingDesc" class="wb-button los-description-edit" type="button" @click="editingDesc = true"><Pencil class="size-3.5" /> 编辑</button>
@@ -456,42 +558,121 @@ async function handleDeleteResource(resourceId: UUID) {
         <p v-else class="mt-2 text-xs text-[var(--text-muted)]">暂无任务或板块引用 [[{{ node.name }}]]</p>
       </section>
 
+    <section id="learning-activity" class="learning-activity" aria-label="板块学习动态">
+      <EntityActivity mode="stream" entity-type="knowledge_node" :workspace-id="workspaceId" :entity-id="node.id"
+        :nodes="flatNodes" :statuses="statuses" :related="relatedEvents" :target-id="targetActivityId" @open-task="emit('openTask', $event)" />
+    </section>
   </article>
   <aside v-else class="los-inspector" aria-label="板块属性栏">
-    <details open class="los-inspector-section">
+    <details open class="los-inspector-section inspector-card">
       <summary>属性</summary>
-      <dl class="los-property-list">
-        <div><dt>状态</dt><dd><span class="status-dot" :style="{backgroundColor: graphColorVar(graphNode?.defaultColorKey)}" /> {{ displayedStatus }}</dd></div>
-        <div><dt>所属路径</dt><dd :title="nodePath">{{ workspace?.name ?? '学习空间' }} / {{ nodePath }}</dd></div>
-        <div><dt>子板块</dt><dd>{{ childCards.length }}</dd></div>
-        <div><dt>关联</dt><dd>{{ resolvedLinks.length }}</dd></div>
+      <details ref="quickMenu" class="inspector-menu">
+        <summary class="wb-icon" aria-label="板块快捷操作"><Plus class="size-4" /></summary>
+        <div class="inspector-menu-panel">
+          <button type="button" class="wb-row" @click="openPropertyAction('task')">新建任务</button>
+          <button type="button" class="wb-row" @click="openPropertyAction('resource')">添加资料</button>
+          <button type="button" class="wb-row" @click="openPropertyAction('link')">关联板块</button>
+        </div>
+      </details>
+      <dl class="interactive-properties">
+        <div><dt>状态</dt><dd>
+          <button type="button" class="inspector-pill" @click="emit('filterStatus', null)">
+            <component :is="statusIcon" class="size-4 shrink-0" :style="{ color: graphColorVar(graphNode?.defaultColorKey) }" />
+            {{ displayedStatus }}
+          </button>
+        </dd></div>
+        <div><dt>外观</dt><dd>
+          <button type="button" class="inspector-pill" :aria-expanded="appearanceOpen" @click="appearanceOpen = !appearanceOpen">
+            <NodeGlyph :value="node.icon" :fallback="graphColorVar(graphNode?.defaultColorKey)" class="size-4" /> 颜色与图标
+          </button>
+        </dd></div>
+        <NodeAppearancePicker v-if="appearanceOpen" :value="node.icon" :busy="updateNode.isPending.value"
+          @save="updateIdentity({ icon: $event })" @cancel="appearanceOpen = false" />
+        <div><dt>父板块</dt><dd>
+          <button type="button" class="inspector-pill" :aria-expanded="parentOpen" aria-label="设置父板块"
+            @click="newParent = node.parentId ?? ''; parentOpen = !parentOpen">
+            <Box v-if="parent" class="size-4 shrink-0" /><Plus v-else class="size-4 shrink-0" />
+            <span class="truncate">{{ parent?.name ?? '设置父板块' }}</span>
+          </button>
+          <RouterLink v-if="parent" class="wb-icon" aria-label="跳转到父板块" :to="{ name: 'node', params: { nodeId: parent.id } }">
+            <ArrowRight class="size-4" />
+          </RouterLink>
+        </dd></div>
+        <form v-if="parentOpen" class="inspector-form" @submit.prevent="saveParent">
+          <ChoiceMenu v-model="newParent" label="目标父板块" :options="[{ value: '', label: '空间顶层' }, ...validParents.map((row) => ({ value: row.id, label: row.pathLabel }))]" />
+          <button type="submit" class="wb-button wb-outlined" :disabled="moveNode.isPending.value || newParent === (node.parentId ?? '')">移动板块</button>
+        </form>
+        <div><dt>关联板块</dt><dd>
+          <RouterLink v-for="link in resolvedLinks" :key="link.linkId" class="inspector-pill" :to="{ name: 'node', params: { nodeId: link.nodeId } }">
+            <Link2 class="size-3.5 shrink-0" /><span class="truncate">{{ link.name }}</span>
+          </RouterLink>
+          <button type="button" class="inspector-pill" :aria-expanded="linkPickerOpen" @click="linkPickerOpen = !linkPickerOpen">
+            <Plus class="size-3.5" /> 添加关联
+          </button>
+        </dd></div>
+        <form v-if="linkPickerOpen" class="inspector-form" @submit.prevent="handleAddLink">
+          <ChoiceMenu v-model="linkTargetId" label="选择同空间关联板块" :options="availableNodesForLink.map((row) => ({ value: row.id, label: row.pathLabel }))" />
+          <button type="submit" class="wb-button wb-outlined" :disabled="!linkTargetId || createLink.isPending.value">确认关联</button>
+        </form>
+        <div><dt>学习资料</dt><dd>
+          <a v-for="item in resources" :key="item.id" class="inspector-pill" :href="safeHttpUrl(item.url)"
+            target="_blank" rel="noopener noreferrer"><FileText class="size-3.5 shrink-0" /><span class="truncate">{{ item.title }}</span></a>
+          <button type="button" class="inspector-pill" :aria-expanded="resourceOpen" @click="resourceOpen = !resourceOpen">
+            <Plus class="size-3.5" /> 添加资料
+          </button>
+        </dd></div>
+        <form v-if="resourceOpen" class="inspector-form resource-form" @submit.prevent="submitResource">
+          <input v-model="resTitle" class="wb-field" placeholder="资料标题" aria-label="资料标题" maxlength="200" required />
+          <input v-model="resUrl" class="wb-field" placeholder="https://…" aria-label="资料链接" type="url" maxlength="2048" required />
+          <ChoiceMenu v-model="resType" label="资料类型" :options="[{value:'link',label:'外部链接'},{value:'note',label:'笔记'}]" />
+          <button type="submit" class="wb-button wb-outlined" :disabled="createResource.isPending.value">添加</button>
+        </form>
       </dl>
     </details>
-    <details open class="los-inspector-section">
+    <details open class="los-inspector-section inspector-card">
       <summary>子板块</summary>
-      <p v-if="!childCards.length" class="los-muted">暂无直属子板块</p>
-      <div v-for="item in childCards" :key="item.node.id" class="los-child">
-        <button type="button" class="wb-row min-w-0 flex-1" :aria-pressed="tasksActive ? filteredNodeId === item.node.id : undefined"
+      <button type="button" class="wb-icon inspector-add" aria-label="新建子板块" @click="openChildCreate"><Plus class="size-4" /></button>
+      <form v-if="createChildOpen" class="inspector-form child-form" @submit.prevent="submitChild">
+        <input ref="childInput" v-model="childName" class="wb-field min-w-0 flex-1" placeholder="子板块名称" aria-label="子板块名称"
+          maxlength="200" required @keydown.esc.prevent="createChildOpen = false" />
+        <button type="submit" class="wb-button wb-outlined" :disabled="!childName.trim() || createChild.isPending.value">创建</button>
+      </form>
+      <button v-else-if="!childCards.length" type="button" class="inspector-pill ghost-child" @click="openChildCreate">
+        <Diamond class="size-3.5" /> + 新建直属子板块
+      </button>
+      <div v-for="item in childCards" :key="item.node.id" class="inspector-child">
+        <button type="button" class="inspector-pill child-main" :aria-pressed="tasksActive ? filteredNodeId === item.node.id : undefined"
           @click="tasksActive ? emit('filterNode', item.node.id) : router.push({ name: 'node', params: { nodeId: item.node.id } })">
-          <span class="status-dot" :style="{ backgroundColor: item.colorVar }" />
+          <Diamond class="size-3.5 shrink-0" :style="{ color: item.colorVar }" :class="{ 'fill-current': item.completion === 100 }" />
           <span class="truncate">{{ item.node.name }}</span>
-          <span class="los-muted ml-auto shrink-0">{{ item.completion === null ? '—' : item.completion + '%' }} / {{ item.taskCount }}</span>
+          <span class="los-muted ml-auto shrink-0 tabular-nums">{{ item.completion === null ? '—' : item.completion + '%' }} / {{ item.taskCount }}</span>
         </button>
-        <button v-if="tasksActive && filteredNodeId === item.node.id" type="button" class="wb-button"
-          @click="emit('filterNode', null)">清除</button>
+        <button v-if="tasksActive && filteredNodeId === item.node.id" type="button" class="wb-button" @click="emit('filterNode', null)">清除</button>
+        <details class="child-menu">
+          <summary class="wb-icon" :aria-label="item.node.name + ' 的操作'"><Ellipsis class="size-4" /></summary>
+          <div class="inspector-menu-panel" @click="($event.currentTarget as HTMLElement).closest('details')?.removeAttribute('open')">
+            <button type="button" class="wb-row" @click="editChild('rename', item.node)">重命名</button>
+            <button type="button" class="wb-row" @click="emit('createTask', item.node.id)">在此子板块新建任务</button>
+            <button type="button" class="wb-row wb-error" @click="editChild('trash', item.node)">移入回收站</button>
+          </div>
+        </details>
       </div>
     </details>
-    <details open class="los-inspector-section">
+    <BaseModal :open="!!childAction" :busy="childBusy" :title="childAction?.kind === 'trash' ? '移入回收站' : '重命名子板块'" @close="childAction = undefined">
+      <form class="grid gap-3" @submit.prevent="submitChildAction">
+        <p v-if="childAction?.kind === 'trash'">将「{{ childToEdit?.name }}」及其子板块和任务移入回收站？</p>
+        <input v-else v-model="renameChildDraft" class="wb-field" aria-label="新名称" autofocus maxlength="200" required />
+        <button type="submit" class="wb-button wb-primary justify-self-end" :disabled="childBusy || !childToEdit">确认</button>
+      </form>
+    </BaseModal>
+    <details open class="los-inspector-section inspector-card">
       <summary>进度与局部图谱</summary>
-      <dl v-if="graphNode" class="los-progress">
-        <div><dt>总任务</dt><dd>{{ progressStats.effective }}</dd></div>
-        <div><dt>进行中</dt><dd>{{ progressStats.inProgress }}</dd></div>
-        <div><dt>已完成</dt><dd>{{ progressStats.done }}</dd></div>
-      </dl>
-      <div v-if="graphNode" class="progress-bar" role="img" :aria-label="`已完成 ${progressStats.done} / ${progressStats.effective}`">
-        <span v-for="seg in progressStats.segments" :key="seg.key" class="progress-bar-seg"
-          :style="{ width: seg.width, backgroundColor: seg.color }" />
+      <div v-if="graphNode" class="progress-buttons">
+        <button type="button" class="inspector-pill" @click="emit('filterStatus', null)"><span><i />总任务</span><b>{{ meter.effectiveTaskCount }}</b></button>
+        <button type="button" class="inspector-pill" @click="emit('filterStatus', 'in_progress')"><span><i class="is-started" />进行中</span><b>{{ meter.inProgressCount }}</b></button>
+        <button type="button" class="inspector-pill" @click="emit('filterStatus', 'done')"><span><i class="is-done" />已完成</span><b>{{ meter.doneCount }}</b></button>
       </div>
+      <NodeProgressBar v-if="graphNode" :progress="meter" />
       <div class="los-section-title mt-3">
         <span class="los-muted">局部图谱</span>
         <div class="segmented-toggle" role="group" aria-label="图谱跳数">
@@ -509,7 +690,38 @@ async function handleDeleteResource(resourceId: UUID) {
     <details open class="los-inspector-section">
       <summary>动态</summary>
       <EntityActivity mode="preview" entity-type="knowledge_node" :workspace-id="workspaceId" :entity-id="node.id"
-        :nodes="flatNodes" @view-all="emit('switchToActivity')" />
+        :nodes="flatNodes" :statuses="statuses" :related="relatedEvents" @view-all="emit('switchToActivity', $event)" />
     </details>
   </aside>
 </template>
+
+<style scoped>
+.document-appearance { width: min(100%, 290px); margin-top: 9px; }
+.learning-activity { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--border-subtle); scroll-margin-block: 14px; }
+.inspector-card { position: relative; }
+.inspector-card > summary { min-height: 24px; padding-right: 26px; color: var(--text-secondary); }
+.inspector-menu, .inspector-add { position: absolute; right: 8px; top: 7px; }
+.inspector-menu summary, .child-menu summary { list-style: none; cursor: pointer; }
+.inspector-menu summary::-webkit-details-marker, .child-menu summary::-webkit-details-marker { display: none; }
+.inspector-menu-panel { position: absolute; top: 100%; right: 0; z-index: 3; min-width: 132px; width: max-content; max-width: 240px; display: grid; padding: 5px; background: var(--bg-surface-subtle); border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: 0 8px 24px #0003; }
+.interactive-properties { display: grid; gap: 4px; }
+.interactive-properties > div:not(.appearance-picker) { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: start; gap: 8px; min-height: 31px; }
+.interactive-properties dt { color: var(--text-muted); font-size: 12px; padding-block: 6px; }
+.interactive-properties dd { min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 3px; }
+.inspector-pill { min-width: 0; min-height: 28px; display: inline-flex; align-items: center; gap: 5px; padding: 3px 6px; border-radius: 6px; color: var(--text-primary); font-size: 12px; text-align: left; }
+.inspector-pill:hover, .inspector-pill[aria-pressed='true'] { background: var(--accent-soft); }
+.inspector-form { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 6px; background: var(--bg-app); border-radius: 6px; }
+.resource-form input { width: 100%; }
+.inspector-child { display: flex; align-items: center; gap: 2px; }
+.child-main { flex: 1; }
+.child-menu { position: relative; opacity: 0.45; }
+.inspector-child:hover .child-menu, .inspector-child:focus-within .child-menu, .child-menu[open] { opacity: 1; }
+.ghost-child { width: 100%; border: 1px dashed var(--border-strong); color: var(--text-secondary); }
+.progress-buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; margin-bottom: 6px; }
+.progress-buttons button { flex-direction: column; align-items: start; gap: 2px; }
+.progress-buttons button > span { display: flex; align-items: center; gap: 4px; color: var(--text-secondary); }
+.progress-buttons b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.progress-buttons i { width: 6px; height: 6px; border-radius: 2px; background: var(--status-gray); }
+.progress-buttons i.is-started { background: var(--status-blue); }
+.progress-buttons i.is-done { background: var(--status-green); }
+</style>

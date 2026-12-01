@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import {
   ChevronDown,
   Columns3,
@@ -11,7 +11,6 @@ import {
 import { useRoute, useRouter } from 'vue-router'
 import { normalizeApiError } from '@/api/client'
 import {
-  useCreateTaskMutation,
   useKnowledgeTreeQuery,
   useTasksQuery,
   useUpdateTaskMutation,
@@ -19,13 +18,13 @@ import {
   useWorkspaceGraphQuery,
   useWorkspacesQuery,
 } from '@/api/queries'
-import type { TaskResponse, UUID } from '@/api/types'
+import type { TaskResponse, UUID, WorkflowStatusCategory } from '@/api/types'
 import { useTaskHotkeys, type TaskShortcut } from '@/composables/useHotkeys'
 import NodeOverviewTab from '@/modules/nodes/NodeOverviewTab.vue'
 import NodeTaskBoard from '@/modules/nodes/NodeTaskBoard.vue'
 import TaskDetailDrawer from '@/modules/tasks/TaskDetailDrawer.vue'
 import ChoiceMenu from '@/components/ChoiceMenu.vue'
-import EntityActivity from '@/modules/audit/EntityActivity.vue'
+import QuickTaskForm from '@/modules/nodes/QuickTaskForm.vue'
 import { useTaskPanel } from '@/modules/tasks/useTaskPanel'
 import TaskQuickActionModal from '@/modules/tasks/TaskQuickActionModal.vue'
 import TaskRow from '@/modules/tasks/TaskRow.vue'
@@ -67,10 +66,10 @@ const statuses = computed(() => statusesQuery.data.value ?? [])
 const statusMap = computed(() => new Map(statuses.value.map((s) => [s.id, s])))
 
 // Tab state synced with ?tab=
-const activeTab = computed<'overview' | 'activity' | 'tasks'>({
-  get: () => route.query.tab === 'tasks' || route.query.tab === 'activity' ? route.query.tab : 'overview',
+const activeTab = computed<'overview' | 'tasks'>({
+  get: () => route.query.tab === 'tasks' ? 'tasks' : 'overview',
   set: (tab) => {
-    void router.replace({ query: { ...route.query, tab } })
+    void router.replace({ query: { ...route.query, tab }, hash: '' })
   },
 })
 
@@ -87,23 +86,70 @@ const childScope = computed(() => {
   return child ? new Set([child.id, ...collectDescendantIds(child)]) : null
 })
 const groups = [{ value: 'status', label: '按状态分组' }, { value: 'node', label: '按板块分组' }, { value: 'priority', label: '按优先级分组' }] as const
-const tabs = [{ value: 'overview', label: '概览' }, { value: 'activity', label: '动态' }, { value: 'tasks', label: '任务' }] as const
+const tabs = [{ value: 'overview', label: '概览' }, { value: 'tasks', label: '任务' }] as const
+const overviewScroll = ref<HTMLElement>()
+const activeAnchor = ref('')
+const targetActivityId = computed(() => route.hash.startsWith('#activity-') ? route.hash.slice('#activity-'.length) : undefined)
+let scrollObserver: MutationObserver | undefined
+
+function revealActivity(id?: UUID) {
+  const hash = id ? '#activity-' + id : '#learning-activity'
+  if (activeTab.value === 'overview' && route.hash === hash) {
+    scrollToActivity(hash)
+    return
+  }
+  void router.replace({ query: { ...route.query, tab: 'overview' }, hash })
+}
+
+function scrollToActivity(hash: string) {
+  const container = overviewScroll.value
+  if (!container || !hash) return
+  scrollObserver?.disconnect()
+  activeAnchor.value = hash
+  const reveal = () => {
+    const target = container.querySelector('#' + CSS.escape(hash.slice(1)))
+    if (!target) return false
+    target.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' })
+    return true
+  }
+  if (reveal()) return
+  container.querySelector('#learning-activity')?.scrollIntoView({ block: 'start' })
+  scrollObserver = new MutationObserver(() => {
+    if (activeAnchor.value === hash && reveal()) scrollObserver?.disconnect()
+  })
+  scrollObserver.observe(container, { childList: true, subtree: true })
+}
+
+watch([() => route.query.tab, () => route.hash, overviewScroll], ([tab, hash], _, cleanup) => {
+  cleanup(() => scrollObserver?.disconnect())
+  if (tab === 'activity' && route.name === 'node') {
+    void router.replace({ query: { ...route.query, tab: 'overview' }, hash: '#learning-activity' })
+  } else if (tab !== 'tasks' && (hash === '#learning-activity' || hash.startsWith('#activity-'))) {
+    scrollToActivity(hash)
+  }
+}, { immediate: true, flush: 'post' })
 const filtersOpen = ref(false)
 const filters = reactive<TaskFilterState>({ ...DEFAULT_TASK_FILTERS })
+const effectiveScope = ref(false)
 
 const tasksQuery = useTasksQuery(
   () => activeTab.value === 'tasks' && currentNode.value ? workspaceId.value : null,
   computed(() => ({
     nodeId: nodeId.value || undefined,
     includeSubtree: includeSubtree.value || Boolean(filteredNode.value),
+    includeSnoozed: effectiveScope.value,
   })),
 )
 
 const updateTask = useUpdateTaskMutation()
-const createTask = useCreateTaskMutation()
 
 const filteredTasks = computed(() => filterTasks(tasksQuery.data.value ?? [], filters)
-  .filter((task) => !childScope.value || (task.nodeId !== null && childScope.value.has(task.nodeId))))
+  .filter((task) => !childScope.value || (task.nodeId !== null && childScope.value.has(task.nodeId)))
+  .filter((task) => {
+    if (!effectiveScope.value) return true
+    const category = statusMap.value.get(task.statusId)?.category
+    return category && category !== 'canceled' && (!task.archivedAt || category === 'done')
+  }))
 const hiddenCount = computed(() => Math.max(0, filterTasks(tasksQuery.data.value ?? [], {
   ...DEFAULT_TASK_FILTERS, showArchived: filters.showArchived,
 }).length - filteredTasks.value.length))
@@ -112,19 +158,36 @@ const groupedTasks = computed(() =>
 )
 const selectedGroup = ref<string | null>(null)
 const quickStatus = ref<UUID>()
-const taskInput = ref<HTMLInputElement>()
-const groupTaskInput = ref<HTMLInputElement[]>([])
-function openQuick(group?: string, status?: UUID) {
+const quickNodeId = ref<UUID>()
+function openQuick(group?: string, status?: UUID, target?: UUID) {
   selectedGroup.value = group ?? null
   quickStatus.value = status
+  quickNodeId.value = target
   collapsedGroups.value[group ?? ''] = false
   creatingTask.value = true
-  void nextTick(() => (group ? groupTaskInput.value[0] : taskInput.value)?.focus())
 }
 function clearFilters() {
+  effectiveScope.value = false
   Object.assign(filters, DEFAULT_TASK_FILTERS)
   subtreeOverride.value = null
   filteredNode.value = null
+}
+
+function showProgress(category: WorkflowStatusCategory | null) {
+  const status = statuses.value.find((item) => item.category === category)
+  clearFilters()
+  effectiveScope.value = true
+  subtreeOverride.value = true
+  filters.showArchived = true
+  filters.statusId = status?.id ?? ''
+  if (status) collapsedGroups.value[status.id] = false
+  filtersOpen.value = true
+  activeTab.value = 'tasks'
+}
+
+function createInNode(id: UUID) {
+  activeTab.value = 'tasks'
+  openQuick(undefined, undefined, id)
 }
 
 const collapsedGroups = ref<Record<string, boolean>>({})
@@ -134,7 +197,6 @@ const quickAction = ref<TaskShortcut | null>(null)
 
 // Quick inline task creation
 const creatingTask = ref(false)
-const newTaskTitle = ref('')
 
 const selectedTask = computed(
   () => filteredTasks.value.find((t) => t.id === selectedTaskId.value) ?? null,
@@ -144,7 +206,6 @@ watch(nodeId, () => {
   selectedTaskId.value = null
   clearFilters()
   creatingTask.value = false
-  newTaskTitle.value = ''
 })
 
 useTaskHotkeys((action) => {
@@ -188,22 +249,11 @@ async function handleMoveStatus(task: TaskResponse, statusId: UUID) {
   }
 }
 
-async function submitQuickTask() {
-  const title = newTaskTitle.value.trim()
-  if (!title || !workspaceId.value || !nodeId.value || createTask.isPending.value) return
-  try {
-    const todoSt = statuses.value.find((s) => s.category === 'todo')
-    const created = await createTask.mutateAsync({
-      workspaceId: workspaceId.value,
-      payload: { title, nodeId: filteredNode.value ?? nodeId.value, statusId: quickStatus.value ?? todoSt?.id },
-    })
-    newTaskTitle.value = ''
-    creatingTask.value = false
-    selectedTaskId.value = created.id
-    store.pushToast('已新建板块任务', 'success')
-  } catch (err) {
-    store.pushToast(normalizeApiError(err).message, 'error')
-  }
+function onTaskCreated(id: UUID) {
+  creatingTask.value = false
+  selectedTaskId.value = id
+  drawerTaskId.value = id
+  store.pushToast('已新建板块任务', 'success')
 }
 
 function toggleGroup(key: string) {
@@ -218,6 +268,7 @@ const activeFilterCount = computed(() => {
   if (filters.showArchived) count++
   if (subtreeOverride.value !== null && includeSubtree.value !== Boolean(currentNode.value?.children.length)) count++
   if (filteredNode.value) count++
+  if (effectiveScope.value) count++
   return count
 })
 </script>
@@ -255,17 +306,11 @@ const activeFilterCount = computed(() => {
         </div>
       </header>
       <div class="los-node-split" :class="{ 'has-inspector': store.inspectorOpen }">
-        <div v-if="activeTab === 'overview'" class="los-node-scroll">
+        <div v-if="activeTab === 'overview'" ref="overviewScroll" class="los-node-scroll">
           <NodeOverviewTab mode="document" :workspace-id="workspaceId" :workspace="activeWorkspace"
             :node="currentNode" :graph-node="currentGraphNode" :graph-nodes-map="graphNodesMap"
-            :flat-nodes="flatNodes" :node-path="currentFlatNode?.pathLabel ?? currentNode.name"
-            @open-task="(id) => { drawerTaskId = id; selectedTaskId = id }" />
-        </div>
-        <div v-else-if="activeTab === 'activity'" class="los-node-scroll">
-          <div class="los-node-document">
-            <EntityActivity mode="stream" entity-type="knowledge_node" :workspace-id="workspaceId" :entity-id="nodeId"
-              :nodes="flatNodes" @open-task="drawerTaskId = $event" />
-          </div>
+            :flat-nodes="flatNodes" :statuses="statuses" :node-path="currentFlatNode?.pathLabel ?? currentNode.name"
+            :target-activity-id="targetActivityId" @open-task="(id) => { drawerTaskId = id; selectedTaskId = id }" />
         </div>
         <div v-else class="node-tasks-pane">
           <!-- Filter Bar -->
@@ -300,11 +345,9 @@ const activeFilterCount = computed(() => {
             </button>
           </div>
 
-          <form v-if="creatingTask && !selectedGroup" class="quick-create-bar" @submit.prevent="submitQuickTask">
-            <input ref="taskInput" v-model="newTaskTitle" class="wb-field min-w-0 flex-1" maxlength="300" aria-label="新建任务标题" placeholder="输入任务标题…" />
-            <button type="submit" class="wb-button wb-outlined" :disabled="!newTaskTitle.trim() || createTask.isPending.value">创建</button>
-            <button type="button" class="wb-button" @click="creatingTask = false">取消</button>
-          </form>
+          <QuickTaskForm v-if="creatingTask && !selectedGroup" :key="quickNodeId ?? filteredNode ?? nodeId" :workspace-id="workspaceId"
+            :target-node-id="quickNodeId ?? filteredNode ?? nodeId" :status-id="quickStatus"
+            @created="onTaskCreated" @cancel="creatingTask = false" />
           <!-- Task Content -->
           <div class="min-h-0 flex-1 overflow-auto">
             <p v-if="tasksQuery.isLoading.value" role="status" class="p-6 text-xs text-[var(--text-muted)]">
@@ -345,12 +388,9 @@ const activeFilterCount = computed(() => {
                     @click="openQuick(group.key, group.statusId)"><Plus class="size-3.5" /></button>
                 </div>
                 <div v-if="!collapsedGroups[group.key]">
-                  <form v-if="creatingTask && selectedGroup === group.key" class="quick-create-bar" @submit.prevent="submitQuickTask">
-                    <input v-model="newTaskTitle" class="wb-field min-w-0 flex-1" maxlength="300" aria-label="新建分组任务标题" placeholder="输入任务标题…"
-                      ref="groupTaskInput" />
-                    <button type="submit" class="wb-button wb-outlined" :disabled="!newTaskTitle.trim() || createTask.isPending.value">创建</button>
-                    <button type="button" class="wb-button" @click="creatingTask = false">取消</button>
-                  </form>
+                  <QuickTaskForm v-if="creatingTask && selectedGroup === group.key" :workspace-id="workspaceId"
+                    :target-node-id="filteredNode ?? nodeId" :status-id="quickStatus"
+                    @created="onTaskCreated" @cancel="creatingTask = false" />
                   <TaskRow
                     v-for="task in group.tasks"
                     :key="task.id"
@@ -376,9 +416,9 @@ const activeFilterCount = computed(() => {
         </div>
         <NodeOverviewTab v-if="store.inspectorOpen" mode="inspector" :workspace-id="workspaceId" :workspace="activeWorkspace"
           :node="currentNode" :graph-node="currentGraphNode" :graph-nodes-map="graphNodesMap"
-          :flat-nodes="flatNodes" :node-path="currentFlatNode?.pathLabel ?? currentNode.name"
+          :flat-nodes="flatNodes" :statuses="statuses" :node-path="currentFlatNode?.pathLabel ?? currentNode.name"
           :tasks-active="activeTab === 'tasks'" :filtered-node-id="filteredNode"
-          @filter-node="filteredNode = $event" @switch-to-activity="activeTab = 'activity'" />
+          @filter-node="filteredNode = $event" @switch-to-activity="revealActivity" @filter-status="showProgress" @create-task="createInNode" />
       </div>
 
       <!-- Full-height Task Detail Drawer -->

@@ -61,6 +61,8 @@ export function groupActivitiesByDate(
 }
 
 const ACTION_LABELS: Record<string, string> = {
+  'task.commented': '记录任务学习进展',
+  'knowledge_node.commented': '记录阶段学习小结',
   'workspace.created': '创建学习空间',
   'workspace.updated': '更新学习空间',
   'task.created': '新建任务',
@@ -116,7 +118,11 @@ export function formatActivityAction(item: ActivityLogResponse): {
   sourceLabel: string
 } {
   const summary = item.summary ?? {}
-  const verb = ACTION_LABELS[item.action] ?? item.action
+  const event = item as Partial<TimelineEvent>
+  const verb = event.statusChanged ? '推进任务状态'
+    : event.mergedCount && event.mergedCount > 1
+      ? `${item.entityType === 'task' ? '更新了任务属性' : '更新了板块属性'}（合并 ${event.mergedCount} 次编辑）`
+      : ACTION_LABELS[item.action] ?? item.action
   const identifier = typeof summary.identifier === 'string' ? summary.identifier : ''
   const title =
     typeof summary.title === 'string'
@@ -187,4 +193,84 @@ export function getTaskRestorePlan(
     needsReparent: true,
     canMoveToRoot: false,
   }
+}
+
+export type ActivityLane = 'planning' | 'progress' | 'reflection' | 'organize'
+export type TimelineEvent = ActivityLogResponse & { mergedCount: number; statusChanged: boolean; statusUnknown: boolean }
+
+export function activityBody(item: ActivityLogResponse): string | null {
+  if (item.action !== 'task.commented' && item.action !== 'knowledge_node.commented') return null
+  return typeof item.summary?.body === 'string' ? item.summary.body : null
+}
+
+// V005 task.updated reports the resulting status even for pure metadata changes.
+// A status with no earlier observation is left distinct rather than merged speculatively.
+export function annotateActivities(newestFirst: ActivityLogResponse[]): TimelineEvent[] {
+  const statusByTask = new Map<string, string>()
+  return [...newestFirst].reverse().map((item): TimelineEvent => {
+    const status = item.summary?.statusId
+    let statusChanged = false
+    let statusUnknown = false
+    if (item.entityType === 'task' && typeof status === 'string') {
+      const key = item.workspaceId + '/' + item.entityId
+      const previous = item.summary?.previousStatusId ?? item.summary?.fromStatusId ?? statusByTask.get(key)
+      statusUnknown = item.action === 'task.updated' && typeof previous !== 'string'
+      statusChanged = item.action === 'task.updated' && typeof previous === 'string' && status !== previous
+      statusByTask.set(key, status)
+    } else if (item.action === 'task.organized') {
+      // Moves can also change status, and older logs omit it.
+      statusByTask.delete(item.workspaceId + '/' + item.entityId)
+    }
+    return { ...item, mergedCount: 1, statusChanged, statusUnknown }
+  }).reverse()
+}
+
+const dayKey = (date: Date) => [date.getFullYear(), date.getMonth(), date.getDate()].join('/')
+
+export function coalesceActivities(newestFirst: TimelineEvent[], keepId?: string): TimelineEvent[] {
+  const result: TimelineEvent[] = []
+  const quiet = (entry: TimelineEvent) =>
+    (entry.action === 'task.updated' || entry.action === 'knowledge_node.updated') && !entry.statusChanged && !entry.statusUnknown
+  for (const item of newestFirst) {
+    const last = result.at(-1)
+    const age = last ? Date.parse(last.createdAt) - Date.parse(item.createdAt) : Infinity
+    if (last && age >= 0 && age <= 5 * 60_000 && quiet(item) && quiet(last)
+      && last.id !== keepId && item.id !== keepId
+      && dayKey(new Date(last.createdAt)) === dayKey(new Date(item.createdAt))
+      && last.action === item.action && last.workspaceId === item.workspaceId
+      && last.entityType === item.entityType && last.entityId === item.entityId
+      && last.actorUserId === item.actorUserId && last.aiConnectionId === item.aiConnectionId
+      && last.actorType === item.actorType && last.source === item.source) {
+      last.mergedCount++
+    } else {
+      result.push({ ...item })
+    }
+  }
+  return result
+}
+
+export function activityLane(item: TimelineEvent): ActivityLane {
+  if (activityBody(item) !== null) return 'reflection'
+  if (item.statusChanged || item.action.startsWith('task_dependency.')) return 'progress'
+  if (/^(task|knowledge_node|node|saved_view)\.(created|created_from_template|captured_to_inbox)$/.test(item.action)) return 'planning'
+  return 'organize'
+}
+
+export function groupTimelineByDay(items: TimelineEvent[], now = new Date()) {
+  const format = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', weekday: 'short' })
+  const yesterday = new Date(now)
+  yesterday.setDate(yesterday.getDate() - 1)
+  const groups = new Map<string, { key: string; label: string; items: TimelineEvent[] }>()
+  for (const item of items) {
+    const date = new Date(item.createdAt)
+    const key = dayKey(date)
+    let group = groups.get(key)
+    if (!group) {
+      const label = key === dayKey(now) ? '今天' : key === dayKey(yesterday) ? '昨天' : format.format(date)
+      group = { key, label, items: [] }
+      groups.set(key, group)
+    }
+    group.items.push(item)
+  }
+  return [...groups.values()]
 }

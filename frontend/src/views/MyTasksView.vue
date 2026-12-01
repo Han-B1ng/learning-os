@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import QuickTaskForm from '@/modules/nodes/QuickTaskForm.vue'
 import ChoiceMenu from '@/components/ChoiceMenu.vue'
 import { computed, reactive, ref } from 'vue'
 import { ChevronDown, Layers, SlidersHorizontal, Star } from 'lucide-vue-next'
@@ -54,6 +55,7 @@ const nodeNameMap = computed(() => new Map(flatNodes.value.map((n) => [n.id, n.n
 const filters = reactive<TaskFilterState>({ ...DEFAULT_TASK_FILTERS })
 const groupBy = ref<TaskGroupBy>('status')
 const filtersOpen = ref(false)
+const quickCreateOpen = ref(false)
 const collapsedGroups = ref<Record<string, boolean>>({})
 
 const filteredTasks = computed(() => filterTasks(tasksQuery.data.value ?? [], filters))
@@ -167,6 +169,7 @@ async function submitSaveView() {
             <ChoiceMenu v-model="groupBy" label="分组方式" :options="[{value:'status',label:'按状态分组'},{value:'node',label:'按板块分组'},{value:'priority',label:'按优先级分组'}]"  />
           </div>
 
+          <button type="button" class="wb-button wb-outlined" :aria-expanded="quickCreateOpen" @click="quickCreateOpen = !quickCreateOpen">＋ 新建任务</button>
           <button type="button" class="wb-button" @click="openSaveViewModal">
             <Star class="size-3.5" /> 保存为视图
           </button>
@@ -174,6 +177,8 @@ async function submitSaveView() {
       </div>
 
       <!-- Filter Strip -->
+      <QuickTaskForm v-if="quickCreateOpen" :key="workspaceId" :workspace-id="workspaceId" :nodes="flatNodes"
+        @cancel="quickCreateOpen = false" @created="(id) => { quickCreateOpen = false; drawerTaskId = id }" />
       <div v-if="filtersOpen" class="filter-strip">
         <ChoiceMenu v-model="filters.statusId" label="按状态筛选" :options="[{value:'',label:'全部状态'},...statuses.map((st) => ({value:st.id,label:st.name}))]"  />
 
