@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue'
-import { Box, ChevronDown, ChevronRight, MoreHorizontal } from 'lucide-vue-next'
+import { ChevronDown, ChevronRight, MoreHorizontal } from 'lucide-vue-next'
 import type { GraphColorKey, KnowledgeTreeNodeResponse, UUID } from '@/api/types'
 import { useWorkbenchStore } from '@/stores/workbench'
-import { treeColorLabels } from './treeColors'
+import { iconCatalog, parseIcon } from '@/modules/workbench/iconCatalog'
+import { treeColorLabels, treeIconColor } from './treeColors'
 
 export type TreeAction = 'create' | 'rename' | 'move' | 'favorite' | 'trash'
 
@@ -17,13 +18,14 @@ const emit = defineEmits<{ action: [action: TreeAction, node: KnowledgeTreeNodeR
 const store = useWorkbenchStore()
 const menuId = useId()
 const menu = ref<HTMLDivElement | null>(null)
+const icon = computed(() => parseIcon(props.node.icon, 'box'))
 const color = computed(() => props.colors.get(props.node.id) ?? 'gray')
 const hasChildren = computed(() => Boolean(props.node.children?.length))
 const expanded = computed(() => store.expandedNodeIds[props.node.id] ?? (props.depth === 0))
 const actions = computed<{ id: TreeAction; title: string }[]>(() => [
   { id: 'favorite', title: props.node.isFavorite ? '取消收藏' : '收藏板块' },
   { id: 'create', title: '新建子板块' },
-  { id: 'rename', title: '重命名' },
+  { id: 'rename', title: '编辑名称与图标' },
   { id: 'move', title: '移动板块' },
   { id: 'trash', title: '移入回收站' },
 ])
@@ -42,7 +44,8 @@ function run(action: TreeAction) {
       :style="{ paddingInlineStart: `${Math.min(depth, 8) * 12}px` }"
     >
       <RouterLink class="wb-row truncate" :to="{ name: 'node', params: { nodeId: node.id } }" :title="node.name">
-        <Box class="size-4 shrink-0" :style="{ color: `var(--status-${color})` }" role="img" :aria-label="treeColorLabels[color]" />
+        <component :is="iconCatalog[icon.iconKey]" class="size-4 shrink-0"
+          :style="{ color: treeIconColor(color, icon.colorKey) }" role="img" :aria-label="treeColorLabels[color]" />
         <span class="truncate">{{ node.name }}</span>
       </RouterLink>
       <button

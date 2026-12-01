@@ -9,7 +9,8 @@ import type {
 } from '@/api/types'
 
 export type TaskGroupBy = 'status' | 'node' | 'priority'
-export type DueFilter = 'all' | 'overdue' | 'today' | 'week' | 'none'
+export type TaskDisplayMode = 'list' | 'board'
+export type DueFilter = 'all' | 'overdue' | 'today' | 'week' | 'none' | 'range'
 
 export interface TaskFilterState {
   statusId: string
@@ -17,7 +18,10 @@ export interface TaskFilterState {
   onlyUnblocked: boolean
   dueFilter: DueFilter
   showArchived: boolean
+  nodeId?: UUID
   includeSubtree?: boolean
+  dueFrom?: string
+  dueTo?: string
 }
 
 export interface TaskGroup {
@@ -138,14 +142,33 @@ export function filterTasks(
   tasks: TaskResponse[],
   filters: TaskFilterState,
   now: Date = new Date(),
+  nodeParents: ReadonlyMap<UUID, UUID | null> = new Map(),
 ): TaskResponse[] {
+  const scope = new Set<UUID>()
+  if (filters.nodeId) {
+    scope.add(filters.nodeId)
+    if (filters.includeSubtree) {
+      const children = new Map<UUID, UUID[]>()
+      for (const [id, parent] of nodeParents) {
+        if (!parent) continue
+        const siblings = children.get(parent)
+        if (siblings) siblings.push(id)
+        else children.set(parent, [id])
+      }
+      for (const id of scope) for (const child of children.get(id) ?? []) scope.add(child)
+    }
+  }
   return tasks.filter((task) => {
     if (task.parentTaskId) return false
+    if (filters.nodeId && (!task.nodeId || !scope.has(task.nodeId))) return false
     if (!filters.showArchived && task.archivedAt) return false
     if (filters.statusId && task.statusId !== filters.statusId) return false
     if (filters.priority && task.priority !== filters.priority) return false
     if (filters.onlyUnblocked && !isTaskUnblocked(task)) return false
-    if (!matchesDueFilter(task.dueDate, filters.dueFilter, now)) return false
+    if (filters.dueFilter === 'range') {
+      if (!task.dueDate || (filters.dueFrom && task.dueDate < filters.dueFrom) ||
+        (filters.dueTo && task.dueDate > filters.dueTo)) return false
+    } else if (!matchesDueFilter(task.dueDate, filters.dueFilter, now)) return false
     return true
   })
 }
@@ -170,9 +193,10 @@ export function groupTasks(
   nodeColorMap: ReadonlyMap<UUID, GraphColorKey> = new Map(),
   nodeNameMap: ReadonlyMap<UUID, string> = new Map(),
   includeEmptyStatusGroups = false,
+  displayMode: TaskDisplayMode = 'list',
 ): TaskGroup[] {
   if (groupBy === 'status') {
-    const orderedStatuses = sortStatusesForDisplay(statuses, 'list')
+    const orderedStatuses = sortStatusesForDisplay(statuses, displayMode)
     const buckets = new Map<UUID, TaskResponse[]>()
     for (const status of orderedStatuses) {
       buckets.set(status.id, [])
@@ -277,6 +301,7 @@ export function formatDueDate(
 export function parseSavedViewConfig(view: SavedViewResponse): {
   filters: TaskFilterState
   groupBy: TaskGroupBy
+  displayMode: TaskDisplayMode
 } {
   const fc = view.filterConfig ?? {}
   const dc = view.displayConfig ?? {}
@@ -285,7 +310,7 @@ export function parseSavedViewConfig(view: SavedViewResponse): {
       ? (fc.priority as TaskPriority)
       : ''
   const dueFilter: DueFilter =
-    fc.dueFilter === 'overdue' || fc.dueFilter === 'today' || fc.dueFilter === 'week' || fc.dueFilter === 'none'
+    fc.dueFilter === 'overdue' || fc.dueFilter === 'today' || fc.dueFilter === 'week' || fc.dueFilter === 'none' || fc.dueFilter === 'range'
       ? fc.dueFilter
       : 'all'
   const groupBy: TaskGroupBy =
@@ -297,19 +322,32 @@ export function parseSavedViewConfig(view: SavedViewResponse): {
     filters: {
       statusId: typeof fc.statusId === 'string' ? fc.statusId : '',
       priority,
-      onlyUnblocked: Boolean(fc.onlyUnblocked),
+      onlyUnblocked: fc.onlyUnblocked === true,
+      ...(typeof fc.nodeId === 'string' && fc.nodeId.trim() ? { nodeId: fc.nodeId, includeSubtree: fc.includeSubtree === true } : {}),
+      ...(dueFilter === 'range' && typeof fc.dueFrom === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(fc.dueFrom) ? { dueFrom: fc.dueFrom } : {}),
+      ...(dueFilter === 'range' && typeof fc.dueTo === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(fc.dueTo) ? { dueTo: fc.dueTo } : {}),
       dueFilter,
-      showArchived: Boolean(fc.showArchived),
+      showArchived: fc.showArchived === true,
     },
     groupBy,
+    displayMode: dc.mode === 'board' ? 'board' : 'list',
   }
 }
 
 export function buildSavedViewConfig(
   filters: TaskFilterState,
   groupBy: TaskGroupBy,
+  displayMode?: TaskDisplayMode,
 ): { filterConfig: Record<string, unknown>; displayConfig: Record<string, unknown> } {
   const filterConfig: Record<string, unknown> = {}
+  if (filters.nodeId) {
+    filterConfig.nodeId = filters.nodeId
+    if (filters.includeSubtree) filterConfig.includeSubtree = true
+  }
+  if (filters.dueFilter === 'range') {
+    if (filters.dueFrom) filterConfig.dueFrom = filters.dueFrom
+    if (filters.dueTo) filterConfig.dueTo = filters.dueTo
+  }
   if (filters.statusId) filterConfig.statusId = filters.statusId
   if (filters.priority) filterConfig.priority = filters.priority
   if (filters.onlyUnblocked) filterConfig.onlyUnblocked = true
@@ -318,7 +356,7 @@ export function buildSavedViewConfig(
 
   return {
     filterConfig,
-    displayConfig: { groupBy },
+    displayConfig: { groupBy, ...(displayMode ? { mode: displayMode } : {}) },
   }
 }
 
@@ -331,6 +369,9 @@ export function summarizeFilterBadges(
   else if (filters.dueFilter === 'week') badges.push('本周')
   else if (filters.dueFilter === 'overdue') badges.push('已逾期')
   else if (filters.dueFilter === 'none') badges.push('无截止日')
+  else if (filters.dueFilter === 'range') {
+    badges.push([filters.dueFrom, filters.dueTo].filter(Boolean).join(' 至 ') || '有截止日')
+  }
 
   if (filters.priority) {
     badges.push(PRIORITY_META[filters.priority].shortLabel)

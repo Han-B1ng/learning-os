@@ -1,7 +1,10 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, START_LOCATION } from 'vue-router'
 import WorkbenchLayout from '@/layouts/WorkbenchLayout.vue'
 import InboxView from '@/views/InboxView.vue'
 
+import { readDefaultHome } from '@/stores/workbench'
+
+const settingsView = () => import('@/views/SettingsView.vue')
 const activityTrashView = () => import('@/views/ActivityTrashView.vue')
 
 export const router = createRouter({
@@ -14,12 +17,13 @@ export const router = createRouter({
         { path: '', name: 'graph', component: () => import('@/views/GraphView.vue') },
         { path: 'inbox', name: 'inbox', component: InboxView },
         { path: 'my-tasks', name: 'my-tasks', component: () => import('@/views/MyTasksView.vue'), meta: { title: '我的任务' } },
-        { path: 'activity', name: 'activity', component: activityTrashView, meta: { title: '活动与回收站' } },
+        { path: 'activity', name: 'activity', component: activityTrashView, meta: { title: '活动' } },
         { path: 'dashboard', name: 'dashboard', component: () => import('@/views/DashboardView.vue'), meta: { title: '仪表盘' } },
         { path: 'nodes/:nodeId', name: 'node', component: () => import('@/views/NodeWorkspaceView.vue'), meta: { title: '知识板块' } },
         { path: 'views/:viewId', name: 'saved-view', component: () => import('@/views/SavedViewPage.vue'), meta: { title: '视图' } },
-        { path: 'trash', name: 'trash', component: activityTrashView, meta: { title: '活动与回收站' } },
-        { path: 'settings/ai-connections', name: 'ai-connections', component: () => import('@/views/AiConnectionsView.vue'), meta: { title: 'AI 连接' } },
+        { path: 'trash', name: 'trash', component: () => import('@/views/TrashView.vue'), meta: { title: '回收站' } },
+        { path: 'settings/ai-connections', name: 'ai-connections', component: settingsView, meta: { title: '设置', section: 'ai-connections' } },
+        { path: 'settings/:section?', name: 'settings', component: settingsView, meta: { title: '设置' } },
         {
           path: 'dev/graph-benchmark',
           name: 'graph-benchmark',
@@ -29,4 +33,10 @@ export const router = createRouter({
     },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
+})
+
+router.beforeEach((to, from) => {
+  if (from !== START_LOCATION || to.fullPath !== '/') return
+  const home = readDefaultHome()
+  if (home !== '/') return { path: home, replace: true }
 })
