@@ -1,4 +1,7 @@
-import { BookOpen, Box, Brain, Code2, Database, FlaskConical, Globe, Layers, Network, Terminal } from 'lucide-vue-next'
+import {
+  BookOpen, Box, Brain, Code2, Cpu, Database, Flame,
+  FlaskConical, Globe, Layers, ListChecks, Network, Star, Terminal,
+} from 'lucide-vue-next'
 
 export const nodeColors = [
   { key: 'indigo', name: 'Indigo', ink: '#818cf8' },
@@ -20,6 +23,10 @@ export const nodeIcons = [
   { key: 'layers', label: '层级', icon: Layers },
   { key: 'network', label: '网络', icon: Network },
   { key: 'terminal', label: '终端', icon: Terminal },
+  { key: 'cpu', label: '芯片', icon: Cpu },
+  { key: 'flame', label: '火焰', icon: Flame },
+  { key: 'tasks', label: '清单', icon: ListChecks },
+  { key: 'star', label: '星标', icon: Star },
 ] as const
 
 export function nodeAppearance(value?: string | null) {
