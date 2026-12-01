@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import IconColorPicker from '@/components/IconColorPicker.vue'
+import { iconCatalog, parseIcon } from '@/modules/workbench/iconCatalog'
 import ChoiceMenu from '@/components/ChoiceMenu.vue'
 import { computed, ref } from 'vue'
-import { Box, ChevronDown, Plus, Star } from 'lucide-vue-next'
+import { ChevronDown, Plus, Star } from 'lucide-vue-next'
 import { useRouter } from 'vue-router'
 import { normalizeApiError } from '@/api/client'
 import {
@@ -13,7 +15,7 @@ import BaseModal from '@/components/BaseModal.vue'
 import { useWorkbenchStore } from '@/stores/workbench'
 import KnowledgeTreeItem, { type TreeAction } from './KnowledgeTreeItem.vue'
 import { collectDescendantIds, favoriteTreeOptions, flattenKnowledgeTree } from './treeUtils'
-import { treeColorLabels } from './treeColors'
+import { treeColorLabels, treeIconColor } from './treeColors'
 
 const props = defineProps<{ workspaceId: UUID }>()
 
@@ -31,6 +33,7 @@ const favoritesOpen = ref(true)
 const mode = ref<Exclude<TreeAction, 'favorite'> | null>(null)
 const targetId = ref<UUID | null>(null)
 const name = ref('')
+const icon = ref<string | null>(null)
 const parentId = ref('')
 const error = ref('')
 const busy = computed(() => create.isPending.value || update.isPending.value || move.isPending.value || trash.isPending.value)
@@ -45,7 +48,7 @@ const moveOptions = computed(() => {
   excluded.add(target.value.id)
   return flat.value.filter((row) => !excluded.has(row.id))
 })
-const actionTitles = { create: '新建知识板块', rename: '重命名板块', move: '移动板块', trash: '移入回收站' }
+const actionTitles = { create: '新建知识板块', rename: '编辑板块', move: '移动板块', trash: '移入回收站' }
 const modalTitle = computed(() => mode.value ? actionTitles[mode.value] : '')
 
 async function favorite(node: KnowledgeTreeNodeResponse) {
@@ -70,6 +73,7 @@ function choose(action: TreeAction, node: KnowledgeTreeNodeResponse | null = nul
   if (action === 'favorite') return
   targetId.value = node?.id ?? null
   name.value = action === 'rename' ? node?.name ?? '' : ''
+  icon.value = action === 'rename' ? node?.icon ?? null : null
   parentId.value = node?.parentId ?? ''
   error.value = ''
   mode.value = action
@@ -88,14 +92,14 @@ async function submit() {
   error.value = ''
   try {
     if (mode.value === 'create') {
-      const created = await create.mutateAsync({ workspaceId, payload: { name: label, parentId: node?.id ?? null } })
+      const created = await create.mutateAsync({ workspaceId, payload: { name: label, icon: icon.value, parentId: node?.id ?? null } })
       if (node) store.setNodeExpanded(node.id, true)
       treeOpen.value = true
       if (store.activeWorkspaceId === workspaceId) {
         void router.push({ name: 'node', params: { nodeId: created.id } })
       }
     } else if (node && mode.value === 'rename') {
-      await update.mutateAsync({ workspaceId, nodeId: node.id, payload: { name: label, version: node.version } })
+      await update.mutateAsync({ workspaceId, nodeId: node.id, payload: { name: label, ...(icon.value !== node.icon ? { icon: icon.value ?? '' } : {}), version: node.version } })
     } else if (node && mode.value === 'move') {
       if (parentId.value && !moveOptions.value.some((row) => row.id === parentId.value)) {
         error.value = '请选择有效的目标板块。'
@@ -129,12 +133,9 @@ defineExpose({ openCreate: () => choose('create') })
     <ul v-if="favoritesOpen">
       <li v-for="{ node, pathLabel } in favorites" :key="node.id" class="tree-row group">
         <RouterLink class="wb-row min-w-0 flex-1" :to="{ name: 'node', params: { nodeId: node.id } }" :title="pathLabel">
-          <Box
-            class="size-4 shrink-0"
-            :style="{ color: `var(--status-${colors.get(node.id) ?? 'gray'})` }"
-            role="img"
-            :aria-label="treeColorLabels[colors.get(node.id) ?? 'gray']"
-          />
+          <component :is="iconCatalog[parseIcon(node.icon, 'box').iconKey]" class="size-4 shrink-0"
+            :style="{ color: treeIconColor(colors.get(node.id) ?? 'gray', parseIcon(node.icon, 'box').colorKey) }"
+            role="img" :aria-label="treeColorLabels[colors.get(node.id) ?? 'gray']" />
           <span class="truncate">{{ node.name }}</span>
         </RouterLink>
         <button type="button" class="wb-icon tree-extra" :aria-label="`取消收藏${node.name}`" :disabled="busy" @click="favorite(node)">
@@ -164,9 +165,12 @@ defineExpose({ openCreate: () => choose('create') })
 
   <BaseModal :open="!!mode" :busy="busy" :title="modalTitle" @close="mode = null">
     <form class="grid gap-3" @submit.prevent="submit">
-      <label v-if="mode === 'create' || mode === 'rename'" class="grid gap-1">
-        板块名称 <input v-model="name" class="wb-field" required maxlength="160" autofocus />
-      </label>
+      <div v-if="mode === 'create' || mode === 'rename'" class="flex items-end gap-2">
+        <IconColorPicker v-model="icon" fallback="box" />
+        <label class="los-field flex-1">
+          板块名称 <input v-model="name" class="wb-field" required maxlength="160" autofocus />
+        </label>
+      </div>
       <div v-else-if="mode === 'move'" class="grid gap-1">
         「{{ target?.name }}」的目标位置
         <ChoiceMenu v-model="parentId" label="目标位置" :options="[{value:'',label:'顶层'},...moveOptions.map((row) => ({value:row.id,label:row.pathLabel}))]"  />

@@ -13,7 +13,19 @@ import type { AiConnectionResponse, UUID } from '@/api/types'
 import BaseModal from '@/components/BaseModal.vue'
 import { useWorkbenchStore } from '@/stores/workbench'
 
+defineProps<{ embedded?: boolean }>()
 const store = useWorkbenchStore()
+const mcpAddress = `${window.location.origin.replace(':5173', ':8080')}/mcp`
+const codexCommand = `codex mcp add learning-os --url ${mcpAddress} --bearer-token-env-var LEARNING_OS_MCP_TOKEN`
+
+async function copyCodexCommand() {
+  try {
+    await navigator.clipboard.writeText(codexCommand)
+    store.pushToast('已复制 Codex CLI 命令', 'success')
+  } catch {
+    store.pushToast('无法访问剪贴板', 'error')
+  }
+}
 
 const connectionsQuery = useAiConnectionsQuery()
 const workspacesQuery = useWorkspacesQuery()
@@ -154,11 +166,23 @@ async function confirmRevoke() {
 </script>
 
 <template>
-  <section class="node-workspace-main h-full">
-    <div class="view-toolbar">
+  <section :class="embedded ? 'los-ai-settings' : 'node-workspace-main h-full'">
+    <div class="los-setting-card">
+      <h2>MCP 接入</h2>
+      <div class="los-setting-row"><span>服务地址</span><code class="break-all">{{ mcpAddress }}</code></div>
+      <div class="los-field">
+        <span>Codex CLI</span>
+        <code class="los-command-code">{{ codexCommand }}</code>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <p class="los-muted">将连接令牌设置为环境变量 <code>LEARNING_OS_MCP_TOKEN</code>。</p>
+        <button type="button" class="wb-button wb-outlined" @click="copyCodexCommand"><Copy class="size-3.5" /> 复制命令</button>
+      </div>
+    </div>
+    <div :class="embedded ? 'los-ai-toolbar' : 'view-toolbar'">
       <div class="flex items-center gap-2">
         <Zap class="size-4 text-[var(--text-secondary)]" />
-        <h1 class="text-[15px] font-semibold text-[var(--text-primary)]">AI 连接（MCP）</h1>
+        <h2 class="text-sm font-semibold text-[var(--text-primary)]">MCP 连接</h2>
         <span class="font-mono text-xs tabular-nums text-[var(--text-muted)]">{{ connections.length }}</span>
       </div>
 
@@ -167,7 +191,7 @@ async function confirmRevoke() {
       </button>
     </div>
 
-    <div class="min-h-0 flex-1 overflow-auto p-6">
+    <div :class="embedded ? 'min-w-0' : 'min-h-0 flex-1 overflow-auto p-6'">
       <p v-if="connectionsQuery.isLoading.value" role="status" class="text-xs text-[var(--text-muted)]">
         正在加载 AI 连接…
       </p>

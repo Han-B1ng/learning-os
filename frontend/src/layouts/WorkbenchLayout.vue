@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { Box, ChevronDown, ChevronRight, Layers, PanelLeft, Search, SquarePen, X } from 'lucide-vue-next'
+import { computed, onMounted, onUnmounted, provide, ref, useId, watch } from 'vue'
+import { Box, ChevronDown, ChevronRight, Copy, Layers, Link2, MoreHorizontal, PanelLeft, Plus, Search, SquarePen, X } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import { normalizeApiError } from '@/api/client'
-import { useHealthQuery, useInboxQuery, useKnowledgeTreeQuery, useViewsQuery, useWorkspacesQuery } from '@/api/queries'
+import { useHealthQuery, useInboxQuery, useKnowledgeTreeQuery, useTaskDetailQuery, useViewsQuery, useWorkspacesQuery } from '@/api/queries'
 import { useHotkeys } from '@/composables/useHotkeys'
 import QuickCapture from '@/modules/inbox/QuickCapture.vue'
 import KnowledgeTreePanel from '@/modules/tree/KnowledgeTreePanel.vue'
 import { flattenKnowledgeTree, type FlatTreeOption } from '@/modules/tree/treeUtils'
+import { useTaskPanel } from '@/modules/tasks/useTaskPanel'
+import CreateSavedView from '@/modules/workbench/CreateSavedView.vue'
+import { iconCatalog, iconColorValue, parseIcon } from '@/modules/workbench/iconCatalog'
 import CommandPalette from '@/modules/workbench/CommandPalette.vue'
-import { personalNavigation, themeOptions, workspaceNavigation } from '@/modules/workbench/navigation'
+import { openWorkspaceCreateKey, personalNavigation, themeOptions, workspaceNavigation } from '@/modules/workbench/navigation'
 import WorkspaceSwitcher from '@/modules/workspace/WorkspaceSwitcher.vue'
 import { clampSidebar, useWorkbenchStore } from '@/stores/workbench'
 
@@ -29,6 +32,10 @@ const flatNodes = computed(() => flattenKnowledgeTree(tree.data.value ?? []))
 const savedViews = computed(() => views.data.value ?? [])
 const count = computed(() => inbox.data.value?.length ?? 0)
 const switcher = ref<InstanceType<typeof WorkspaceSwitcher> | null>(null)
+provide(openWorkspaceCreateKey, () => switcher.value?.openCreate())
+const createViewOpen = ref(false)
+const moreId = useId()
+const moreMenu = ref<HTMLElement>()
 const treePanel = ref<InstanceType<typeof KnowledgeTreePanel> | null>(null)
 const workspaceOpen = ref(true)
 const viewsOpen = ref(true)
@@ -38,8 +45,8 @@ const benchmark = computed(() => route.name === 'graph-benchmark')
 const navigation = [...personalNavigation, ...Object.values(workspaceNavigation)]
 const title = computed(() => {
   if (route.name === 'node') return flatNodes.value.find((row) => row.id === route.params.nodeId)?.pathLabel ?? '知识板块'
-  if (route.name === 'saved-view') return '视图'
-  if (route.name === 'activity' || route.name === 'trash') return '活动与回收站'
+  if (route.name === 'saved-view') return savedViews.value.find(view => view.id === route.params.viewId)?.name ?? '视图'
+  if (typeof route.meta.title === 'string') return route.meta.title
   if (benchmark.value) return '图谱压测'
   return navigation.find((item) => item.name === route.name)?.label ?? 'Learning OS'
 })
@@ -54,6 +61,44 @@ const breadcrumbs = computed(() => {
   }
   return path
 })
+
+const supportedTaskView = computed(() => ['my-tasks', 'dashboard', 'saved-view', 'node'].includes(String(route.name)))
+const routeTaskId = useTaskPanel()
+const shellTaskId = computed(() => supportedTaskView.value ? routeTaskId.value : null)
+const taskDetailQuery = useTaskDetailQuery(workspaceId, shellTaskId)
+const task = computed(() => taskDetailQuery.data.value)
+const taskNode = computed(() => flatNodes.value.find(node => node.id === task.value?.nodeId))
+const taskNodeIcon = computed(() => parseIcon(taskNode.value?.node.icon, 'box'))
+const returnQuery = computed(() => {
+  const query = { ...route.query }
+  delete query.task
+  return query
+})
+const backToView = computed(() => ({ path: route.path, query: returnQuery.value, hash: route.hash, replace: true }))
+
+function handleSettingsKey(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.shiftKey ||
+    !(event.metaKey || event.ctrlKey) || event.key !== ',') return
+  event.preventDefault()
+  overlay.value = null
+  moreMenu.value?.hidePopover()
+  void router.push('/settings')
+}
+onMounted(() => {
+  if (window.matchMedia('(max-width: 620px)').matches) store.setSidebarOpen(false, false)
+  window.addEventListener('keydown', handleSettingsKey)
+})
+onUnmounted(() => window.removeEventListener('keydown', handleSettingsKey))
+
+async function copyTask(kind: 'id' | 'link') {
+  if (!task.value) return
+  try {
+    await navigator.clipboard.writeText(kind === 'id' ? task.value.identifier : window.location.href)
+    store.pushToast(kind === 'id' ? '已复制任务编号' : '已复制任务链接', 'success')
+  } catch {
+    store.pushToast('无法访问剪贴板', 'error')
+  }
+}
 
 function resizeSidebar(event: PointerEvent) {
   if (event.button !== 0 || !(event.currentTarget instanceof HTMLElement)) return
@@ -88,15 +133,17 @@ watch(workspaceList, (list) => {
 
 watch(() => route.fullPath, () => {
   if (window.matchMedia('(max-width: 620px)').matches && !store.sidebarCollapsed) {
-    store.toggleSidebar()
+    store.setSidebarOpen(false, false)
   }
 })
 
 function switchWorkspace(id: string) {
   if (store.activeWorkspaceId === id) return
   overlay.value = null
+  createViewOpen.value = false
   store.setActiveWorkspaceId(id)
-  if (route.name === 'node' || route.name === 'saved-view') void router.push('/')
+  if (route.name === 'node' || route.name === 'saved-view') void router.push(store.defaultHome)
+  else if (shellTaskId.value) routeTaskId.value = null
 }
 
 function openCapture() {
@@ -111,9 +158,10 @@ function openCapture() {
 const commands = computed(() => [
   ...(workspaceId.value ? [
     { id: 'create-task', label: '新建任务', hint: 'C', run: openCapture },
+    { id: 'create-view', label: '新建自定义视图', run: () => { viewsOpen.value = true; createViewOpen.value = true } },
     { id: 'create-node', label: '新建知识板块', run: () => treePanel.value?.openCreate() },
   ] : []),
-  { id: 'shortcuts', label: '任务快捷键 · S 状态 / P 优先级 / M 归板块 / H 暂缓', hint: '?', run: () => undefined },
+  { id: 'shortcuts', label: '任务快捷键 · S 状态 / P 优先级 / M 归板块 / H 暂缓', hint: '?', run: () => { void router.push('/settings/about') } },
   ...navigation.map((item) => ({
     id: item.name, label: item.label, hint: '跳转',
     run: () => { void router.push(item.to) },
@@ -139,7 +187,7 @@ useHotkeys({
 </script>
 
 <template>
-  <div class="workbench" :class="{ 'sidebar-collapsed': store.sidebarCollapsed }" :style="{ '--los-sidebar-width': store.sidebarWidth + 'px' }">
+  <div class="workbench" :class="{ 'sidebar-collapsed': store.sidebarCollapsed, 'los-shell-task-active': task }" :style="{ '--los-sidebar-width': store.sidebarWidth + 'px' }">
     <aside class="wb-sidebar" :inert="store.sidebarCollapsed" aria-label="工作台侧栏">
       <div class="wb-sidebar-header">
         <WorkspaceSwitcher ref="switcher" :workspaces="workspaceList" :active-workspace="activeWorkspace" :health="backendStatus" @switch="switchWorkspace" />
@@ -166,25 +214,34 @@ useHotkeys({
             <RouterLink class="wb-row" :to="workspaceNavigation.dashboard.to">
               <component :is="workspaceNavigation.dashboard.icon" class="size-4" /> 仪表盘
             </RouterLink>
-            <button class="wb-row w-full" type="button" :aria-expanded="viewsOpen" @click="viewsOpen = !viewsOpen">
-              <Layers class="size-4" /> 视图 <ChevronDown class="size-3.5" :class="{ '-rotate-90': !viewsOpen }" />
-            </button>
+            <div class="flex items-center justify-between">
+              <button class="wb-row min-w-0 flex-1" type="button" :aria-expanded="viewsOpen" @click="viewsOpen = !viewsOpen">
+                <Layers class="size-4" /> 视图 <ChevronDown class="size-3.5" :class="{ '-rotate-90': !viewsOpen }" />
+              </button>
+              <button type="button" class="wb-icon" aria-label="新建自定义视图" :disabled="!workspaceId"
+                @click="viewsOpen = true; createViewOpen = true"><Plus class="size-4" /></button>
+            </div>
             <ul v-if="viewsOpen && workspaceId">
               <li v-for="view in savedViews" :key="view.id">
                 <RouterLink class="wb-row pl-5!" :to="{ name: 'saved-view', params: { viewId: view.id } }">
-                  <Layers class="size-4 shrink-0" /><span class="truncate">{{ view.name }}</span>
+                  <component :is="iconCatalog[parseIcon(view.icon).iconKey]" class="size-4 shrink-0"
+                    :style="{ color: iconColorValue(parseIcon(view.icon).colorKey) }" />
+                  <span class="truncate">{{ view.name }}</span>
                 </RouterLink>
               </li>
               <li v-if="views.isError.value">
                 <button class="wb-button ml-5" type="button" @click="views.refetch()">重试加载视图</button>
               </li>
             </ul>
-            <RouterLink class="wb-row" :to="workspaceNavigation.ai.to">
-              <component :is="workspaceNavigation.ai.icon" class="size-4" /> AI 连接
-            </RouterLink>
-            <RouterLink class="wb-row" :to="workspaceNavigation.trash.to" aria-label="更多：回收站">
-              <component :is="workspaceNavigation.trash.icon" class="size-4" /> 更多 / 回收站
-            </RouterLink>
+            <button type="button" class="wb-row w-full" :popovertarget="moreId">
+              <MoreHorizontal class="size-4" /> 更多
+            </button>
+            <div :id="moreId" ref="moreMenu" class="wb-popover" popover>
+              <RouterLink v-for="item in [workspaceNavigation.trash, workspaceNavigation.settings]" :key="item.name"
+                class="wb-row" :to="item.to" @click="moreMenu?.hidePopover()">
+                <component :is="item.icon" class="size-4" /> {{ item.label }}
+              </RouterLink>
+            </div>
           </template>
         </section>
 
@@ -201,25 +258,48 @@ useHotkeys({
         <button type="button" class="wb-icon" :aria-label="store.sidebarCollapsed ? '展开侧栏' : '收起侧栏'" aria-keyshortcuts="[" @click="store.toggleSidebar()">
           <PanelLeft class="size-4" />
         </button>
-        <nav v-if="breadcrumbs.length" class="los-breadcrumb" aria-label="知识树路径">
-          <RouterLink to="/">知识树</RouterLink>
-          <template v-for="(node, index) in breadcrumbs" :key="node.id">
+        <nav v-if="route.name === 'node' || shellTaskId" class="los-breadcrumb" aria-label="当前位置">
+          <template v-if="route.name === 'node' && breadcrumbs.length">
+            <RouterLink to="/">知识树</RouterLink>
+            <template v-for="(node, index) in breadcrumbs" :key="node.id">
+              <ChevronRight class="size-3 shrink-0" aria-hidden="true" />
+              <RouterLink v-if="index < breadcrumbs.length - 1" class="los-breadcrumb-parent"
+                :to="{ name: 'node', params: { nodeId: node.id } }" :title="node.name">
+                <Box class="size-3 shrink-0" aria-hidden="true" /><span class="truncate">{{ node.name }}</span>
+              </RouterLink>
+              <RouterLink v-else-if="shellTaskId" :to="backToView" :title="node.name"><span class="truncate">{{ node.name }}</span></RouterLink>
+              <span v-else class="truncate" aria-current="page" :title="node.name">{{ node.name }}</span>
+            </template>
+          </template>
+          <RouterLink v-else-if="shellTaskId" :to="backToView" :title="title"><span class="truncate">{{ title }}</span></RouterLink>
+          <span v-else>{{ title }}</span>
+          <template v-if="shellTaskId">
+            <template v-if="route.name !== 'node' && task?.nodeId">
+              <ChevronRight class="size-3 shrink-0" aria-hidden="true" />
+              <RouterLink class="los-breadcrumb-parent" :to="{ name: 'node', params: { nodeId: task.nodeId } }" :title="taskNode?.name ?? task.nodeName ?? undefined">
+                <component :is="iconCatalog[taskNodeIcon.iconKey]" class="size-3 shrink-0" :style="{ color: iconColorValue(taskNodeIcon.colorKey) }" /><span class="truncate">{{ taskNode?.name ?? task.nodeName ?? '所属板块' }}</span>
+              </RouterLink>
+            </template>
             <ChevronRight class="size-3 shrink-0" aria-hidden="true" />
-            <RouterLink v-if="index < breadcrumbs.length - 1" :to="{ name: 'node', params: { nodeId: node.id } }" :title="node.name">
-              <Box class="size-3 shrink-0" aria-hidden="true" /><span class="truncate">{{ node.name }}</span>
-            </RouterLink>
-            <span v-else class="truncate" aria-current="page" :title="node.name">{{ node.name }}</span>
+            <span v-if="task" class="los-breadcrumb-task" aria-current="page" :title="task.title">
+              <span class="font-mono">{{ task.identifier }}</span> <span class="truncate">{{ task.title }}</span>
+            </span>
+            <span v-else class="truncate los-muted">{{ taskDetailQuery.isError.value ? '任务不可用' : '正在加载任务…' }}</span>
+            <div v-if="task" class="flex shrink-0 items-center">
+              <button type="button" class="wb-icon" aria-label="复制任务编号" title="复制任务编号" @click="copyTask('id')"><Copy class="size-3.5" /></button>
+              <button type="button" class="wb-icon" aria-label="复制任务链接" title="复制任务链接" @click="copyTask('link')"><Link2 class="size-3.5" /></button>
+            </div>
           </template>
         </nav>
         <span v-else class="min-w-0 flex-1 truncate font-medium">{{ title }}</span>
-        <template v-if="store.sidebarCollapsed">
+        <div v-if="store.sidebarCollapsed" class="los-small-shell-actions flex shrink-0 items-center">
           <button class="wb-icon" type="button" aria-label="搜索命令" @click="overlay = 'commands'"><Search class="size-4" /></button>
           <button class="wb-icon" type="button" aria-label="快速新建" :disabled="!workspaceId" @click="openCapture"><SquarePen class="size-4" /></button>
-        </template>
+        </div>
       </header>
 
       <main class="wb-stage">
-        <RouterView v-if="benchmark || workspaceId" :key="benchmark ? 'benchmark' : workspaceId ?? ''" />
+        <RouterView v-if="benchmark || workspaceId || route.name === 'settings' || route.name === 'ai-connections'" :key="benchmark ? 'benchmark' : workspaceId ?? ''" />
         <div v-else class="wb-empty">
           <p v-if="workspaces.isPending.value" role="status">正在加载学习空间…</p>
           <template v-else-if="workspaces.isError.value">
@@ -235,6 +315,7 @@ useHotkeys({
       </main>
     </div>
 
+    <CreateSavedView v-if="workspaceId" :key="workspaceId" v-model="createViewOpen" :workspace-id="workspaceId" :nodes="flatNodes" />
     <CommandPalette :open="overlay === 'commands'" :commands="commands" @close="overlay = null" />
     <QuickCapture v-if="workspaceId" :key="workspaceId" :open="overlay === 'capture'" :workspace-id="workspaceId" :nodes="flatNodes" :initial-node-id="captureNodeId" @close="overlay = null" />
 

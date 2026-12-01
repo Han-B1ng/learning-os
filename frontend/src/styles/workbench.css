@@ -1,7 +1,7 @@
 :root {
-  --wb-primary: light-dark(#282c34, #25272d);
-  --wb-primary-text: #f4f5f6;
-  --wb-primary-hover: light-dark(#3b404b, #30333b);
+  --wb-primary: var(--accent-button, #5e6ad2);
+  --wb-primary-text: #fff;
+  --wb-primary-hover: color-mix(in srgb, var(--wb-primary) 92%, #000);
   --wb-error: light-dark(#a33146, #f5a4af);
 }
 
@@ -1267,4 +1267,101 @@
   .los-node-split.has-inspector, .los-task-split { display: flex; flex-direction: column; overflow: auto; }
   .los-node-scroll, .node-tasks-pane, .los-task-primary { flex: 1 0 auto; min-width: 0; overflow: visible; }
   .los-inspector, .los-task-inspector { overflow: visible; border-inline-start: 0; border-top: 1px solid var(--border-subtle); }
+}
+
+/* Workbench settings, saved-view editors and shared icon picker */
+.los-breadcrumb a:first-child { flex: 0 1 auto; max-width: 27%; }
+.los-breadcrumb .los-breadcrumb-parent { flex: 0 2 auto; max-width: 24%; }
+.los-breadcrumb .los-breadcrumb-task {
+  display: flex; align-items: center; flex: 0 1 auto; min-width: 0; max-width: none; gap: 6px; font-weight: 500;
+}
+.los-breadcrumb-task .font-mono { flex: none; color: var(--text-secondary); font-size: 11px; }
+.los-shell-task-active :is(.wb-stage, .wb-stage > .node-workspace) { overflow: visible; }
+.los-shell-task-active .wb-topbar { padding-inline-end: 132px; }
+.los-shell-task-active .los-task-header { height: 0; min-height: 0; padding: 0; border: 0; }
+.los-shell-task-active .los-task-header .los-task-controls {
+  position: absolute; inset-block-start: -38px; inset-inline-end: 8px; height: 38px;
+}
+.los-shell-task-active .los-task-header .los-task-path,
+.los-shell-task-active .los-task-header [aria-label="复制任务链接"] { display: none; }
+
+.los-icon-control { position: relative; flex: none; }
+.los-icon-picker:popover-open { display: grid; width: min(260px, calc(100vw - 16px)); gap: 12px; padding: 10px; }
+.los-icon-picker legend, .los-view-fields legend { color: var(--text-secondary); font-size: 12px; font-weight: 500; margin-bottom: 6px; }
+.los-icon-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
+.los-icon-grid .wb-icon { width: 100%; }
+.los-icon-grid button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); }
+.los-swatch-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.los-swatch {
+  width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--swatch); outline-offset: 2px; color: var(--bg-app);
+}
+.los-swatch[aria-pressed=true] { outline: 1px solid var(--text-secondary); }
+.los-swatch:focus-visible { outline: 2px solid var(--accent); }
+.los-setting-card .los-swatch { color: white; }
+.los-icon-picker .los-swatch { color: var(--bg-surface); }
+
+.los-field, .los-view-fields { display: grid; gap: 5px; min-width: 0; font-size: 12px; }
+.los-view-fields { gap: 15px; }
+.los-view-fields fieldset { min-width: 0; }
+.los-view-options { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 10px; }
+.los-view-options .los-choice-trigger { max-width: min(44vw, 260px); }
+.los-view-editor { padding: 14px 18px; border-bottom: 1px solid var(--border-subtle); max-height: 46vh; overflow: auto; }
+.los-view-editor .los-view-fields { max-width: 750px; }
+.los-saved-board { min-height: 100%; }
+.los-saved-card { display: grid; width: 100%; gap: 5px; text-align: left; }
+
+.los-settings { display: grid; grid-template-columns: 215px minmax(0, 1fr); height: 100%; min-height: 0; }
+.los-settings-nav { padding: 18px 10px; border-inline-end: 1px solid var(--border-subtle); overflow: auto; }
+.los-settings-nav .wb-row { margin-block-end: 2px; white-space: nowrap; }
+.los-settings-nav .is-active { background: var(--accent-soft); color: var(--accent); }
+.los-settings-scroll { overflow: auto; min-width: 0; }
+.los-settings-page {
+  max-width: 780px; margin-inline: auto; display: grid; align-content: start; gap: 14px;
+  padding: 24px clamp(15px, 3.2vw, 42px) 36px; font-size: 13px;
+}
+.los-settings-page > h1 { font-size: 21px; font-weight: 650; margin-bottom: 2px; }
+.los-setting-card {
+  display: grid; gap: 12px; min-width: 0; padding: 15px;
+  background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 12px;
+}
+.los-setting-card h2 { font-size: 14px; font-weight: 600; }
+.los-setting-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; min-height: 28px; }
+.los-setting-row code { text-align: end; }
+.los-settings-rows > * + * { border-top: 1px solid var(--border-subtle); }
+.los-settings-rows li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block: 8px; }
+.los-settings-page kbd { padding: 2px 5px; color: var(--text-secondary); border: 1px solid var(--border-subtle); border-radius: 4px; font-size: 11px; }
+.los-settings-table { width: 100%; border-collapse: collapse; text-align: start; font-size: 12px; }
+.los-settings-table :is(td,th) { text-align: start; padding: 7px 4px; border-bottom: 1px solid var(--border-subtle); }
+.los-settings-table th { color: var(--text-secondary); font-weight: 500; }
+
+.los-theme-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.los-theme-card { padding: 5px; display: grid; gap: 7px; border-radius: 12px; border: 1px solid var(--border-subtle); text-align: start; }
+.los-theme-card > span:last-child { padding: 0 3px 2px; }
+.los-theme-card[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); }
+.los-theme-preview { display: grid; grid-template-columns: 22% 1fr; grid-template-rows: 12px 32px; gap: 3px; padding: 6px; background: #e6e9ef; border-radius: 6px; }
+.los-theme-preview i { background: #fff; border-radius: 4px; }
+.los-theme-preview i:first-child { grid-row: span 2; background: #cbd0da; }
+.los-theme-preview.theme-dark { background: #101012; }
+.los-theme-preview.theme-dark i, .los-theme-preview.theme-system i:last-child { background: #272a33; }
+.los-theme-preview.theme-dark i:first-child { background: #343843; }
+.los-theme-preview.theme-system { background: linear-gradient(110deg, #e6e9ef 47%, #101012 53%); }
+.los-ai-settings { display: grid; gap: 12px; min-width: 0; }
+.los-ai-toolbar { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.los-command-code { padding: 8px; border-radius: 6px; background: var(--bg-surface-subtle); overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .los-settings { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .los-settings-nav { display: flex; gap: 3px; padding: 6px; border-inline-end: 0; border-bottom: 1px solid var(--border-subtle); }
+  .los-settings-nav .wb-row { flex: none; margin: 0; }
+  .los-settings-page { padding-top: 15px; }
+}
+@media (max-width: 530px) {
+  .los-breadcrumb .los-breadcrumb-parent, .los-breadcrumb .los-breadcrumb-parent + svg { display: none; }
+  .los-breadcrumb a:first-child { max-width: 33%; }
+  .los-breadcrumb .wb-icon { width: 23px; }
+  .los-shell-task-active .wb-topbar { gap: 4px; padding-inline-end: 82px; }
+  .los-shell-task-active .wb-topbar .los-small-shell-actions { display: none; }
+  .los-shell-task-active .los-task-controls .wb-icon { width: 22px; }
+  .los-shell-task-active .los-task-controls > .font-mono { display: none; }
+  .los-theme-card > span:last-child { flex-wrap: wrap; gap: 4px; font-size: 11px; }
 }

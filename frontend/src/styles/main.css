@@ -16,7 +16,8 @@
   --text-primary-light: #20232a;
   --text-secondary-light: #444a56;
   --text-muted-light: #626975;
-  --accent-light: #515c70;
+  --accent-light: #4854b4;
+  --accent-button: #5e6ad2;
   --accent-soft-light: #e2e5eb;
 
   /* Raw Dark Tokens */
@@ -31,7 +32,7 @@
   --text-primary-dark: #f4f5f6;
   --text-secondary-dark: #a7abb4;
   --text-muted-dark: #8b909b;
-  --accent-dark: #a1aabd;
+  --accent-dark: #a9b0ff;
   --accent-soft-dark: #25272d;
 
   /* Semantic Graph / Status Tokens (5 states) */
@@ -107,7 +108,7 @@
     --text-secondary: light-dark(var(--text-secondary-light), var(--text-secondary-dark));
     --text-muted: light-dark(var(--text-muted-light), var(--text-muted-dark));
     --accent: light-dark(var(--accent-light), var(--accent-dark));
-    --accent-soft: light-dark(var(--accent-soft-light), var(--accent-soft-dark));
+    --accent-soft: color-mix(in srgb, var(--accent) 13%, var(--bg-surface));
 
     --status-blue: light-dark(var(--status-blue-light), var(--status-blue-dark));
     --status-yellow: light-dark(var(--status-yellow-light), var(--status-yellow-dark));
@@ -129,6 +130,12 @@
   accent-color: var(--accent);
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
+
+:root[data-accent="amber"] { --accent-light: #81510c; --accent-dark: #efbf72; --accent-button: #8b5b18; }
+:root[data-accent="emerald"] { --accent-light: #076b4c; --accent-dark: #73d4ab; --accent-button: #237659; }
+:root[data-accent="sky"] { --accent-light: #145f8a; --accent-dark: #88ccf8; --accent-button: #246b96; }
+:root[data-accent="rose"] { --accent-light: #a43152; --accent-dark: #f3a5ba; --accent-button: #a63e60; }
+:root[data-accent="graphite"] { --accent-light: #515c70; --accent-dark: #a1aabd; --accent-button: #595f6c; }
 
 html,
 body,

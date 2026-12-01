@@ -2,6 +2,17 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { UUID } from '@/api/types'
 
+export const accentColors = [
+  { value: 'indigo', label: '靛蓝', swatch: '#5e6ad2' },
+  { value: 'amber', label: '琥珀', swatch: '#9b6719' },
+  { value: 'emerald', label: '翡翠', swatch: '#267f63' },
+  { value: 'sky', label: '天蓝', swatch: '#2c78a6' },
+  { value: 'rose', label: '玫瑰', swatch: '#ac486a' },
+  { value: 'graphite', label: '石墨', swatch: '#626c80' },
+] as const
+export type AccentColor = (typeof accentColors)[number]['value']
+export type DefaultHome = '/' | '/dashboard' | '/my-tasks'
+
 export type ThemePreference = 'system' | 'light' | 'dark'
 
 export interface ToastItem {
@@ -15,6 +26,8 @@ const STORAGE_KEYS = {
   sidebarCollapsed: 'learning-os-sidebar-collapsed',
   sidebarWidth: 'learning-os-sidebar-width',
   inspector: 'learning-os-node-inspector-open',
+  accent: 'learning-os-accent-color',
+  defaultHome: 'learning-os-default-home',
   colorScheme: 'learning-os-color-scheme',
 } as const
 
@@ -45,6 +58,19 @@ function syncMetaColorScheme(preference: ThemePreference) {
   meta.content = preference === 'system' ? 'light dark' : preference
 }
 
+function readAccent(value: string | null): AccentColor {
+  return accentColors.find((item) => item.value === value)?.value ?? 'indigo'
+}
+
+export function readDefaultHome(): DefaultHome {
+  const value = safeStorageGet(STORAGE_KEYS.defaultHome)
+  return value === '/dashboard' || value === '/my-tasks' ? value : '/'
+}
+
+function syncAccent(value: AccentColor) {
+  if (typeof document !== 'undefined') document.documentElement.dataset.accent = value
+}
+
 export function clampSidebar(width: number) {
   return Math.round(Math.max(210, Math.min(340, width)))
 }
@@ -60,7 +86,10 @@ export const useWorkbenchStore = defineStore('workbench', () => {
       : false,
   )
 
+  const sidebarDefaultOpen = ref(!sidebarCollapsed.value)
   const sidebarWidth = ref(clampSidebar(Number(safeStorageGet(STORAGE_KEYS.sidebarWidth)) || 240))
+  const accentColor = ref(readAccent(safeStorageGet(STORAGE_KEYS.accent)))
+  const defaultHome = ref(readDefaultHome())
   const inspectorOpen = ref(safeStorageGet(STORAGE_KEYS.inspector) !== 'false')
 
   function setSidebarWidth(width: number) {
@@ -68,9 +97,22 @@ export const useWorkbenchStore = defineStore('workbench', () => {
     safeStorageSet(STORAGE_KEYS.sidebarWidth, String(sidebarWidth.value))
   }
 
-  function toggleInspector() {
-    inspectorOpen.value = !inspectorOpen.value
+  function setInspectorOpen(open: boolean) {
+    inspectorOpen.value = open
     safeStorageSet(STORAGE_KEYS.inspector, String(inspectorOpen.value))
+  }
+
+  function toggleInspector() { setInspectorOpen(!inspectorOpen.value) }
+
+  function setAccentColor(value: AccentColor) {
+    accentColor.value = value
+    syncAccent(value)
+    safeStorageSet(STORAGE_KEYS.accent, value)
+  }
+
+  function setDefaultHome(value: DefaultHome) {
+    defaultHome.value = value
+    safeStorageSet(STORAGE_KEYS.defaultHome, value)
   }
 
   const initialTheme = (): ThemePreference => {
@@ -106,6 +148,7 @@ export const useWorkbenchStore = defineStore('workbench', () => {
 
   function initThemeSync() {
     syncMetaColorScheme(theme.value)
+    syncAccent(accentColor.value)
     if (typeof window === 'undefined' || themeListenersBound) return
     themeListenersBound = true
 
@@ -118,6 +161,11 @@ export const useWorkbenchStore = defineStore('workbench', () => {
     }
 
     window.addEventListener('storage', (event: StorageEvent) => {
+      if (event.key === STORAGE_KEYS.accent) {
+        accentColor.value = readAccent(event.newValue)
+        syncAccent(accentColor.value)
+      }
+      if (event.key === STORAGE_KEYS.defaultHome) defaultHome.value = readDefaultHome()
       if (event.key !== STORAGE_KEYS.colorScheme) return
       const next: ThemePreference =
         event.newValue === 'light' || event.newValue === 'dark' ? event.newValue : 'system'
@@ -141,10 +189,15 @@ export const useWorkbenchStore = defineStore('workbench', () => {
     }
   }
 
-  function toggleSidebar() {
-    sidebarCollapsed.value = !sidebarCollapsed.value
-    safeStorageSet(STORAGE_KEYS.sidebarCollapsed, String(sidebarCollapsed.value))
+  function setSidebarOpen(open: boolean, persist = true) {
+    sidebarCollapsed.value = !open
+    if (persist) {
+      sidebarDefaultOpen.value = open
+      safeStorageSet(STORAGE_KEYS.sidebarCollapsed, String(!open))
+    }
   }
+
+  function toggleSidebar() { setSidebarOpen(sidebarCollapsed.value) }
 
   function setNodeExpanded(nodeId: UUID, expanded: boolean) {
     expandedNodeIds.value = {
@@ -175,8 +228,8 @@ export const useWorkbenchStore = defineStore('workbench', () => {
 
   return {
     activeWorkspaceId,
-    sidebarCollapsed, sidebarWidth, inspectorOpen, setSidebarWidth, toggleInspector,
-    theme,
+    sidebarCollapsed, sidebarDefaultOpen, sidebarWidth, inspectorOpen, setSidebarWidth, toggleInspector,
+    theme, accentColor, defaultHome, setAccentColor, setDefaultHome, setSidebarOpen, setInspectorOpen,
     systemPrefersDark,
     resolvedTheme,
     expandedNodeIds,

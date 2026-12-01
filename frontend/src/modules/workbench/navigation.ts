@@ -1,4 +1,5 @@
-import { Activity, Grid2X2, Inbox, ListChecks, MoreHorizontal, Network, Zap } from 'lucide-vue-next'
+import { Activity, Grid2X2, Inbox, ListChecks, Network, Settings, Trash2, Zap } from 'lucide-vue-next'
+import type { InjectionKey } from 'vue'
 import type { ThemePreference } from '@/stores/workbench'
 
 export const personalNavigation = [
@@ -11,11 +12,14 @@ export const personalNavigation = [
 export const workspaceNavigation = {
   dashboard: { name: 'dashboard', to: '/dashboard', label: '仪表盘', icon: Grid2X2 },
   ai: { name: 'ai-connections', to: '/settings/ai-connections', label: 'AI 连接', icon: Zap },
-  trash: { name: 'trash', to: '/trash', label: '回收站', icon: MoreHorizontal },
+  trash: { name: 'trash', to: '/trash', label: '回收站', icon: Trash2 },
+  settings: { name: 'settings', to: '/settings', label: '设置', icon: Settings },
 }
 
 export const themeOptions: { value: ThemePreference; label: string }[] = [
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
-  { value: 'system', label: 'System' },
+  { value: 'light', label: '浅色' },
+  { value: 'dark', label: '深色' },
+  { value: 'system', label: '跟随系统' },
 ]
+
+export const openWorkspaceCreateKey: InjectionKey<() => void> = Symbol('workspace create')

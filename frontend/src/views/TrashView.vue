@@ -1,0 +1,268 @@
+<script setup lang="ts">
+import ChoiceMenu from '@/components/ChoiceMenu.vue'
+import { computed, ref } from 'vue'
+import { Layers, ListTodo, RotateCcw, Trash2 } from 'lucide-vue-next'
+import { normalizeApiError } from '@/api/client'
+import { useKnowledgeTreeQuery, usePermanentlyDeleteNodeMutation, usePermanentlyDeleteTaskMutation,
+  useRestoreNodeMutation, useRestoreTaskMutation, useTrashQuery } from '@/api/queries'
+import type { TrashedNodeItem, TrashedTaskItem, UUID } from '@/api/types'
+import BaseModal from '@/components/BaseModal.vue'
+import { getNodeRestorePlan, getTaskRestorePlan } from '@/modules/audit/auditUtils'
+import { flattenKnowledgeTree } from '@/modules/tree/treeUtils'
+import { useWorkbenchStore } from '@/stores/workbench'
+
+const store = useWorkbenchStore()
+const workspaceId = computed(() => store.activeWorkspaceId)
+const trashQuery = useTrashQuery(workspaceId)
+const treeQuery = useKnowledgeTreeQuery(workspaceId)
+const flatNodes = computed(() => flattenKnowledgeTree(treeQuery.data.value ?? []))
+const restoreNode = useRestoreNodeMutation()
+const restoreTask = useRestoreTaskMutation()
+const deleteNode = usePermanentlyDeleteNodeMutation()
+const deleteTask = usePermanentlyDeleteTaskMutation()
+// Trash filtering & modals
+const trashFilter = ref<'all' | 'node' | 'task'>('all')
+
+type TrashEntry =
+  | { kind: 'node'; id: UUID; deletedAt: string; item: TrashedNodeItem; plan: ReturnType<typeof getNodeRestorePlan> }
+  | { kind: 'task'; id: UUID; deletedAt: string; item: TrashedTaskItem; plan: ReturnType<typeof getTaskRestorePlan> }
+
+const trashEntries = computed<TrashEntry[]>(() => {
+  const data = trashQuery.data.value
+  if (!data) return []
+  const nodes: TrashEntry[] = data.trashedNodes.map((item) => ({
+    kind: 'node',
+    id: item.id,
+    deletedAt: item.deletedAt,
+    item,
+    plan: getNodeRestorePlan(item),
+  }))
+  const tasks: TrashEntry[] = data.trashedTasks.map((item) => ({
+    kind: 'task',
+    id: item.id,
+    deletedAt: item.deletedAt,
+    item,
+    plan: getTaskRestorePlan(item),
+  }))
+  return [...nodes, ...tasks]
+    .filter((entry) => trashFilter.value === 'all' || entry.kind === trashFilter.value)
+    .sort((a, b) => Date.parse(b.deletedAt) - Date.parse(a.deletedAt))
+})
+
+const restoreModalEntry = ref<TrashEntry | null>(null)
+const reparentTargetId = ref<string>('')
+const reparentMoveToRoot = ref(false)
+const restoreError = ref('')
+
+const deleteModalEntry = ref<TrashEntry | null>(null)
+const deleteError = ref('')
+
+const trashBusy = computed(
+  () =>
+    restoreNode.isPending.value ||
+    restoreTask.isPending.value ||
+    deleteNode.isPending.value ||
+    deleteTask.isPending.value,
+)
+
+function openRestoreModal(entry: TrashEntry) {
+  restoreModalEntry.value = entry
+  reparentTargetId.value = ''
+  reparentMoveToRoot.value = entry.kind === 'node' && entry.plan.needsReparent && flatNodes.value.length === 0
+  restoreError.value = ''
+}
+
+async function submitRestore() {
+  const entry = restoreModalEntry.value
+  if (!entry || !workspaceId.value || trashBusy.value) return
+  restoreError.value = ''
+  try {
+    if (entry.kind === 'node') {
+      if (entry.plan.needsReparent) {
+        if (!reparentMoveToRoot.value && !flatNodes.value.some(node => node.id === reparentTargetId.value)) {
+          restoreError.value = '请选择目标父板块或勾选移至空间顶层。'
+          return
+        }
+        await restoreNode.mutateAsync({
+          workspaceId: workspaceId.value,
+          args: [
+            entry.id,
+            reparentMoveToRoot.value
+              ? { moveToRoot: true, version: entry.item.version }
+              : { parentId: reparentTargetId.value, version: entry.item.version },
+          ],
+        })
+      } else {
+        await restoreNode.mutateAsync({
+          workspaceId: workspaceId.value,
+          args: [entry.id, { version: entry.item.version }],
+        })
+      }
+      store.pushToast(`已恢复知识子树「${entry.item.name}」`, 'success')
+    } else {
+      if (entry.plan.needsReparent) {
+        if (!flatNodes.value.some(node => node.id === reparentTargetId.value)) {
+          restoreError.value = '请选择一个活跃的目标板块。'
+          return
+        }
+        await restoreTask.mutateAsync({
+          workspaceId: workspaceId.value,
+          args: [entry.id, { targetNodeId: reparentTargetId.value, version: entry.item.version }],
+        })
+      } else {
+        await restoreTask.mutateAsync({
+          workspaceId: workspaceId.value,
+          args: [entry.id, { version: entry.item.version }],
+        })
+      }
+      store.pushToast(`已恢复任务「${entry.item.title}」`, 'success')
+    }
+    restoreModalEntry.value = null
+  } catch (err) {
+    restoreError.value = normalizeApiError(err).message
+  }
+}
+
+async function submitPermanentDelete() {
+  const entry = deleteModalEntry.value
+  if (!entry || !workspaceId.value || trashBusy.value) return
+  deleteError.value = ''
+  try {
+    if (entry.kind === 'node') {
+      await deleteNode.mutateAsync({ workspaceId: workspaceId.value, args: [entry.id] })
+      store.pushToast(`已永久删除板块「${entry.item.name}」`, 'success')
+    } else {
+      await deleteTask.mutateAsync({ workspaceId: workspaceId.value, args: [entry.id] })
+      store.pushToast(`已永久删除任务「${entry.item.title}」`, 'success')
+    }
+    deleteModalEntry.value = null
+  } catch (err) {
+    deleteError.value = normalizeApiError(err).message
+  }
+}
+</script>
+
+<template>
+  <section class="node-workspace-main h-full" aria-label="回收站">
+    <div class="view-toolbar justify-end">
+      <ChoiceMenu v-model="trashFilter" label="回收站类型筛选" :options="[{value:'all',label:'全部类型'},{value:'node',label:'知识子树'},{value:'task',label:'任务'}]" />
+    </div>
+    <!-- Trash Tab (L2_Trash.png) -->
+    <div class="min-h-0 flex-1 overflow-auto px-6 py-5">
+      <div class="mb-3 flex items-baseline gap-3 border-b border-[var(--border-subtle)] pb-2.5">
+        <h2 class="text-sm font-semibold text-[var(--text-primary)]">待恢复</h2>
+        <span class="font-mono text-xs tabular-nums text-[var(--text-muted)]">{{ trashEntries.length }} 项</span>
+      </div>
+
+      <p v-if="trashQuery.isLoading.value" role="status" class="text-xs text-[var(--text-muted)]">
+        正在加载回收站…
+      </p>
+      <div v-else-if="trashQuery.isError.value" role="alert" class="flex items-center gap-2">
+        <span class="wb-error text-xs">{{ normalizeApiError(trashQuery.error.value).message }}</span>
+        <button type="button" class="wb-button" @click="trashQuery.refetch()">重试</button>
+      </div>
+      <p v-else-if="!trashEntries.length" class="py-10 text-center text-xs text-[var(--text-muted)]">
+        回收站为空
+      </p>
+      <ul v-else class="grid">
+        <li v-for="entry in trashEntries" :key="`${entry.kind}-${entry.id}`" class="trash-row">
+          <component
+            :is="entry.kind === 'node' ? Layers : ListTodo"
+            class="size-4 shrink-0 text-[var(--text-muted)]"
+          />
+          <div class="min-w-0 flex-1">
+            <div class="truncate text-[13px] font-medium text-[var(--text-primary)]">
+              {{ entry.kind === 'node' ? entry.item.name : entry.item.title }}
+            </div>
+            <div class="mt-0.5 truncate text-xs text-[var(--text-muted)]">
+              <template v-if="entry.kind === 'node'">
+                知识子树
+              </template>
+              <template v-else>
+                任务 · <span class="font-mono tabular-nums">{{ entry.item.taskKey }}</span>
+                <template v-if="entry.item.primaryNodeName"> · {{ entry.item.primaryNodeName }}</template>
+              </template>
+            </div>
+          </div>
+
+          <span
+            class="shrink-0 text-xs"
+            :class="entry.plan.needsReparent ? 'text-[var(--status-yellow)]' : 'text-[var(--text-muted)]'"
+          >
+            {{ entry.plan.statusLabel }}
+          </span>
+
+          <div class="flex shrink-0 items-center gap-2">
+            <button type="button" class="wb-button wb-outlined" :disabled="trashBusy" @click="openRestoreModal(entry)">
+              <RotateCcw class="size-3.5" /> 恢复
+            </button>
+            <button
+              type="button"
+              class="wb-button wb-error"
+              :disabled="trashBusy"
+              @click="deleteModalEntry = entry; deleteError = ''"
+            >
+              <Trash2 class="size-3.5" /> 永久删除
+            </button>
+          </div>
+        </li>
+      </ul>
+    </div>
+
+    <!-- Restore Modal (Direct or Reparent) -->
+    <BaseModal
+      :open="Boolean(restoreModalEntry)"
+      :busy="trashBusy"
+      :title="restoreModalEntry?.plan.needsReparent ? '恢复并重选归属板块' : '确认恢复'"
+      @close="restoreModalEntry = null"
+    >
+      <form v-if="restoreModalEntry" class="grid gap-3 text-xs" @submit.prevent="submitRestore">
+        <p v-if="!restoreModalEntry.plan.needsReparent" class="text-[var(--text-secondary)]">
+          确认将「<strong class="text-[var(--text-primary)]">{{ restoreModalEntry.kind === 'node' ? restoreModalEntry.item.name : restoreModalEntry.item.title }}</strong>」恢复到原位置？
+        </p>
+
+        <template v-else>
+          <p class="text-[var(--status-yellow)]">
+            原父板块当前也在回收站中，请重新选择一个活跃的归属板块{{ restoreModalEntry.kind === 'node' ? '，或移至空间顶层' : '' }}。
+          </p>
+
+          <label v-if="restoreModalEntry.kind === 'node'" class="filter-check">
+            <input v-model="reparentMoveToRoot" type="checkbox" />
+            <span class="text-[var(--text-primary)]">移至空间顶层（根节点）</span>
+          </label>
+
+          <ChoiceMenu v-model="reparentTargetId" label="选择恢复目标板块" :options="flatNodes.map((row) => ({value:row.id,label:row.pathLabel}))" v-if="!reparentMoveToRoot && flatNodes.length" />
+          <p v-else-if="!reparentMoveToRoot" class="los-muted">没有可选的活跃板块。</p>
+        </template>
+
+        <p v-if="restoreError" class="wb-error" role="alert">{{ restoreError }}</p>
+
+        <div class="flex justify-end gap-2">
+          <button type="button" class="wb-button" :disabled="trashBusy" @click="restoreModalEntry = null">取消</button>
+          <button type="submit" class="wb-button wb-primary" :disabled="trashBusy">确认恢复</button>
+        </div>
+      </form>
+    </BaseModal>
+
+    <!-- Permanent Delete Confirmation Modal -->
+    <BaseModal
+      :open="Boolean(deleteModalEntry)"
+      :busy="trashBusy"
+      title="确认永久删除"
+      @close="deleteModalEntry = null"
+    >
+      <div v-if="deleteModalEntry" class="grid gap-3 text-xs">
+        <p class="text-[var(--text-secondary)]">
+          永久删除「<strong class="text-[var(--text-primary)]">{{ deleteModalEntry.kind === 'node' ? deleteModalEntry.item.name : deleteModalEntry.item.title }}</strong>」后将无法找回{{ deleteModalEntry.kind === 'node' ? '（包含其下属子树）' : '' }}。
+        </p>
+        <p v-if="deleteError" class="wb-error" role="alert">{{ deleteError }}</p>
+        <div class="flex justify-end gap-2">
+          <button type="button" class="wb-button" :disabled="trashBusy" @click="deleteModalEntry = null">取消</button>
+          <button type="button" class="wb-button wb-outlined wb-error" :disabled="trashBusy" @click="submitPermanentDelete">
+            永久删除
+          </button>
+        </div>
+      </div>
+    </BaseModal>
+  </section>
+</template>

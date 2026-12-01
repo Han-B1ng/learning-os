@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import ChoiceMenu from '@/components/ChoiceMenu.vue'
-import { computed, reactive, ref, watch } from 'vue'
-import { ChevronDown, Layers, Save, SlidersHorizontal, Trash2 } from 'lucide-vue-next'
+import { computed, ref, watch } from 'vue'
+import { ChevronDown, Columns3, List, Save, SlidersHorizontal, Trash2 } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import { normalizeApiError } from '@/api/client'
 import {
@@ -26,13 +25,13 @@ import {
   filterTasks,
   groupTasks,
   parseSavedViewConfig,
-  PRIORITY_META,
-  PRIORITY_ORDER,
   summarizeFilterBadges,
-  type TaskFilterState,
+  type TaskDisplayMode,
   type TaskGroupBy,
 } from '@/modules/tasks/taskGrouping'
 import { flattenKnowledgeTree } from '@/modules/tree/treeUtils'
+import SavedViewFields from '@/modules/workbench/SavedViewFields.vue'
+import { iconCatalog, iconColorValue, parseIcon } from '@/modules/workbench/iconCatalog'
 import { useWorkbenchStore } from '@/stores/workbench'
 
 const route = useRoute()
@@ -59,7 +58,12 @@ const flatNodes = computed(() => flattenKnowledgeTree(treeQuery.data.value ?? []
 const nodeColorMap = computed(() => new Map((graphQuery.data.value?.nodes ?? []).map((n) => [n.id, n.defaultColorKey])))
 const nodeNameMap = computed(() => new Map(flatNodes.value.map((n) => [n.id, n.name])))
 
-const filters = reactive<TaskFilterState>({ ...DEFAULT_TASK_FILTERS })
+const filters = ref({ ...DEFAULT_TASK_FILTERS })
+const name = ref('')
+const icon = ref<string | null>(null)
+const viewIcon = computed(() => parseIcon(icon.value))
+const mode = ref<TaskDisplayMode>('list')
+const nodeParents = computed(() => new Map(flatNodes.value.map(node => [node.id, node.node.parentId])))
 const groupBy = ref<TaskGroupBy>('node')
 const filtersOpen = ref(false)
 const collapsedGroups = ref<Record<string, boolean>>({})
@@ -69,11 +73,16 @@ const quickAction = ref<TaskShortcut | null>(null)
 const confirmingDelete = ref(false)
 
 watch(
-  currentView,
-  (view) => {
+  () => [currentView.value?.id, currentView.value?.updatedAt] as const,
+  () => {
+    const view = currentView.value
     if (!view) return
     const parsed = parseSavedViewConfig(view)
-    Object.assign(filters, parsed.filters)
+    filters.value = parsed.filters
+    name.value = view.name
+    icon.value = view.icon
+    mode.value = parsed.displayMode
+    collapsedGroups.value = {}
     groupBy.value = parsed.groupBy
     confirmingDelete.value = false
   },
@@ -83,20 +92,19 @@ watch(
 const isDirty = computed(() => {
   if (!currentView.value) return false
   const initial = parseSavedViewConfig(currentView.value)
-  return (
-    initial.groupBy !== groupBy.value ||
-    initial.filters.statusId !== filters.statusId ||
-    initial.filters.priority !== filters.priority ||
-    initial.filters.onlyUnblocked !== filters.onlyUnblocked ||
-    initial.filters.dueFilter !== filters.dueFilter ||
-    initial.filters.showArchived !== filters.showArchived
-  )
+  return currentView.value.name !== name.value.trim() || currentView.value.icon !== icon.value ||
+    JSON.stringify(buildSavedViewConfig(initial.filters, initial.groupBy, initial.displayMode)) !==
+      JSON.stringify(buildSavedViewConfig(filters.value, groupBy.value, mode.value))
 })
 
-const filterBadges = computed(() => summarizeFilterBadges(filters, statuses.value))
-const filteredTasks = computed(() => filterTasks(tasksQuery.data.value ?? [], filters))
+const filterBadges = computed(() => [
+  ...(filters.value.nodeId ? [nodeNameMap.value.get(filters.value.nodeId) ?? '板块不可用'] : []),
+  ...(filters.value.nodeId && filters.value.includeSubtree ? ['含子板块'] : []),
+  ...summarizeFilterBadges(filters.value, statuses.value),
+])
+const filteredTasks = computed(() => filterTasks(tasksQuery.data.value ?? [], filters.value, undefined, nodeParents.value))
 const groupedTasks = computed(() =>
-  groupTasks(filteredTasks.value, groupBy.value, statuses.value, nodeColorMap.value, nodeNameMap.value),
+  groupTasks(filteredTasks.value, groupBy.value, statuses.value, nodeColorMap.value, nodeNameMap.value, mode.value === 'board', mode.value),
 )
 
 const selectedTask = computed(
@@ -133,12 +141,12 @@ async function handleToggleDone(task: TaskResponse) {
 
 async function handleSaveConfig() {
   const view = currentView.value
-  if (!view || !workspaceId.value || updateView.isPending.value) return
+  if (!view || !workspaceId.value || !name.value.trim() || updateView.isPending.value) return
   try {
-    const { filterConfig, displayConfig } = buildSavedViewConfig(filters, groupBy.value)
+    const { filterConfig, displayConfig } = buildSavedViewConfig(filters.value, groupBy.value, mode.value)
     await updateView.mutateAsync({
       workspaceId: workspaceId.value,
-      args: [view.id, { filterConfig, displayConfig }],
+      args: [view.id, { name: name.value.trim(), icon: icon.value ?? '', filterConfig, displayConfig }],
     })
     store.pushToast('已更新视图配置', 'success')
   } catch (err) {
@@ -171,15 +179,21 @@ function toggleGroup(key: string) {
     <div v-if="viewsQuery.isLoading.value" class="wb-empty">
       <p role="status" class="text-[var(--text-muted)]">正在加载视图…</p>
     </div>
+    <div v-else-if="viewsQuery.isError.value" class="wb-empty">
+      <p role="alert">{{ normalizeApiError(viewsQuery.error.value).message }}</p>
+      <button class="wb-button" type="button" @click="viewsQuery.refetch()">重试</button>
+    </div>
     <div v-else-if="!currentView" class="wb-empty">
       <p class="text-[var(--text-secondary)]">未找到该自定义视图，可能已被删除。</p>
       <RouterLink to="/my-tasks" class="wb-button wb-primary">前往我的任务</RouterLink>
     </div>
     <template v-else>
       <div class="node-workspace-main">
-        <!-- View Header Bar matching M_CustomViews.png -->
         <div class="view-toolbar">
-          <h1 class="text-[15px] font-semibold text-[var(--text-primary)]">{{ currentView.name }}</h1>
+          <h1 class="flex min-w-0 items-center gap-2 text-sm font-semibold">
+            <component :is="iconCatalog[viewIcon.iconKey]" class="size-4 shrink-0" :style="{ color: iconColorValue(viewIcon.colorKey) }" />
+            <span class="truncate">{{ currentView.name }}</span>
+          </h1>
 
           <div v-if="filterBadges.length" class="flex flex-wrap items-center gap-1.5">
             <span v-for="badge in filterBadges" :key="badge" class="wb-badge text-[11px]! py-0.5!">
@@ -188,31 +202,15 @@ function toggleGroup(key: string) {
           </div>
 
           <div class="ml-auto flex flex-wrap items-center gap-1.5">
-            <div class="segmented-toggle" role="group" aria-label="视图分组切换">
-              <button type="button" :aria-pressed="groupBy === 'node'" @click="groupBy = 'node'">
-                <Layers class="size-3.5" /> 按板块
-              </button>
-              <button type="button" :aria-pressed="groupBy === 'priority'" @click="groupBy = 'priority'">
-                按优先级
-              </button>
-              <button type="button" :aria-pressed="groupBy === 'status'" @click="groupBy = 'status'">
-                按状态
-              </button>
+            <div class="segmented-toggle" role="group" aria-label="展示形态">
+              <button type="button" :aria-pressed="mode === 'list'" @click="mode = 'list'"><List class="size-3.5" /> 列表</button>
+              <button type="button" :aria-pressed="mode === 'board'" @click="mode = 'board'"><Columns3 class="size-3.5" /> 看板</button>
             </div>
-
             <button type="button" class="wb-button" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen">
-              <SlidersHorizontal class="size-3.5" /> 筛选
+              <SlidersHorizontal class="size-3.5" /> 编辑视图
             </button>
-
-            <button
-              v-if="isDirty"
-              type="button"
-              class="wb-button wb-primary"
-              :disabled="updateView.isPending.value"
-              @click="handleSaveConfig"
-            >
-              <Save class="size-3.5" /> 保存配置
-            </button>
+            <button type="submit" form="edit-saved-view" class="wb-button wb-primary"
+              :disabled="!isDirty || !name.trim() || updateView.isPending.value"><Save class="size-3.5" /> 保存视图</button>
 
             <template v-if="confirmingDelete">
               <button type="button" class="wb-button wb-error" :disabled="deleteView.isPending.value" @click="handleDeleteView">
@@ -233,32 +231,38 @@ function toggleGroup(key: string) {
           </div>
         </div>
 
-        <!-- Optional Filter Strip -->
-        <div v-if="filtersOpen" class="filter-strip">
-          <ChoiceMenu v-model="filters.statusId" label="按状态筛选" :options="[{value:'',label:'全部状态'},...statuses.map((st) => ({value:st.id,label:st.name}))]"  />
-
-          <ChoiceMenu v-model="filters.priority" label="按优先级筛选" :options="[{value:'',label:'全部优先级'},...PRIORITY_ORDER.map((value) => ({value,label:PRIORITY_META[value].label}))]"  />
-
-          <ChoiceMenu v-model="filters.dueFilter" label="按截止时间筛选" :options="[{value:'all',label:'全部截止时间'},{value:'overdue',label:'已逾期'},{value:'today',label:'今天到期'},{value:'week',label:'本周内（7天）'},{value:'none',label:'无截止日'}]"  />
-
-          <label class="filter-check">
-            <input v-model="filters.onlyUnblocked" type="checkbox" />
-            <span>仅未阻塞</span>
-          </label>
-
-          <label class="filter-check">
-            <input v-model="filters.showArchived" type="checkbox" />
-            <span>显示已归档</span>
-          </label>
-        </div>
+        <form id="edit-saved-view" class="los-view-editor" :hidden="!filtersOpen" @submit.prevent="handleSaveConfig">
+          <SavedViewFields v-model:name="name" v-model:icon="icon" v-model:filters="filters" v-model:group-by="groupBy"
+            v-model:mode="mode" :nodes="flatNodes" :statuses="statuses" />
+        </form>
 
         <!-- Grouped Task Rows -->
         <div class="min-h-0 flex-1 overflow-auto">
           <p v-if="tasksQuery.isLoading.value" role="status" class="p-6 text-xs text-[var(--text-muted)]">
             正在加载任务…
           </p>
+          <div v-else-if="tasksQuery.isError.value || (filters.includeSubtree && filters.nodeId && treeQuery.isError.value)" class="wb-empty">
+            <p role="alert">无法加载视图中的任务或所属板块。</p>
+            <button type="button" class="wb-button" @click="tasksQuery.refetch(); treeQuery.refetch()">重试</button>
+          </div>
           <div v-else-if="!groupedTasks.length" class="p-8 text-center text-xs text-[var(--text-muted)]">
             当前视图条件下暂无匹配任务
+          </div>
+          <div v-else-if="mode === 'board'" class="kanban-board los-saved-board">
+            <section v-for="group in groupedTasks" :key="group.key" class="kanban-col">
+              <h2 class="kanban-col-head">
+                <span class="status-dot" :style="{ backgroundColor: group.colorVar }" />
+                {{ group.label }} <span class="los-muted font-mono">{{ group.count }}</span>
+              </h2>
+              <div class="kanban-col-body">
+                <button v-for="task in group.tasks" :key="task.id" type="button" class="kanban-card los-saved-card"
+                  :class="{ 'is-selected': selectedTaskId === task.id }" @click="handleSelectTask(task)">
+                  <span class="los-muted font-mono">{{ task.identifier }}</span>
+                  <span class="line-clamp-2 font-medium">{{ task.title }}</span>
+                  <span v-if="task.isBlocked" class="los-muted">受阻塞</span>
+                </button>
+              </div>
+            </section>
           </div>
           <div v-else class="task-groups">
             <section v-for="group in groupedTasks" :key="group.key" class="task-group">
