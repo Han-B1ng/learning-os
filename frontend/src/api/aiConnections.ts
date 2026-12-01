@@ -24,3 +24,7 @@ export async function revokeConnection(connectionId: UUID): Promise<AiConnection
   )
   return data
 }
+
+export function getMcpEndpoint(origin = window.location.origin): string {
+  return new URL('/mcp', origin).href
+}

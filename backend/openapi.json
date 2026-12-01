@@ -569,6 +569,21 @@
         "required" : [ "name" ],
         "type" : "object"
       },
+      "CurrentUser" : {
+        "properties" : {
+          "displayName" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "ExternalResourceResponse" : {
         "description" : "External learning resource link",
         "properties" : {
@@ -1164,6 +1179,20 @@
         },
         "type" : "object"
       },
+      "SessionState" : {
+        "properties" : {
+          "authRequired" : {
+            "type" : "boolean"
+          },
+          "authenticated" : {
+            "type" : "boolean"
+          },
+          "user" : {
+            "$ref" : "#/components/schemas/CurrentUser"
+          }
+        },
+        "type" : "object"
+      },
       "TaskBriefResponse" : {
         "description" : "Brief task reference used in dependency lists (blockedBy / blocking)",
         "properties" : {
@@ -1509,6 +1538,14 @@
           "version" : {
             "format" : "int64",
             "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "UnlockRequest" : {
+        "properties" : {
+          "passcode" : {
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -1870,6 +1907,63 @@
         },
         "summary" : "Immediately revoke an AI Connection (idempotent)",
         "tags" : [ "AI Connections" ]
+      }
+    },
+    "/api/v1/auth/logout" : {
+      "post" : {
+        "operationId" : "logout",
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-session-controller" ]
+      }
+    },
+    "/api/v1/auth/session" : {
+      "get" : {
+        "operationId" : "session",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SessionState"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-session-controller" ]
+      }
+    },
+    "/api/v1/auth/unlock" : {
+      "post" : {
+        "operationId" : "unlock",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UnlockRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-session-controller" ]
       }
     },
     "/api/v1/health" : {

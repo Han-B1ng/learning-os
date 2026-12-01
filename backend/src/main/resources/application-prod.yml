@@ -1,6 +1,29 @@
+server:
+  forward-headers-strategy: framework
+
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:5}
+      minimum-idle: 1
+      max-lifetime: 600000
+      keepalive-time: 120000
+  flyway:
+    enabled: false
+
 learningos:
   dev-identity:
     enabled: false
+  owner-auth:
+    enabled: ${OWNER_AUTH_ENABLED:true}
+    passcode: ${OWNER_AUTH_PASSCODE:}
+    session-secret: ${OWNER_AUTH_SESSION_SECRET:}
+    cookie-name: ${OWNER_AUTH_COOKIE_NAME:los_session}
+    cookie-secure: ${OWNER_AUTH_COOKIE_SECURE:true}
+    ttl-days: ${OWNER_AUTH_TTL_DAYS:30}
+    user-id: ${OWNER_USER_ID:}
+    email: ${OWNER_EMAIL:}
+    display-name: ${OWNER_DISPLAY_NAME:}
 
 springdoc:
   api-docs:

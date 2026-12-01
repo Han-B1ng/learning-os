@@ -1,0 +1,37 @@
+# Learning OS 生产发布
+
+PR 检查运行前后端测试和镜像构建。合入 `main` 后，CI 发布两套 GHCR 镜像，生产发布由 `Deploy production` 手动触发。生产使用 `sha-<7位提交>` 标签。
+
+## 首次部署前
+
+1. 通过已有 SSH 通道检查目标机器的 `uname -m`、`free -h`、`df -h /`、`docker version`、`docker compose version`、`ss -lntp`。检查现有 `80/443` 入口、站点配置、证书续签方式和空闲的回环端口。发布账号须能运行 Docker 并拥有部署目录。GitHub Runner 必须能访问该 SSH 入口。若使用 Tailscale，给此仓库的 `production` 环境配置 OIDC 联合身份及部署专用标签，通过 Tailnet 规则仅放行该标签到目标服务器的 SSH 端口。把客户端 ID、audience 和标签分别设为 Production Environment 的 `PRODUCTION_TAILSCALE_CLIENT_ID`、`PRODUCTION_TAILSCALE_AUDIENCE` 和 `PRODUCTION_TAILSCALE_TAG` 变量。
+2. 从服务器测试 GHCR。对 `https://ghcr.io/v2/` 的快速 `401` 表明 HTTPS 可达。首批镜像发布后，实测两个对应架构的镜像能否在发布超时内拉取。远端直拉失败时，发布工作流使用 Runner 拉取、压缩并经 SSH 导入。
+3. 在已授权的 Supabase SQL 会话中核对真实空间及其主人。若存在多个主人，按已知工作区逐一核对。将目标用户 UUID 填入生产 `OWNER_USER_ID`，并确认旧工作区和预期数据都属于该用户。
+
+   ```sql
+   SELECT id, name, owner_user_id
+   FROM public.workspaces
+   WHERE deleted_at IS NULL
+   ORDER BY id;
+   ```
+
+4. 在服务器创建 `/opt/learning-os`，按 [.env.example](.env.example) 创建部署账号所有、权限为 `0600` 的 `.env`。用独立随机值生成口令和会话签名密钥，例如分别使用 `openssl rand -hex 18` 和 `openssl rand -hex 32`。把口令交给主人并留存在密码管理器里。稳定保管签名密钥，修改它会使既有会话失效。服务器仅保存 `learning_os_app.<project_ref>` 的 Transaction Pooler 凭据，端口 `6543`，JDBC 参数 `sslmode=require&prepareThreshold=0`。数据库 schema 就绪后再部署，迁移在服务器外由单独授权的连接执行。
+5. 使用现有入口代理接新的 HTTPS 域名。Nginx 可按 [host-site.conf.example](nginx/host-site.conf.example) 增加独立站点，先配置证书，再运行 `nginx -t` 并 reload。Caddy 可在现有 Caddyfile 添加独立域名块，`reverse_proxy 127.0.0.1:8089`，在代理块内将 `X-Real-IP` 显式覆写为 `{remote_host}` 并删除 `Forwarded`，用 `caddy validate` 检查后 reload。若入口前另有代理，先按实际拓扑配置可信代理后再使用客户端 IP。保持应用发布端口仅监听回环地址。
+6. 在 GitHub 配置 `production` Environment，仅授权从 `main` 部署。套餐支持时加 Required reviewers `Han-B1ng` 并允许唯一审批人审批自己触发的发布。使用 `gh secret set --env production` 标准输入安全写入 `PRODUCTION_SSH_HOST`、`PRODUCTION_SSH_USER`、`PRODUCTION_SSH_KEY` 和 `PRODUCTION_SSH_KNOWN_HOSTS`，非默认端口另设置 `PRODUCTION_SSH_PORT`。从受信渠道取得 SSH 主机公钥并本地核对指纹。以 root 安装 `scripts/ssh-command.sh` 到 `/opt/learning-os/scripts/ssh-command.sh`，权限 `0700`，给部署专用公钥设置 `restrict,command="/opt/learning-os/scripts/ssh-command.sh"`。该密钥只能运行发布命令及传输经过审批的发布产物。服务器需有 Docker Compose、curl、python3、timeout、flock 和 tar。
+
+## 发布和检查
+
+在 GitHub Actions 从 `main` 手动运行 `Deploy production` 的 `deploy`，留空 `image_tag` 使用最近一次成功构建的主干版本，或指定已构建的 `sha-xxxxxxx`。查看 Actions Summary 的版本和健康检查。
+
+使用独立域名和回环端口部署。通过外部网络完成以下线上检查。
+
+- HTTP 应返回 `301`，HTTPS 证书应匹配发布域名。
+- 未认证的 `GET /api/v1/workspaces` 应返回 `401`，`GET /api/v1/health` 应返回 `200` 且 `database` 为 `UP`。
+- 浏览器解锁后验证会话 Cookie 标志及原有学习空间、图谱、仪表盘和动态。在浏览器开发者工具中检查标志，避免复制 Cookie 值。
+- 用 MCP 客户端确认无令牌的请求返回 `401`，用现有授权令牌完成初始化并调用 `tools/list`，核对 19 项工具。令牌仅保留在本机受保护的客户端配置。
+
+首次发布失败时，脚本会移除本次创建的 Learning OS 容器。上线后至少有两个不同的健康版本才可完成真实的一键回退验收。
+
+## 回滚
+
+在 GitHub Actions 手动运行 `Deploy production` 的 `rollback`，查看健康检查和版本是否切回。服务器在部署目录维护 `.current_tag`、`.previous_tag` 与 `release_history.log`，回滚优先使用保留在本机的镜像。置换容器的耗时与应用启动、数据库响应有关。

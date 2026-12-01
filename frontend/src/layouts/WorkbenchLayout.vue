@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { normalizeApiError } from '@/api/client'
 import { useHealthQuery, useInboxQuery, useKnowledgeTreeQuery, useTaskDetailQuery, useViewsQuery, useWorkspacesQuery } from '@/api/queries'
 import { useHotkeys } from '@/composables/useHotkeys'
+import OwnerLockButton from '@/modules/auth/OwnerLockButton.vue'
 import QuickCapture from '@/modules/inbox/QuickCapture.vue'
 import KnowledgeTreePanel from '@/modules/tree/KnowledgeTreePanel.vue'
 import { flattenKnowledgeTree, type FlatTreeOption } from '@/modules/tree/treeUtils'
@@ -245,6 +246,7 @@ useHotkeys({
           </template>
         </section>
 
+        <OwnerLockButton variant="sidebar" />
         <KnowledgeTreePanel v-if="workspaceId" :key="workspaceId" ref="treePanel" :workspace-id="workspaceId" />
       </nav>
       <div v-if="!store.sidebarCollapsed" class="los-sidebar-resize" role="separator" tabindex="0"

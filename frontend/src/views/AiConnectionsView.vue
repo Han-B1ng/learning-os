@@ -2,6 +2,7 @@
 import ChoiceMenu from '@/components/ChoiceMenu.vue'
 import { computed, ref } from 'vue'
 import { Check, Copy, KeyRound, Plus, ShieldAlert, ShieldOff, Zap } from 'lucide-vue-next'
+import { getMcpEndpoint } from '@/api/aiConnections'
 import { normalizeApiError } from '@/api/client'
 import {
   useAiConnectionsQuery,
@@ -15,7 +16,7 @@ import { useWorkbenchStore } from '@/stores/workbench'
 
 defineProps<{ embedded?: boolean }>()
 const store = useWorkbenchStore()
-const mcpAddress = `${window.location.origin.replace(':5173', ':8080')}/mcp`
+const mcpAddress = getMcpEndpoint()
 const codexCommand = `codex mcp add learning-os --url ${mcpAddress} --bearer-token-env-var LEARNING_OS_MCP_TOKEN`
 
 async function copyCodexCommand() {

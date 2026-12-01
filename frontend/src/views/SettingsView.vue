@@ -4,6 +4,7 @@ import { Activity, Building2, Check, Layers, Monitor, Moon, Sun, Workflow, Zap }
 import { useRoute } from 'vue-router'
 import { normalizeApiError } from '@/api/client'
 import { useHealthQuery, useUpdateWorkspaceMutation, useWorkspacesQuery } from '@/api/queries'
+import OwnerLockButton from '@/modules/auth/OwnerLockButton.vue'
 import ChoiceMenu from '@/components/ChoiceMenu.vue'
 import { openWorkspaceCreateKey, themeOptions } from '@/modules/workbench/navigation'
 import WorkflowSettings from '@/modules/workspace/WorkflowSettings.vue'
@@ -79,7 +80,10 @@ async function saveWorkspace() {
     </nav>
     <div class="los-settings-scroll">
       <div class="los-settings-page">
-        <h1>{{ section.label }}</h1>
+        <header class="flex flex-wrap items-center justify-between gap-2">
+          <h1>{{ section.label }}</h1>
+          <OwnerLockButton />
+        </header>
         <template v-if="section.id === 'appearance'">
           <section class="los-setting-card">
             <h2>界面主题</h2>

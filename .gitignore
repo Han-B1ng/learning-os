@@ -1,7 +1,10 @@
 # Environment & secrets
-.env
-.env.local
-.env.*.local
+**/.env
+.env.*
+!.env.example
+!deploy/.env.example
+*.pem
+*.key
 
 # OS & editors
 .DS_Store

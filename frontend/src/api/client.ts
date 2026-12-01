@@ -3,10 +3,28 @@ import axios from 'axios'
 export const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? '',
   timeout: 10000,
+  withCredentials: true,
   headers: {
     Accept: 'application/json',
   },
 })
+
+export function watchUnauthorizedRequests(onUnauthorized: () => void): () => void {
+  // Axios snapshots its interceptors when a request starts. Ignore responses from
+  // requests still in flight after their originating session has been locked.
+  let active = true
+  const interceptor = apiClient.interceptors.response.use(undefined, (error: unknown) => {
+    if (active && axios.isAxiosError(error) && error.response?.status === 401 &&
+        error.config?.url !== '/api/v1/auth/unlock') {
+      onUnauthorized()
+    }
+    return Promise.reject(error)
+  })
+  return () => {
+    active = false
+    apiClient.interceptors.response.eject(interceptor)
+  }
+}
 
 export interface NormalizedApiError {
   status: number | null
@@ -42,7 +60,7 @@ export function normalizeApiError(error: unknown): NormalizedApiError {
     } else if (status === 409) {
       friendlyMessage = `数据版本冲突（409）：${rawDetail}。已建议刷新最新数据后重试。`
     } else if (!error.response) {
-      friendlyMessage = '无法连接到后端服务，请确认后端已启动（默认 http://localhost:8080）。'
+      friendlyMessage = '暂时无法连接到服务，请稍后重试。'
     }
 
     return {

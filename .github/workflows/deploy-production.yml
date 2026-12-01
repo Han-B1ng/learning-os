@@ -1,0 +1,168 @@
+name: Deploy production
+run-name: Production ${{ inputs.action }} by ${{ github.actor }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Release a built version or restore the previous healthy version
+        type: choice
+        options: [deploy, rollback]
+        default: deploy
+        required: true
+      image_tag:
+        description: Full sha-xxxxxxx tag. Leave blank for the latest successful main build.
+        type: string
+        required: false
+
+permissions:
+  actions: read
+  contents: read
+  packages: read
+  id-token: write
+
+concurrency:
+  group: learning-os-production
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - name: Check out release tooling from main
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Join the deployment tailnet
+        if: vars.PRODUCTION_TAILSCALE_CLIENT_ID != ''
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4
+        with:
+          oauth-client-id: ${{ vars.PRODUCTION_TAILSCALE_CLIENT_ID }}
+          audience: ${{ vars.PRODUCTION_TAILSCALE_AUDIENCE }}
+          tags: ${{ vars.PRODUCTION_TAILSCALE_TAG }}
+
+      - name: Run the requested release
+        shell: bash
+        env:
+          RELEASE_ACTION: ${{ inputs.action }}
+          REQUESTED_TAG: ${{ inputs.image_tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SSH_HOST: ${{ secrets.PRODUCTION_SSH_HOST }}
+          SSH_USER: ${{ secrets.PRODUCTION_SSH_USER }}
+          SSH_KEY: ${{ secrets.PRODUCTION_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.PRODUCTION_SSH_KNOWN_HOSTS }}
+          SSH_PORT: ${{ secrets.PRODUCTION_SSH_PORT }}
+        run: |
+          set -euo pipefail
+          umask 077
+          ssh_port=${SSH_PORT:-22}
+          if [[ ! "$SSH_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ||
+                ! "$SSH_USER" =~ ^[a-z_][a-z0-9_-]*$ ||
+                ! "$ssh_port" =~ ^[0-9]{1,5}$ ||
+                ! "$GITHUB_ACTOR" =~ ^[A-Za-z0-9]+[A-Za-z0-9-]*$ ||
+                -z "$SSH_KEY" || -z "$SSH_KNOWN_HOSTS" ]]; then
+            echo 'Production SSH secrets are missing or invalid.' >&2
+            exit 1
+          fi
+          if (( 10#$ssh_port < 1 || 10#$ssh_port > 65535 )); then
+            echo 'Invalid SSH port.' >&2
+            exit 1
+          fi
+
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
+          export DOCKER_CONFIG="$work/docker"
+          printf '%s\n' "$SSH_KEY" > "$work/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$work/known_hosts"
+          unset SSH_KEY SSH_KNOWN_HOSTS
+          ssh_server() {
+            ssh -F /dev/null -i "$work/key" -p "$ssh_port" \
+              -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10 \
+              -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
+              -o StrictHostKeyChecking=yes -o UpdateHostKeys=no \
+              -o GlobalKnownHostsFile=/dev/null -o "UserKnownHostsFile=$work/known_hosts" \
+              -l "$SSH_USER" "$SSH_HOST" "$@"
+          }
+
+          tag=$REQUESTED_TAG
+          case "$RELEASE_ACTION" in
+            deploy)
+              if [[ -z "$tag" ]]; then
+                run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml \
+                  --branch main --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+                [[ "$run" =~ ^[0-9]+$ ]] || { echo 'No successful main image build found.' >&2; exit 1; }
+                revision=$(gh run view "$run" --repo "$GITHUB_REPOSITORY" --json headSha,jobs --jq '
+                  select(([.jobs[] | select(.conclusion == "success") | .name] |
+                    index("Image (backend)")) != null and
+                    ([.jobs[] | select(.conclusion == "success") | .name] |
+                    index("Image (web)")) != null) | .headSha')
+                [[ "$revision" =~ ^[0-9a-f]{40}$ ]] || { echo 'No successful main image build found.' >&2; exit 1; }
+                tag=sha-${revision:0:7}
+              fi
+              ;;
+            rollback)
+              [[ -z "$tag" ]] || { echo 'Leave image_tag blank to roll back.' >&2; exit 1; }
+              ;;
+            *) exit 2 ;;
+          esac
+
+          # Transfer only versioned release tooling. The host's .env stays in place.
+          tar -C deploy -cf - docker-compose.prod.yml scripts/release.sh scripts/deploy.sh scripts/rollback.sh |
+            ssh_server sync
+
+          if [[ "$RELEASE_ACTION" == rollback ]]; then
+            tag=$(ssh_server previous)
+          fi
+          if [[ ! "$tag" =~ ^sha-[0-9a-f]{7}$ ]]; then
+            echo 'Expected an existing sha-xxxxxxx image tag.' >&2
+            exit 1
+          fi
+          echo "release_new=$tag" >> "$RUNNER_TEMP/learning-os-release-summary"
+          ssh_server "preflight $tag"
+          platform=$(ssh_server platform)
+          case "$platform" in linux/amd64) ;; *) exit 2 ;; esac
+
+          backend="ghcr.io/han-b1ng/learning-os-backend:$tag"
+          web="ghcr.io/han-b1ng/learning-os-web:$tag"
+          if ssh_server "cached $tag"; then
+            echo 'Both pinned release images already exist on the host.'
+          elif printf '%s\n' "$GH_TOKEN" | ssh_server "registry-pull $tag $GITHUB_ACTOR"; then
+            echo 'Both pinned release images were pulled on the host.'
+          else
+            echo 'Direct GHCR pull failed. Transferring platform images from the runner.'
+            printf '%s\n' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+            docker pull --platform "$platform" "$backend"
+            docker pull --platform "$platform" "$web"
+            docker image save "$backend" "$web" | gzip -1 | ssh_server load-images
+          fi
+          unset GH_TOKEN
+
+          ssh_server "$RELEASE_ACTION $tag" |
+            tee -a "$RUNNER_TEMP/learning-os-release-summary"
+
+      - name: Write release summary
+        if: always()
+        shell: bash
+        env:
+          RELEASE_ACTION: ${{ inputs.action }}
+          EXECUTION_STATUS: ${{ job.status }}
+        run: |
+          result="$RUNNER_TEMP/learning-os-release-summary"
+          old=unknown
+          new=unknown
+          health='not confirmed'
+          if [[ -s "$result" ]]; then
+            old=$(sed -n 's/^release_old=//p' "$result" | tail -n 1)
+            new=$(sed -n 's/^release_new=//p' "$result" | tail -n 1)
+            health=$(sed -n 's/^release_health=//p' "$result" | tail -n 1)
+          fi
+          {
+            printf '### Production %s\n\n' "$RELEASE_ACTION"
+            printf -- '- Old release: %s\n- Requested release: %s\n' "${old:-unknown}" "${new:-unknown}"
+            printf -- '- Health: %s\n- Workflow result: %s\n' "${health:-not confirmed}" "$EXECUTION_STATUS"
+            printf '\nTo restore the previous healthy release, run this workflow with action rollback and a blank image tag.\n'
+          } >> "$GITHUB_STEP_SUMMARY"
