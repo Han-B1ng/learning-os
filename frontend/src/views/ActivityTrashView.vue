@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import ChoiceMenu from '@/components/ChoiceMenu.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { Layers, ListTodo, RotateCcw, SlidersHorizontal, Trash2 } from 'lucide-vue-next'
-import { useRoute, useRouter } from 'vue-router'
-import { listActivities } from '@/api/activities'
+import { useRoute } from 'vue-router'
+import ActivityCenter from '@/modules/nodes/ActivityCenter.vue'
 import { normalizeApiError } from '@/api/client'
 import {
-  useActivitiesQuery,
   useKnowledgeTreeQuery,
   usePermanentlyDeleteNodeMutation,
   usePermanentlyDeleteTaskMutation,
@@ -14,29 +13,23 @@ import {
   useRestoreTaskMutation,
   useTrashQuery,
 } from '@/api/queries'
-import type { ActivityLogResponse, TrashedNodeItem, TrashedTaskItem, UUID } from '@/api/types'
+import type { TrashedNodeItem, TrashedTaskItem, UUID } from '@/api/types'
 import BaseModal from '@/components/BaseModal.vue'
 import {
-  formatActivityAction,
-  formatActivityTime,
   getNodeRestorePlan,
   getTaskRestorePlan,
-  groupActivitiesByDate,
-  isAiActivity,
 } from '@/modules/audit/auditUtils'
 import { flattenKnowledgeTree } from '@/modules/tree/treeUtils'
 import { useWorkbenchStore } from '@/stores/workbench'
 
 const route = useRoute()
-const router = useRouter()
 const store = useWorkbenchStore()
 
 const workspaceId = computed(() => store.activeWorkspaceId ?? '')
 const activeTab = computed<'activity' | 'trash'>(() => (route.name === 'trash' ? 'trash' : 'activity'))
 
 // Queries
-const activitiesQuery = useActivitiesQuery(workspaceId, { limit: 30 })
-const trashQuery = useTrashQuery(workspaceId)
+const trashQuery = useTrashQuery(() => activeTab.value === 'trash' ? workspaceId.value : null)
 const treeQuery = useKnowledgeTreeQuery(workspaceId)
 
 const restoreNode = useRestoreNodeMutation()
@@ -45,57 +38,6 @@ const deleteNode = usePermanentlyDeleteNodeMutation()
 const deleteTask = usePermanentlyDeleteTaskMutation()
 
 const flatNodes = computed(() => flattenKnowledgeTree(treeQuery.data.value ?? []))
-
-// Activity pagination + source filter
-const sourceFilter = ref<'all' | 'user' | 'ai'>('all')
-const extraActivities = ref<ActivityLogResponse[]>([])
-const nextCursor = ref<string | null>(null)
-const hasMore = ref(false)
-const loadingMore = ref(false)
-
-watch(
-  () => activitiesQuery.data.value,
-  (page) => {
-    extraActivities.value = []
-    nextCursor.value = page?.nextCursor ?? null
-    hasMore.value = Boolean(page?.hasMore && page?.nextCursor)
-  },
-  { immediate: true },
-)
-
-const allActivities = computed(() => {
-  const first = activitiesQuery.data.value?.items ?? []
-  const seen = new Set(first.map((i) => i.id))
-  const merged = [...first]
-  for (const item of extraActivities.value) {
-    if (!seen.has(item.id)) {
-      seen.add(item.id)
-      merged.push(item)
-    }
-  }
-  return merged.filter((item) => {
-    if (sourceFilter.value === 'all') return true
-    const ai = isAiActivity(item)
-    return sourceFilter.value === 'ai' ? ai : !ai
-  })
-})
-
-const groupedActivities = computed(() => groupActivitiesByDate(allActivities.value))
-
-async function loadMoreActivities() {
-  if (!workspaceId.value || !nextCursor.value || loadingMore.value) return
-  loadingMore.value = true
-  try {
-    const page = await listActivities(workspaceId.value, { limit: 30, cursor: nextCursor.value })
-    extraActivities.value = [...extraActivities.value, ...page.items]
-    nextCursor.value = page.nextCursor
-    hasMore.value = Boolean(page.hasMore && page.nextCursor)
-  } catch (err) {
-    store.pushToast(normalizeApiError(err).message, 'error')
-  } finally {
-    loadingMore.value = false
-  }
-}
 
 // Trash filtering & modals
 const trashFilter = ref<'all' | 'node' | 'task'>('all')
@@ -220,90 +162,18 @@ async function submitPermanentDelete() {
 </script>
 
 <template>
-  <section class="node-workspace-main h-full">
-    <!-- Top Tabs Bar (L_Activity.png & L2_Trash.png) -->
+  <ActivityCenter v-if="activeTab === 'activity'" :key="workspaceId" :workspace-id="workspaceId"
+    :nodes="flatNodes" :tree="treeQuery.data.value ?? []" />
+  <section v-else class="node-workspace-main h-full">
     <header class="audit-header">
-      <nav class="node-tabs mt-0!" aria-label="活动与回收站切换">
-        <button
-          type="button"
-          class="node-tab"
-          :class="{ 'is-active': activeTab === 'activity' }"
-          :aria-current="activeTab === 'activity' ? 'page' : undefined"
-          @click="router.push({ name: 'activity' })"
-        >
-          活动
-        </button>
-        <button
-          type="button"
-          class="node-tab"
-          :class="{ 'is-active': activeTab === 'trash' }"
-          :aria-current="activeTab === 'trash' ? 'page' : undefined"
-          @click="router.push({ name: 'trash' })"
-        >
-          回收站
-        </button>
-      </nav>
-
+      <h1 class="font-semibold">回收站</h1>
       <div class="ml-auto flex items-center gap-2 pb-1.5">
-        <div v-if="activeTab === 'activity'" class="wb-button cursor-pointer gap-1.5" aria-label="按来源筛选">
-          <SlidersHorizontal class="size-3.5" />
-          <ChoiceMenu v-model="sourceFilter" label="活动来源筛选" :options="[{value:'all',label:'全部来源'},{value:'user',label:'用户操作'},{value:'ai',label:'AI (MCP)'}]"  />
-        </div>
-
-        <div v-else class="wb-button cursor-pointer gap-1.5" aria-label="按回收站类型筛选">
-          <SlidersHorizontal class="size-3.5" />
-          <ChoiceMenu v-model="trashFilter" label="回收站类型筛选" :options="[{value:'all',label:'全部类型'},{value:'node',label:'知识子树'},{value:'task',label:'任务'}]"  />
-        </div>
+        <SlidersHorizontal class="size-3.5" />
+        <ChoiceMenu v-model="trashFilter" label="回收站类型筛选" :options="[{value:'all',label:'全部类型'},{value:'node',label:'知识子树'},{value:'task',label:'任务'}]" />
       </div>
     </header>
-
-    <!-- Activity Timeline Tab (L_Activity.png) -->
-    <div v-if="activeTab === 'activity'" class="min-h-0 flex-1 overflow-auto px-6 py-5">
-      <p v-if="activitiesQuery.isLoading.value" role="status" class="text-xs text-[var(--text-muted)]">
-        正在加载活动记录…
-      </p>
-      <div v-else-if="activitiesQuery.isError.value" role="alert" class="flex items-center gap-2">
-        <span class="wb-error text-xs">{{ normalizeApiError(activitiesQuery.error.value).message }}</span>
-        <button type="button" class="wb-button" @click="activitiesQuery.refetch()">重试</button>
-      </div>
-      <p v-else-if="!groupedActivities.length" class="py-10 text-center text-xs text-[var(--text-muted)]">
-        暂无匹配的活动记录
-      </p>
-      <div v-else class="grid gap-6">
-        <section v-for="group in groupedActivities" :key="group.key">
-          <h2 class="mb-2 text-sm font-semibold text-[var(--text-primary)]">{{ group.label }}</h2>
-          <ol class="activity-timeline">
-            <li v-for="item in group.items" :key="item.id" class="activity-row">
-              <span class="activity-dot" aria-hidden="true" />
-              <time class="w-11 shrink-0 font-mono text-xs tabular-nums text-[var(--text-muted)]" :datetime="item.createdAt">
-                {{ formatActivityTime(item.createdAt) }}
-              </time>
-              <span class="activity-source-badge" :class="{ 'is-ai': isAiActivity(item) }">
-                {{ formatActivityAction(item).sourceLabel }}
-              </span>
-              <span class="w-28 shrink-0 truncate text-xs text-[var(--text-secondary)]">
-                {{ formatActivityAction(item).actorLabel }}
-              </span>
-              <span class="w-36 shrink-0 truncate text-xs text-[var(--text-secondary)]">
-                {{ formatActivityAction(item).verb }}
-              </span>
-              <span class="min-w-0 flex-1 truncate text-xs font-medium text-[var(--text-primary)]">
-                {{ formatActivityAction(item).target }}
-              </span>
-            </li>
-          </ol>
-        </section>
-
-        <div v-if="hasMore" class="pt-2">
-          <button type="button" class="wb-button wb-outlined" :disabled="loadingMore" @click="loadMoreActivities">
-            {{ loadingMore ? '加载中…' : '加载更多活动' }}
-          </button>
-        </div>
-      </div>
-    </div>
-
     <!-- Trash Tab (L2_Trash.png) -->
-    <div v-else class="min-h-0 flex-1 overflow-auto px-6 py-5">
+    <div class="min-h-0 flex-1 overflow-auto px-6 py-5">
       <div class="mb-3 flex items-baseline gap-3 border-b border-[var(--border-subtle)] pb-2.5">
         <h2 class="text-sm font-semibold text-[var(--text-primary)]">待恢复</h2>
         <span class="font-mono text-xs tabular-nums text-[var(--text-muted)]">{{ trashEntries.length }} 项</span>

@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { ActivityLogResponse, TrashedNodeItem, TrashedTaskItem } from '@/api/types'
 import {
+  activityBody,
+  activityLane,
+  annotateActivities,
+  coalesceActivities,
   formatActivityAction,
   getNodeRestorePlan,
   getTaskRestorePlan,
   groupActivitiesByDate,
+  groupTimelineByDay,
   isAiActivity,
 } from './auditUtils'
 
@@ -95,5 +100,52 @@ describe('auditUtils — activity timeline & trash restore plans', () => {
       needsReparent: true,
       canMoveToRoot: false,
     })
+  })
+})
+
+describe('activity center timeline', () => {
+  const at = (minutes: number) => new Date(2026, 10, 30, 12, minutes).toISOString()
+  const task = (id: string, minute: number, statusId: string) =>
+    makeActivity({ id, createdAt: at(minute), summary: { statusId } })
+
+  it('folds consecutive metadata edits while preserving known transitions and unknown first statuses', () => {
+    const items = annotateActivities([
+      task('edit-2', 5, 'doing'), task('edit-1', 4, 'doing'),
+      task('started', 3, 'doing'), task('first', 2, 'todo'),
+    ])
+    expect(coalesceActivities(items).map(({ id, mergedCount }) => [id, mergedCount])).toEqual([
+      ['edit-2', 2], ['started', 1], ['first', 1],
+    ])
+    expect(items.map(activityLane)).toEqual(['organize', 'organize', 'progress', 'organize'])
+    expect(coalesceActivities(items, 'edit-1').map((item) => item.id)).toContain('edit-1')
+  })
+
+  it('keeps edits apart across actors, MCP connections, the five-minute window and midnight', () => {
+    const node = (id: string, createdAt: string, other: Partial<ActivityLogResponse> = {}) =>
+      makeActivity({ id, entityType: 'knowledge_node', action: 'knowledge_node.updated', createdAt, ...other })
+    const entries = annotateActivities([
+      node('web', at(12)), node('ai-one', at(11), { actorType: 'ai', source: 'mcp', aiConnectionId: 'one' }),
+      node('ai-two', at(10), { actorType: 'ai', source: 'mcp', aiConnectionId: 'two' }),
+      node('latest', at(9)), node('four-ago', at(5)), node('eight-ago', at(1)),
+      node('midnight', new Date(2026, 10, 30, 0, 1).toISOString()),
+      node('yesterday', new Date(2026, 10, 29, 23, 59).toISOString()),
+    ])
+    expect(coalesceActivities(entries).map(({ id, mergedCount }) => [id, mergedCount])).toEqual([
+      ['web', 1], ['ai-one', 1], ['ai-two', 1], ['latest', 2], ['eight-ago', 1], ['midnight', 1], ['yesterday', 1],
+    ])
+    expect(groupTimelineByDay(entries, new Date(at(15))).map(({ label, items }) => [label, items.length])).toEqual([
+      ['今天', 7], ['昨天', 1],
+    ])
+  })
+
+  it('routes captured tasks to planning and preserves Markdown comments for either entity', () => {
+    const [nodeNote, taskNote, newTask] = annotateActivities([
+      makeActivity({ action: 'knowledge_node.commented', entityType: 'knowledge_node', summary: { body: '## 数据库复盘' } }),
+      makeActivity({ action: 'task.commented', summary: { body: '**完成实验**' } }),
+      makeActivity({ action: 'task.created_from_template' }),
+    ])
+    expect(activityBody(nodeNote!)).toBe('## 数据库复盘')
+    expect(activityBody(taskNote!)).toBe('**完成实验**')
+    expect([nodeNote!, taskNote!, newTask!].map(activityLane)).toEqual(['reflection', 'reflection', 'planning'])
   })
 })

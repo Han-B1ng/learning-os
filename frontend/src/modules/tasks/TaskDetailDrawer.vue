@@ -2,6 +2,13 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   ArrowDown,
+  ArrowLeft,
+  CheckCircle2,
+  Circle,
+  CircleDashed,
+  CircleDot,
+  Clock,
+  XCircle,
   ArrowUp,
   Box,
   CalendarDays,
@@ -96,6 +103,10 @@ const trashTask = useTrashTaskMutation()
 const detail = computed(() => detailQuery.data.value ?? null)
 const resources = computed(() => resourcesQuery.data.value ?? [])
 const currentStatus = computed(() => props.statuses.find((s) => s.id === detail.value?.statusId))
+const statusGlyph = computed(() => ({
+  backlog: CircleDashed, todo: Circle, in_progress: CircleDot, review: Clock, done: CheckCircle2, canceled: XCircle,
+})[currentStatus.value?.category ?? 'backlog'])
+const priorityBars = computed(() => ({ none: 0, low: 1, medium: 2, high: 3, urgent: 3 })[detail.value?.priority ?? 'none'])
 const doneStatus = computed(() => props.statuses.find((s) => s.category === 'done'))
 const todoStatus = computed(
   () => props.statuses.find((s) => s.category === 'todo') ?? props.statuses.find((s) => s.category === 'backlog'),
@@ -588,8 +599,15 @@ async function handleTrash() {
   <section ref="panel" class="los-task-view" role="region" aria-label="任务详情" tabindex="-1" @keydown="key">
     <div class="los-task-shell">
       <header class="los-task-header">
-        <div class="los-task-path"><span class="truncate">{{ nodePathLabel }}</span>
-          <button v-if="detail" class="wb-button font-mono" type="button" aria-label="复制任务编号" @click="copy('id')">
+        <div class="los-task-path compact-task-path">
+          <button type="button" class="wb-button back-to-list" @click="emit('close')">
+            <ArrowLeft class="size-3.5 shrink-0" /> <span>返回列表</span>
+          </button>
+          <RouterLink v-if="detail" class="wb-button task-crumb" :title="nodePathLabel"
+            :to="detail.nodeId ? { name: 'node', params: { nodeId: detail.nodeId } } : { name: 'inbox' }">
+            <Box class="size-3.5 shrink-0" /><span class="truncate">{{ nodePathLabel }}</span>
+          </RouterLink>
+          <button v-if="detail" class="wb-button task-crumb font-mono shrink-0" type="button" aria-label="复制任务编号" @click="copy('id')">
             <Copy class="size-3" /> {{ detail.identifier }}
           </button>
         </div>
@@ -736,12 +754,14 @@ async function handleTrash() {
         <aside class="los-task-inspector" aria-label="任务属性">
           <section class="drawer-section">
             <div class="drawer-section-head"><h3>属性</h3><span v-if="detail.archivedAt" class="wb-badge">已归档</span></div>
-            <div class="los-task-property"><span class="status-dot" :style="{ backgroundColor: statusCategoryColorVar(currentStatus?.category) }" />
+            <div class="los-task-property"><component :is="statusGlyph" class="size-4 shrink-0" :style="{ color: statusCategoryColorVar(currentStatus?.category) }" aria-hidden="true" />
               <ChoiceMenu v-model="statusValue" label="切换任务状态" :options="statuses.map((st) => ({ value: st.id, label: st.name }))"
                 :disabled="updateTask.isPending.value" />
             </div>
             <div class="los-task-property">
-              <span class="los-priority-mark" :style="{ color: PRIORITY_META[detail.priority].colorVar }" aria-hidden="true">▮▮</span>
+              <span class="priority-signal" :style="{ color: PRIORITY_META[detail.priority].colorVar }" aria-hidden="true">
+                <i v-for="bar in 3" :key="bar" :class="{ lit: bar <= priorityBars }" :style="{ height: (4 + bar * 3) + 'px' }" />
+              </span>
               <ChoiceMenu v-model="priorityValue" label="切换任务优先级"
                 :options="PRIORITY_ORDER.map((value) => ({ value, label: PRIORITY_META[value].label }))" :disabled="updateTask.isPending.value" />
             </div>
@@ -959,3 +979,18 @@ async function handleTrash() {
     </div>
   </section>
 </template>
+
+<style scoped>
+.los-task-header { min-height: 38px; height: 38px; padding-block: 0; }
+.compact-task-path { display: flex; align-items: center; gap: 3px; min-width: 0; }
+.back-to-list { flex-shrink: 0; }
+.task-crumb { background: var(--bg-surface-subtle); }
+.task-crumb:hover { background: var(--accent-soft); }
+.priority-signal { display: inline-flex; width: 16px; height: 15px; flex: none; align-items: end; gap: 2px; }
+.priority-signal i { width: 3px; background: var(--border-strong); border-radius: 2px; }
+.priority-signal i.lit { background: currentColor; }
+@media (max-width: 580px) {
+  .back-to-list span, .los-copy-feedback { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .los-task-controls { gap: 1px; }
+}
+</style>

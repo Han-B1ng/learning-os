@@ -1,256 +1,261 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { Box, ChevronRight, CircleDot, Clock, ListChecks } from 'lucide-vue-next'
-import { useRouter } from 'vue-router'
+import { computed, ref } from 'vue'
+import { Activity, AlertTriangle, ArrowUpRight, Check, CircleDot, Clock3, Layers, ListChecks } from 'lucide-vue-next'
+import { normalizeApiError } from '@/api/client'
 import {
-  useKnowledgeTreeQuery,
-  useTasksQuery,
-  useWorkflowStatusesQuery,
-  useWorkspaceGraphQuery,
+  useKnowledgeTreeQuery, useTasksQuery, useUpdateTaskMutation, useWorkflowStatusesQuery, useWorkspaceGraphQuery,
 } from '@/api/queries'
-import type { UUID } from '@/api/types'
-import { useTaskPanel } from '@/modules/tasks/useTaskPanel'
+import type { TaskResponse, UUID } from '@/api/types'
+import NodeGlyph from '@/modules/nodes/NodeGlyph.vue'
+import NodeProgressBar from '@/modules/nodes/NodeProgressBar.vue'
+import { totalNodeProgress } from '@/modules/nodes/nodeProgress'
+import { formatDueDate, graphColorVar, isTaskUnblocked, PRIORITY_ORDER } from '@/modules/tasks/taskGrouping'
 import TaskDetailDrawer from '@/modules/tasks/TaskDetailDrawer.vue'
-import {
-  formatDueDate,
-  graphColorVar,
-  isTaskUnblocked,
-  PRIORITY_META,
-  PRIORITY_ORDER,
-} from '@/modules/tasks/taskGrouping'
+import { useTaskPanel } from '@/modules/tasks/useTaskPanel'
 import { flattenKnowledgeTree } from '@/modules/tree/treeUtils'
 import { useWorkbenchStore } from '@/stores/workbench'
 
-const router = useRouter()
 const store = useWorkbenchStore()
-
 const workspaceId = computed(() => store.activeWorkspaceId ?? '')
-
-const tasksQuery = useTasksQuery(workspaceId, { includeInbox: false })
-const statusesQuery = useWorkflowStatusesQuery(workspaceId)
-const treeQuery = useKnowledgeTreeQuery(workspaceId)
-const graphQuery = useWorkspaceGraphQuery(workspaceId)
-
-const statuses = computed(() => statusesQuery.data.value ?? [])
-const statusMap = computed(() => new Map(statuses.value.map((s) => [s.id, s])))
-const flatNodes = computed(() => flattenKnowledgeTree(treeQuery.data.value ?? []))
-const graphNodeMap = computed(() => new Map((graphQuery.data.value?.nodes ?? []).map((n) => [n.id, n])))
-
+const tasks = useTasksQuery(workspaceId, { includeInbox: false })
+const statusQuery = useWorkflowStatusesQuery(workspaceId)
+const tree = useKnowledgeTreeQuery(workspaceId)
+const graph = useWorkspaceGraphQuery(workspaceId)
+const update = useUpdateTaskMutation()
 const drawerTaskId = useTaskPanel()
+const completing = ref<UUID[]>([])
 
-const activeTopLevelTasks = computed(() =>
-  (tasksQuery.data.value ?? []).filter((t) => !t.parentTaskId && !t.archivedAt),
-)
-
-// 1. 进行中任务
-const inProgressTasks = computed(() =>
-  activeTopLevelTasks.value
-    .filter((t) => statusMap.value.get(t.statusId)?.category === 'in_progress')
-    .slice(0, 6),
-)
-
-// 2. 近期截止（按 dueDate 升序，排除已完成与取消）
-const upcomingDueTasks = computed(() =>
-  activeTopLevelTasks.value
-    .filter((t) => {
-      if (!t.dueDate) return false
-      const cat = statusMap.value.get(t.statusId)?.category
-      return cat !== 'done' && cat !== 'canceled'
-    })
-    .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''))
-    .slice(0, 6),
-)
-
-// 3. 未阻塞可执行（活跃待办/进行中且无未完成先修阻塞）
-const readyTasks = computed(() =>
-  activeTopLevelTasks.value
-    .filter((t) => {
-      const cat = statusMap.value.get(t.statusId)?.category
-      return (cat === 'todo' || cat === 'in_progress') && isTaskUnblocked(t)
-    })
-    .sort((a, b) => PRIORITY_ORDER.indexOf(a.priority) - PRIORITY_ORDER.indexOf(b.priority))
-    .slice(0, 6),
-)
-
-// 4. 最近活跃板块（3列卡片）
-const recentNodes = computed(() => {
-  const latestByNode = new Map<UUID, { updatedAt: number; count: number }>()
-  for (const task of activeTopLevelTasks.value) {
-    if (!task.nodeId) continue
-    const ts = Date.parse(task.updatedAt)
-    const prev = latestByNode.get(task.nodeId)
-    if (!prev) {
-      latestByNode.set(task.nodeId, { updatedAt: ts, count: 1 })
-    } else {
-      prev.count++
-      if (ts > prev.updatedAt) prev.updatedAt = ts
-    }
-  }
-
-  return [...flatNodes.value]
-    .sort((a, b) => {
-      const ta = latestByNode.get(a.id)?.updatedAt ?? Date.parse(a.node.updatedAt)
-      const tb = latestByNode.get(b.id)?.updatedAt ?? Date.parse(b.node.updatedAt)
-      return tb - ta
-    })
-    .slice(0, 3)
-    .map((row) => {
-      const g = graphNodeMap.value.get(row.id)
-      const info = latestByNode.get(row.id)
-      const summary = g?.reviewCount
-        ? `${g.reviewCount} 项待验收`
-        : g?.inProgressCount
-          ? `${g.inProgressCount} 项进行中`
-          : info
-            ? `${info.count} 项活跃任务`
-            : '暂无活跃任务'
-      return {
-        id: row.id,
-        name: row.name,
-        colorVar: graphColorVar(g?.defaultColorKey),
-        summary,
-        dateLabel: formatNodeDate(info?.updatedAt ?? Date.parse(row.node.updatedAt)),
-      }
-    })
+const statuses = computed(() => statusQuery.data.value ?? [])
+const statusMap = computed(() => new Map(statuses.value.map((item) => [item.id, item.category])))
+const nodes = computed(() => flattenKnowledgeTree(tree.data.value ?? []))
+const graphById = computed(() => new Map(graph.data.value?.nodes.map((item) => [item.id, item])))
+const graphRoots = computed(() => (graph.data.value?.nodes ?? []).filter((item) => !item.parentId))
+const totals = computed(() => totalNodeProgress(graphRoots.value))
+const rootAreas = computed(() => (tree.data.value ?? []).map((item) => ({
+  node: item, progress: graphById.value.get(item.id),
+})))
+const activeTasks = computed(() => (tasks.data.value ?? []).filter((task) => {
+  const category = statusMap.value.get(task.statusId)
+  return !task.parentTaskId && !task.archivedAt && category !== 'done' && category !== 'canceled'
+}))
+const started = computed(() => activeTasks.value.filter((task) => statusMap.value.get(task.statusId) === 'in_progress'))
+const due = computed(() => activeTasks.value.flatMap((task) => {
+  if (!task.dueDate) return []
+  return [{ task, date: formatDueDate(task.dueDate) }]
+}).sort((a, b) => a.task.dueDate!.localeCompare(b.task.dueDate!)))
+const dueSoon = computed(() => {
+  const cutoff = new Date()
+  cutoff.setDate(cutoff.getDate() + 3)
+  return due.value.filter(({ task, date }) => {
+    const dueAt = new Date(task.dueDate! + 'T00:00:00')
+    return !date.isOverdue && dueAt <= cutoff
+  })
 })
+const overdue = computed(() => due.value.filter((item) => item.date.isOverdue).length)
+const blocked = computed(() => activeTasks.value.filter((task) => !isTaskUnblocked(task)).length)
+const ready = computed(() => activeTasks.value
+  .filter((task) => ['todo', 'in_progress'].includes(statusMap.value.get(task.statusId) ?? '') && isTaskUnblocked(task))
+  .sort((a, b) => PRIORITY_ORDER.indexOf(a.priority) - PRIORITY_ORDER.indexOf(b.priority)))
+const focusRows = computed(() => started.value.slice(0, 4).map((task) => ({ task, date: formatDueDate(task.dueDate) })))
+const dueRows = computed(() => {
+  const focused = new Set(focusRows.value.map(({ task }) => task.id))
+  return due.value.filter(({ task }) => !focused.has(task.id)).slice(0, 4)
+})
+const taskOrder = computed(() => [...new Set([
+  ...ready.value.slice(0, 7), ...focusRows.value.map(({ task }) => task), ...dueRows.value.map(({ task }) => task),
+].map((task) => task.id))])
+const recent = computed(() => {
+  const latestUpdates = new Map<UUID, number>()
+  for (const task of tasks.data.value ?? []) {
+    if (!task.nodeId) continue
+    const date = Date.parse(task.updatedAt)
+    if (date > (latestUpdates.get(task.nodeId) ?? 0)) latestUpdates.set(task.nodeId, date)
+  }
+  return nodes.value.map(({ node }) => ({
+    node, progress: graphById.value.get(node.id),
+    date: Math.max(latestUpdates.get(node.id) ?? 0, Date.parse(node.updatedAt)),
+  })).sort((a, b) => b.date - a.date).slice(0, 3)
+})
+const dateLabel = new Intl.DateTimeFormat('zh-CN', { month: 'short', day: 'numeric' })
+const loadError = computed(() => [tasks.error.value, statusQuery.error.value, tree.error.value, graph.error.value].find(Boolean))
+const busy = computed(() => [tasks, statusQuery, tree, graph].some((query) => query.isLoading.value))
 
-function formatNodeDate(ts: number): string {
-  if (!Number.isFinite(ts)) return ''
-  const d = new Date(ts)
-  const now = new Date()
-  if (d.toDateString() === now.toDateString()) return '今天'
-  now.setDate(now.getDate() - 1)
-  if (d.toDateString() === now.toDateString()) return '昨天'
-  return `${d.getMonth() + 1}月${d.getDate()}日`
+async function finish(task: TaskResponse) {
+  const done = statuses.value.find((status) => status.category === 'done')
+  if (!done || completing.value.includes(task.id)) return
+  completing.value = [...completing.value, task.id]
+  try {
+    await update.mutateAsync({ workspaceId: task.workspaceId, taskId: task.id,
+      payload: { statusId: done.id, version: task.version } })
+    store.pushToast('任务已完成', 'success')
+  } catch (error) {
+    store.pushToast(normalizeApiError(error).message, 'error')
+  } finally {
+    completing.value = completing.value.filter((id) => id !== task.id)
+  }
 }
 </script>
 
 <template>
-  <div class="node-workspace">
-    <div class="node-workspace-main">
-      <div class="dashboard-scroll">
-        <div class="dashboard-top-grid">
-          <!-- Left column: 进行中任务 + 未阻塞可执行 -->
-          <div class="grid gap-8 content-start">
-            <section class="dashboard-section">
-              <div class="dashboard-section-head">
-                <h2>进行中任务</h2>
-                <span class="font-mono text-xs tabular-nums text-[var(--text-muted)]">{{ inProgressTasks.length }}</span>
-              </div>
-              <div v-if="inProgressTasks.length" class="dashboard-list">
-                <button
-                  v-for="task in inProgressTasks"
-                  :key="task.id"
-                  type="button"
-                  class="dashboard-row"
-                  :class="{ 'is-selected': drawerTaskId === task.id }"
-                  @click="drawerTaskId = task.id"
-                >
-                  <CircleDot class="size-3.5 shrink-0 text-[var(--status-blue)]" />
-                  <span class="min-w-0 flex-1 truncate text-left text-[var(--text-primary)]">{{ task.title }}</span>
-                  <span v-if="task.isBlocked" class="blocked-pill shrink-0">
-                    <span class="blocked-dot" /> Blocked
-                  </span>
-                  <span class="font-mono text-xs tabular-nums text-[var(--text-muted)]">{{ task.identifier }}</span>
-                  <ChevronRight class="size-3.5 shrink-0 text-[var(--text-muted)]" />
-                </button>
-              </div>
-              <p v-else class="py-4 text-xs text-[var(--text-muted)]">当前没有进行中的任务</p>
-            </section>
-
-            <section class="dashboard-section">
-              <div class="dashboard-section-head">
-                <h2>未阻塞可执行</h2>
-                <span class="font-mono text-xs tabular-nums text-[var(--text-muted)]">{{ readyTasks.length }}</span>
-              </div>
-              <div v-if="readyTasks.length" class="dashboard-list">
-                <button
-                  v-for="task in readyTasks"
-                  :key="task.id"
-                  type="button"
-                  class="dashboard-row"
-                  :class="{ 'is-selected': drawerTaskId === task.id }"
-                  @click="drawerTaskId = task.id"
-                >
-                  <ListChecks class="size-3.5 shrink-0 text-[var(--text-muted)]" />
-                  <span class="min-w-0 flex-1 truncate text-left text-[var(--text-primary)]">{{ task.title }}</span>
-                  <span class="text-xs" :style="{ color: PRIORITY_META[task.priority].colorVar }">
-                    {{ PRIORITY_META[task.priority].shortLabel }}
-                  </span>
-                  <span class="text-[var(--text-muted)]">·</span>
-                  <span class="font-mono text-xs tabular-nums text-[var(--text-muted)]">{{ task.identifier }}</span>
-                  <ChevronRight class="size-3.5 shrink-0 text-[var(--text-muted)]" />
-                </button>
-              </div>
-              <p v-else class="py-4 text-xs text-[var(--text-muted)]">暂无未阻塞的可执行任务</p>
-            </section>
-          </div>
-
-          <!-- Right column: 近期截止 -->
-          <section class="dashboard-section content-start">
-            <div class="dashboard-section-head">
-              <h2>近期截止</h2>
-              <span class="font-mono text-xs tabular-nums text-[var(--text-muted)]">{{ upcomingDueTasks.length }}</span>
+  <div class="node-workspace-main dashboard-shell">
+    <section class="bento-dashboard" aria-label="学习仪表盘">
+      <p v-if="busy" class="bento-feedback" role="status">正在加载仪表盘…</p>
+      <div v-else-if="loadError" class="bento-feedback" role="alert">
+        {{ normalizeApiError(loadError).message }}
+        <button type="button" class="wb-button wb-outlined" @click="tasks.refetch(); statusQuery.refetch(); tree.refetch(); graph.refetch()">重试</button>
+      </div>
+      <template v-else>
+        <div class="kpi-grid">
+          <section class="bento-card kpi-card">
+            <h2><Layers class="size-4" />总体推进</h2>
+            <p class="kpi-value">{{ totals.doneCount }} <small>/ {{ totals.effectiveTaskCount }}</small></p>
+            <NodeProgressBar :progress="totals" />
+          </section>
+          <section class="bento-card kpi-card kpi-focus">
+            <h2><CircleDot class="size-4" />进行中聚焦</h2>
+            <p class="kpi-value">{{ totals.inProgressCount }}</p>
+            <span class="kpi-note"><i />当前正在推进</span>
+          </section>
+          <section class="bento-card kpi-card kpi-review">
+            <h2><Check class="size-4" />待验收 <span class="muted">Review</span></h2>
+            <p class="kpi-value">{{ totals.reviewCount }}</p>
+            <span class="kpi-note"><i />等待回看学习证据</span>
+          </section>
+          <section class="bento-card kpi-card kpi-alert" :class="{ 'has-overdue': overdue > 0 }">
+            <h2><AlertTriangle class="size-4" />截止与阻塞预警</h2>
+            <div class="deadline-grid">
+              <div><b>{{ overdue }}</b><span>已逾期</span></div>
+              <div><b>{{ dueSoon.length }}</b><span>3 天内到期</span></div>
+              <div><b>{{ blocked }}</b><span>已阻塞</span></div>
             </div>
-            <div v-if="upcomingDueTasks.length" class="dashboard-list">
-              <button
-                v-for="task in upcomingDueTasks"
-                :key="task.id"
-                type="button"
-                class="dashboard-row"
-                :class="{ 'is-selected': drawerTaskId === task.id }"
-                @click="drawerTaskId = task.id"
-              >
-                <Clock class="size-3.5 shrink-0 text-[var(--text-muted)]" />
-                <span class="min-w-0 flex-1 truncate text-left text-[var(--text-primary)]">{{ task.title }}</span>
-                <span
-                  class="text-xs tabular-nums"
-                  :class="formatDueDate(task.dueDate).isOverdue ? 'wb-error' : 'text-[var(--text-muted)]'"
-                >
-                  {{ formatDueDate(task.dueDate).label }}
-                </span>
-                <ChevronRight class="size-3.5 shrink-0 text-[var(--text-muted)]" />
-              </button>
-            </div>
-            <p v-else class="py-4 text-xs text-[var(--text-muted)]">暂无设置截止日期的活跃任务</p>
           </section>
         </div>
 
-        <!-- Bottom: 最近活跃板块 (3 columns) -->
-        <section class="mt-10">
-          <div class="dashboard-section-head mb-3">
-            <h2>最近活跃板块</h2>
+        <section class="bento-card section-card">
+          <header class="card-title"><Layers class="size-4" /><h2>学科进度</h2><span>{{ rootAreas.length }} 个顶层板块</span></header>
+          <div v-if="rootAreas.length" class="subject-grid">
+            <RouterLink v-for="entry in rootAreas" :key="entry.node.id" class="subject-row" :to="{ name: 'node', params: { nodeId: entry.node.id } }">
+              <NodeGlyph :value="entry.node.icon" :fallback="graphColorVar(entry.progress?.defaultColorKey)" class="size-4 shrink-0" />
+              <span class="min-w-0 truncate">{{ entry.node.name }}</span>
+              <NodeProgressBar v-if="entry.progress" :progress="entry.progress" />
+              <span v-else class="muted">—</span>
+              <span class="subject-count">{{ entry.progress?.doneCount ?? 0 }} / {{ entry.progress?.effectiveTaskCount ?? 0 }}</span>
+              <ArrowUpRight class="size-3.5 muted" />
+            </RouterLink>
           </div>
-          <div v-if="recentNodes.length" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <button
-              v-for="item in recentNodes"
-              :key="item.id"
-              type="button"
-              class="recent-node-card"
-              @click="router.push({ name: 'node', params: { nodeId: item.id } })"
-            >
-              <div class="flex items-center gap-2">
-                <Box class="size-4 shrink-0" :style="{ color: item.colorVar }" />
-                <span class="truncate font-medium text-[var(--text-primary)]">{{ item.name }}</span>
-              </div>
-              <p class="mt-1.5 text-xs text-[var(--text-muted)]">
-                {{ item.dateLabel }} · {{ item.summary }}
-              </p>
-            </button>
-          </div>
-          <p v-else class="text-xs text-[var(--text-muted)]">当前空间暂无知识板块</p>
+          <p v-else class="section-empty">暂无顶层知识板块</p>
         </section>
-      </div>
-    </div>
 
-    <TaskDetailDrawer
-      v-if="drawerTaskId && workspaceId"
-      :workspace-id="workspaceId"
-      :task-id="drawerTaskId" :task-order="Array.from(new Set([...inProgressTasks, ...upcomingDueTasks, ...readyTasks].map((task) => task.id)))"
-      :statuses="statuses"
-      :nodes="flatNodes"
-      @close="drawerTaskId = null"
-      @select-task="(id) => { drawerTaskId = id }"
-    />
+        <div class="action-grid">
+          <section class="bento-card section-card">
+            <header class="card-title"><ListChecks class="size-4" /><h2>未阻塞可执行</h2><span>{{ ready.length }} 项</span></header>
+            <ul v-if="ready.length">
+              <li v-for="task in ready.slice(0, 7)" :key="task.id" class="action-row">
+                <button type="button" class="wb-icon finish-task" :disabled="completing.includes(task.id)"
+                  :aria-label="'完成任务 ' + task.title" @click="finish(task)"><Check class="size-3.5" /></button>
+                <button type="button" class="action-task" @click="drawerTaskId = task.id">
+                  <span class="min-w-0 truncate">{{ task.title }}</span><code>{{ task.identifier }}</code>
+                </button>
+              </li>
+            </ul>
+            <p v-else class="section-empty">当前没有可执行的未阻塞任务</p>
+          </section>
+          <section class="bento-card section-card">
+            <header class="card-title"><Clock3 class="size-4" /><h2>进行中与近期截止</h2><span>{{ started.length }} 项进行中</span></header>
+            <template v-if="focusRows.length || dueRows.length">
+              <ul>
+                <li v-for="{ task, date } in focusRows" :key="task.id" class="action-row">
+                  <CircleDot class="size-3.5 shrink-0 text-[var(--status-blue)]" />
+                  <button type="button" class="action-task" @click="drawerTaskId = task.id">
+                    <span class="min-w-0 truncate">{{ task.title }}</span>
+                    <time v-if="task.dueDate" :datetime="task.dueDate" :class="{ late: date.isOverdue }">{{ date.label }}</time>
+                    <code v-else>{{ task.identifier }}</code>
+                  </button>
+                </li>
+              </ul>
+              <div v-if="dueRows.length" class="due-list">
+                <h3>截止日期</h3>
+                <ul>
+                  <li v-for="{ task, date } in dueRows" :key="task.id" class="action-row">
+                    <Clock3 class="size-3.5 shrink-0 muted" />
+                    <button type="button" class="action-task" @click="drawerTaskId = task.id">
+                      <span class="min-w-0 truncate">{{ task.title }}</span>
+                      <time :datetime="task.dueDate ?? undefined" :class="{ late: date.isOverdue }">{{ date.label }}</time>
+                    </button>
+                  </li>
+                </ul>
+              </div>
+            </template>
+            <p v-else class="section-empty">暂无进行中任务或截止日期</p>
+          </section>
+        </div>
+
+        <section class="bento-card section-card">
+          <header class="card-title"><Activity class="size-4" /><h2>最近活跃板块</h2></header>
+          <div v-if="recent.length" class="recent-grid">
+            <RouterLink v-for="entry in recent" :key="entry.node.id" class="recent-node" :to="{ name: 'node', params: { nodeId: entry.node.id } }">
+              <div class="recent-heading">
+                <NodeGlyph :value="entry.node.icon" :fallback="graphColorVar(entry.progress?.defaultColorKey)" class="size-4 shrink-0" />
+                <span class="truncate">{{ entry.node.name }}</span>
+                <time v-if="Number.isFinite(entry.date)">{{ dateLabel.format(entry.date) }}</time>
+              </div>
+              <NodeProgressBar v-if="entry.progress" :progress="entry.progress" legend />
+            </RouterLink>
+          </div>
+          <p v-else class="section-empty">暂无活跃板块</p>
+        </section>
+      </template>
+    </section>
+    <TaskDetailDrawer v-if="drawerTaskId && workspaceId" :workspace-id="workspaceId"
+      :task-id="drawerTaskId" :task-order="taskOrder" :nodes="nodes" :statuses="statuses"
+      @close="drawerTaskId = null" @select-task="drawerTaskId = $event" />
   </div>
 </template>
+
+<style scoped>
+.dashboard-shell { min-height: 0; }
+.bento-dashboard { height: 100%; overflow: auto; padding: clamp(12px, 2vw, 28px); display: grid; align-content: start; gap: 14px; }
+.kpi-grid, .action-grid, .subject-grid, .recent-grid { display: grid; gap: 12px; }
+.kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.action-grid, .subject-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.recent-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.bento-card { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 8px; min-width: 0; }
+.kpi-card { padding: 13px 14px 14px; display: grid; align-content: start; gap: 9px; }
+.kpi-card h2, .card-title { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; }
+.kpi-card h2 svg, .card-title svg { color: var(--text-secondary); flex-shrink: 0; }
+.kpi-focus h2 svg, .kpi-focus .kpi-value { color: var(--status-blue); }
+.kpi-review h2 svg, .kpi-review .kpi-value { color: var(--status-yellow); }
+.kpi-value { font-size: 28px; line-height: 1.16; font-weight: 650; font-variant-numeric: tabular-nums; }
+.kpi-value small { font-size: 16px; color: var(--text-muted); font-weight: 500; }
+.kpi-note { display: flex; align-items: center; gap: 6px; color: var(--text-secondary); font-size: 11px; }
+.kpi-note i { width: 6px; height: 6px; border-radius: 3px; background: var(--status-blue); box-shadow: 0 0 8px color-mix(in srgb, var(--status-blue) 45%, transparent); }
+.kpi-review .kpi-note i { background: var(--status-yellow); box-shadow: none; }
+.deadline-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.deadline-grid div { display: grid; gap: 4px; }
+.deadline-grid b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.deadline-grid span, .muted, .card-title > span { color: var(--text-muted); font-size: 11px; }
+.has-overdue { border-color: color-mix(in srgb, var(--wb-error) 45%, var(--border-subtle)); }
+.has-overdue h2 svg, .has-overdue .deadline-grid div:first-child b { color: var(--wb-error); }
+.section-card { padding: 12px 14px; }
+.card-title { margin-bottom: 8px; }
+.card-title > span { margin-inline-start: auto; font-weight: 400; font-variant-numeric: tabular-nums; }
+.subject-grid { gap: 2px 14px; }
+.subject-row { display: grid; grid-template-columns: 16px minmax(60px, 1.4fr) minmax(36px, 1fr) auto 14px; align-items: center; gap: 8px; min-height: 34px; padding-inline: 5px; border-radius: 6px; }
+.subject-row:hover, .action-row:hover, .recent-node:hover { background: var(--bg-surface-hover); }
+.subject-count, .action-task code, time { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.action-row { display: flex; align-items: center; gap: 6px; min-height: 33px; padding-inline: 4px; border-radius: 6px; }
+.action-row > svg { margin-left: 6px; }
+.action-task { display: flex; flex: 1; min-width: 0; justify-content: space-between; align-items: center; gap: 6px; padding: 6px 3px; text-align: left; }
+.action-task > :last-child { flex-shrink: 0; }
+.finish-task { border: 1px solid var(--border-subtle); height: 28px; width: 28px; color: var(--text-muted); }
+.finish-task:hover { color: var(--status-green); background: var(--accent-soft); }
+.late { color: var(--wb-error); background: color-mix(in srgb, var(--wb-error) 13%, transparent); border-radius: 4px; padding: 2px 5px; }
+.due-list { border-top: 1px solid var(--border-subtle); padding-top: 6px; margin-top: 6px; }
+.due-list h3 { color: var(--text-muted); font-size: 11px; margin-left: 10px; }
+.recent-node { padding: 7px 6px; min-width: 0; border-radius: 6px; }
+.recent-heading { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-weight: 550; }
+.recent-heading time { margin-left: auto; flex-shrink: 0; }
+.section-empty, .bento-feedback { padding: 12px 5px; color: var(--text-secondary); }
+@media (max-width: 1050px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 720px) { .action-grid, .subject-grid, .recent-grid { grid-template-columns: minmax(0, 1fr); } }
+</style>
