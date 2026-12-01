@@ -1,0 +1,38 @@
+name: learning-os
+
+x-logging: &rotated-logs
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  backend:
+    image: ghcr.io/han-b1ng/learning-os-backend:${IMAGE_TAG:?release tag required}
+    restart: unless-stopped
+    mem_limit: 768m
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SERVER_PORT: "8080"
+      FLYWAY_ENABLED: "false"
+      DB_URL: ${DB_URL:?runtime database URL required}
+      DB_USERNAME: ${DB_USERNAME:?runtime database role required}
+      DB_PASSWORD: ${DB_PASSWORD:?runtime database password required}
+      DB_POOL_MAX_SIZE: ${DB_POOL_MAX_SIZE:-5}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?HTTPS origin required}
+      OWNER_AUTH_ENABLED: "true"
+      OWNER_AUTH_PASSCODE: ${OWNER_AUTH_PASSCODE:?owner passcode required}
+      OWNER_AUTH_SESSION_SECRET: ${OWNER_AUTH_SESSION_SECRET:?owner signing key required}
+      OWNER_AUTH_COOKIE_SECURE: "true"
+      OWNER_AUTH_TTL_DAYS: ${OWNER_AUTH_TTL_DAYS:-30}
+      OWNER_USER_ID: ${OWNER_USER_ID:?existing workspace owner UUID required}
+      OWNER_EMAIL: ${OWNER_EMAIL:?owner email required}
+      OWNER_DISPLAY_NAME: ${OWNER_DISPLAY_NAME:?owner name required}
+    logging: *rotated-logs
+
+  web:
+    image: ghcr.io/han-b1ng/learning-os-web:${IMAGE_TAG:?release tag required}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${LOOPBACK_PORT:-8089}:80"
+    logging: *rotated-logs

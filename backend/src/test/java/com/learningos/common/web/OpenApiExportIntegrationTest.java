@@ -48,6 +48,9 @@ class OpenApiExportIntegrationTest extends AbstractPostgresIntegrationTest {
         JsonNode paths = root.get("paths");
         assertThat(paths).isNotNull();
         assertThat(paths.has("/api/v1/health")).isTrue();
+        assertThat(paths.has("/api/v1/auth/session")).isTrue();
+        assertThat(paths.has("/api/v1/auth/unlock")).isTrue();
+        assertThat(paths.has("/api/v1/auth/logout")).isTrue();
         assertThat(paths.has("/api/v1/workspaces")).isTrue();
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}")).isTrue();
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/nodes")).isTrue();
