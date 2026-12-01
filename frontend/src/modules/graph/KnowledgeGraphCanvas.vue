@@ -1,18 +1,15 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Graph, type GraphData, type IElementEvent } from '@antv/g6'
-import { Check, Crosshair, Info, LayoutGrid, Maximize2, Minus, Pin, Plus, RotateCcw } from 'lucide-vue-next'
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { routeLocationKey } from 'vue-router'
+import { Graph, type GraphData, type IElementDragEvent, type IElementEvent } from '@antv/g6'
+import { Crosshair, Info, Maximize2, Minus, Pin, Plus, RotateCcw } from 'lucide-vue-next'
 import StatusBadge from '@/components/StatusBadge.vue'
-import { computeRadialTreeLayout } from './layout'
+import GraphControlPanel, { type GraphPreferences } from './GraphControlPanel.vue'
+import { createForceLayout, DEFAULT_FORCES } from './forceLayout'
+import { computeRadialTreeLayout, type NodePosition } from './layout'
 import {
-  computeGraphLenses,
-  extractSubtreeModel,
-  formatCompletionRate,
-  GRAPH_SEMANTIC_DISCLAIMER,
-  GRAPH_STATUS_META,
-  GRAPH_STATUS_ORDER,
-  type AdapterGraphNode,
-  type KnowledgeGraphModel,
+  computeGraphLenses, getSubtreeIds, GRAPH_SEMANTIC_DISCLAIMER, GRAPH_STATUS_META, GRAPH_STATUS_ORDER,
+  type AdapterGraphNode, type KnowledgeGraphModel,
 } from './semantics'
 
 export interface GraphRenderMetrics {
@@ -22,630 +19,739 @@ export interface GraphRenderMetrics {
   fps: number
 }
 
-const props = withDefaults(
-  defineProps<{
-    model: KnowledgeGraphModel
-    selectedNodeId?: string | null
-    focusedNodeId?: string | null
-    theme: 'light' | 'dark'
-    showLegend?: boolean
-    blockedNodeIds?: ReadonlySet<string>
-    enablePin?: boolean
-  }>(),
-  {
-    selectedNodeId: null,
-    focusedNodeId: null,
-    showLegend: true,
-    blockedNodeIds: () => new Set<string>(),
-    enablePin: false,
-  },
-)
-
-const emit = defineEmits<{
-  (e: 'select-node', nodeId: string): void
-  (e: 'focus-node', nodeId: string | null): void
-  (e: 'render-metrics', metrics: GraphRenderMetrics): void
-  (e: 'pin-node', payload: { nodeId: string; x: number; y: number }): void
-}>()
-
-const containerRef = ref<HTMLDivElement | null>(null)
-const hoveredNode = ref<AdapterGraphNode | null>(null)
-const legendOpen = ref(false)
-const displayMenuOpen = ref(false)
-const firstRenderMs = ref<number>(0)
-const currentFps = ref<number>(60)
-
-// Display & Lens Controls (aligned with Overlay_GraphDisplay.png)
-const showNodeLabels = ref(true)
-const showEdges = ref(true)
-const showLegendBar = ref(props.showLegend)
-const highlightIslands = ref(false)
-const highlightBottlenecks = ref(false)
-const lodCompact = ref(false)
-
-let graphInstance: Graph | null = null
-let resizeObserver: ResizeObserver | null = null
-let fpsRafId: number | null = null
-let renderGeneration = 0
-
-const activeModel = computed<KnowledgeGraphModel>(() =>
-  extractSubtreeModel(props.model, props.focusedNodeId),
-)
-
-const lensAnalysis = computed(() => computeGraphLenses(activeModel.value, props.blockedNodeIds))
-const anyLensActive = computed(() => highlightIslands.value || highlightBottlenecks.value)
-
-const nodeLookup = computed(() => {
-  const map = new Map<string, AdapterGraphNode>()
-  for (const node of activeModel.value.nodes) {
-    map.set(node.id, node)
-  }
-  return map
+const props = withDefaults(defineProps<{
+  model: KnowledgeGraphModel
+  selectedNodeId?: string | null
+  focusedNodeId?: string | null
+  theme: 'light' | 'dark'
+  showLegend?: boolean
+  blockedNodeIds?: ReadonlySet<string>
+  enablePin?: boolean
+  pinBusy?: boolean
+}>(), {
+  selectedNodeId: null,
+  focusedNodeId: null,
+  showLegend: true,
+  blockedNodeIds: () => new Set<string>(),
+  enablePin: false,
+  pinBusy: false,
 })
 
-function isLensMatched(nodeId: string): boolean {
-  if (!anyLensActive.value) return true
-  return (
-    (highlightIslands.value && lensAnalysis.value.islandNodeIds.has(nodeId)) ||
-    (highlightBottlenecks.value && lensAnalysis.value.bottleneckNodeIds.has(nodeId))
-  )
+const emit = defineEmits<{
+  'select-node': [id: string]
+  'focus-node': [id: string | null]
+  'pin-node': [position: { nodeId: string; x: number; y: number }]
+  'render-metrics': [metrics: GraphRenderMetrics]
+}>()
+
+const storageKey = 'learning-os.graph.preferences.v1'
+const benchmark = inject(routeLocationKey, null)?.name === 'graph-benchmark'
+const defaults: GraphPreferences = {
+  ...DEFAULT_FORCES, layout: 'force', showLinks: true, showRoot: true, showLabels: true,
+  showLegend: props.showLegend, islands: false, bottlenecks: false, pinOnDrag: false,
+  nodeScale: 1, edgeWidth: 1,
 }
 
-function buildG6Data(model: KnowledgeGraphModel): GraphData {
-  const positions = computeRadialTreeLayout(model)
-  const isDark = props.theme === 'dark'
-  const denseGraph = model.nodes.length >= 300
-  const labelColor = isDark ? '#e2e8f0' : '#1e293b'
-  const edgeColor = isDark ? '#303238' : '#c9ccd3'
-  const linkEdgeColor = isDark ? '#6e7687' : '#7b8599'
-  const rootFill = isDark ? '#2a2c31' : '#3a3d43'
-  const rootStroke = isDark ? '#a0a8b8' : '#515c70'
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 
-  const nodes: NonNullable<GraphData['nodes']> = model.nodes.map((node) => {
-    const pos = positions.get(node.id) ?? { x: 0, y: 0 }
-    const palette = GRAPH_STATUS_META[node.colorKey][isDark ? 'dark' : 'light']
+function loadPreferences(): GraphPreferences {
+  if (!props.enablePin) return defaults
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) ?? '{}') as Partial<GraphPreferences> | null
+    if (!saved) return defaults
+    const settings = { ...defaults }
+    const toggles = ['showLinks', 'showRoot', 'showLabels', 'showLegend', 'islands', 'bottlenecks', 'pinOnDrag'] as const
+    for (const key of toggles) {
+      const value = saved[key]
+      if (typeof value === 'boolean') settings[key] = value
+    }
+    const limits = {
+      nodeScale: [0.5, 1.6], edgeWidth: [0.4, 2.5], repulsion: [0.15, 3],
+      linkDistance: [45, 240], gravity: [0, 3],
+    } as const
+    for (const key of Object.keys(limits) as (keyof typeof limits)[]) {
+      const value = saved[key]
+      if (typeof value === 'number' && Number.isFinite(value)) settings[key] = clamp(value, limits[key][0], limits[key][1])
+    }
+    if (saved.layout === 'radial') settings.layout = 'radial'
+    return settings
+  } catch {
+    return defaults
+  }
+}
+
+const settings = ref(loadPreferences())
+const containerRef = ref<HTMLDivElement | null>(null)
+const hoverId = ref<string | null>(null)
+const legendOpen = ref(false)
+const search = ref('')
+const failed = ref(false)
+const zoom = ref(1)
+
+const lens = computed(() => computeGraphLenses(props.model, props.blockedNodeIds))
+const visible = computed<KnowledgeGraphModel>(() => {
+  const { showRoot, showLinks } = settings.value
+  const { nodes, edges, rootId } = props.model
+  return {
+    ...props.model,
+    nodes: showRoot ? nodes : nodes.filter((node) => node.id !== rootId),
+    edges: edges.filter(({ kind, source, target }) =>
+      (showLinks || kind !== 'link') && (showRoot || (source !== rootId && target !== rootId)),
+    ),
+  }
+})
+const nodeLookup = computed(() => new Map(visible.value.nodes.map((node) => [node.id, node])))
+const hoveredNode = computed(() => nodeLookup.value.get(hoverId.value ?? ''))
+const focusedIds = computed(() =>
+  props.focusedNodeId && nodeLookup.value.has(props.focusedNodeId)
+    ? getSubtreeIds(props.model, props.focusedNodeId)
+    : null,
+)
+const neighbors = computed(() => {
+  const nodes = new Set<string>()
+  const edges = new Set<string>()
+  if (hoverId.value) {
+    nodes.add(hoverId.value)
+    for (const edge of visible.value.edges) {
+      if (edge.source === hoverId.value || edge.target === hoverId.value) {
+        nodes.add(edge.source)
+        nodes.add(edge.target)
+        edges.add(edge.id)
+      }
+    }
+  }
+  return { nodes, edges }
+})
+const query = computed(() => search.value.trim().toLocaleLowerCase())
+const matches = computed(() => {
+  if (!query.value) return []
+  const result = visible.value.nodes.filter((node) =>
+    !node.isRoot && node.label.toLocaleLowerCase().includes(query.value),
+  )
+  return result.sort((a, b) => Number(b.label.toLocaleLowerCase().startsWith(query.value))
+    - Number(a.label.toLocaleLowerCase().startsWith(query.value)))
+})
+const matchIds = computed(() => new Set(matches.value.map((node) => node.id)))
+const hoveredCounts = computed(() => {
+  const node = hoveredNode.value
+  return node ? [
+    { label: '完成', count: node.doneCount },
+    { label: '进行', count: node.inProgressCount },
+    { label: '验收', count: node.reviewCount },
+    { label: '待办', count: node.todoCount },
+    { label: '待整理', count: node.backlogCount },
+  ] : []
+})
+
+let graph: Graph | null = null
+let observer: ResizeObserver | undefined
+let simulation: ReturnType<typeof createForceLayout> | undefined
+let radial = new Map<string, NodePosition>()
+let drag: { id: string; origin: NodePosition; position: NodePosition; moved: boolean } | null = null
+let animationFrame = 0
+let fpsFrame = 0
+let start = 0
+let firstRenderMs = 0
+let firstMetricsPending = true
+let ready = false
+let updating = false
+let topologyDirty = true
+let visualDirty = true
+let positionsDirty = true
+let initialFraming = true
+let needsFraming = true
+let lastFrame = 0
+let lastDragEnd = -Infinity
+let cameraRevision = 0
+let reduceMotion = false
+const opacity = new Map<string, number>()
+const edgeOpacity = new Map<string, number>()
+const paintedPositions = new Map<string, NodePosition>()
+const pinned = (node: AdapterGraphNode) => Number.isFinite(node.pinnedX) && Number.isFinite(node.pinnedY)
+
+function reflow(keepPositions: boolean, topologyChanged: boolean) {
+  const model = visible.value
+  if (settings.value.layout === 'force') {
+    // Keep deterministic radial seeds even when the root has been removed from physics.
+    simulation = createForceLayout(props.model, model, keepPositions ? simulation?.positions : undefined)
+  } else {
+    radial = radialPositions()
+  }
+  if (topologyChanged) {
+    topologyDirty = true
+    opacity.clear()
+    edgeOpacity.clear()
+  }
+  positionsDirty = true
+  queueFrame()
+}
+
+function radialPositions() {
+  const result = computeRadialTreeLayout(props.model)
+  if (!settings.value.showRoot) result.delete(props.model.rootId)
+  return result
+}
+
+function positions(): ReadonlyMap<string, NodePosition> {
+  return settings.value.layout === 'force' ? simulation?.positions ?? radial : radial
+}
+
+function nodeScale(node: AdapterGraphNode): number {
+  return node.radius * settings.value.nodeScale * 0.64
+}
+
+function labelOpacity(node: AdapterGraphNode, emphasized: boolean): number {
+  if (!settings.value.showLabels) return 0
+  if (emphasized || node.depth <= 1) return 1
+  const dense = visible.value.nodes.length >= 300
+  const threshold = 0.37 + (dense ? 0.20 : 0) + Math.min(node.depth - 2, 5) * 0.15
+  const value = clamp((zoom.value - threshold) / 0.32, 0, 1)
+  return value * value * (3 - 2 * value)
+}
+
+function advanceOpacity(values: Map<string, number>, id: string, target: number, fade: boolean) {
+  const before = values.get(id) ?? target
+  const huge = visible.value.nodes.length >= 1000
+  const next = !fade || reduceMotion || Math.abs(before - target) < (huge ? 0.09 : 0.02)
+    ? target : before + (target - before) * (huge ? 0.65 : 0.35)
+  values.set(id, next)
+  if (next !== target) visualDirty = true
+  return next
+}
+
+function graphData(fade: boolean): GraphData {
+  const model = visible.value
+  const current = positions()
+  const dark = props.theme === 'dark'
+  const hasLens = settings.value.islands || settings.value.bottlenecks
+  const nodeDimming = new Map<string, number>()
+  const nodes = model.nodes.map((node) => {
+    const point = current.get(node.id) ?? { x: 0, y: 0 }
+    const palette = GRAPH_STATUS_META[node.colorKey][props.theme]
+    const isHover = hoverId.value === node.id
     const isSelected = props.selectedNodeId === node.id
-    const isPinned = !node.isRoot && typeof node.pinnedX === 'number' && typeof node.pinnedY === 'number'
-    const matchedLens = node.isRoot ? !anyLensActive.value : isLensMatched(node.id)
-    const isBottleneck = highlightBottlenecks.value && lensAnalysis.value.bottleneckNodeIds.has(node.id)
-    const isIsland = highlightIslands.value && lensAnalysis.value.islandNodeIds.has(node.id)
-
-    const allowLabel =
-      showNodeLabels.value &&
-      (node.isRoot ||
-        isSelected ||
-        (anyLensActive.value && matchedLens) ||
-        (!lodCompact.value && (!denseGraph || node.depth <= (model.nodes.length >= 1000 ? 1 : 2))))
-
-    const displayLabel =
-      node.label.length > 22 ? `${node.label.slice(0, 20)}…` : node.label
-
-    const strokeColor = isSelected
-      ? isDark
-        ? '#ffffff'
-        : '#0f172a'
-      : isBottleneck
-        ? isDark
-          ? '#edc780'
-          : '#d97706'
-        : isIsland
-          ? isDark
-            ? '#85aef9'
-            : '#2563eb'
-          : node.isRoot
-            ? rootStroke
-            : palette.stroke
-
+    const isFocus = props.focusedNodeId === node.id
+    const isMatch = matchIds.value.has(node.id)
+    const isIsland = settings.value.islands && lens.value.islandNodeIds.has(node.id)
+    const isBottleneck = settings.value.bottlenecks && lens.value.bottleneckNodeIds.has(node.id)
+    const emphasized = isHover || isSelected || isFocus || isMatch
+    let target = 1
+    if (hoverId.value) target = neighbors.value.nodes.has(node.id) ? 1 : 0.17
+    else if (!emphasized) {
+      if (focusedIds.value && !focusedIds.value.has(node.id)) target = 0.22
+      if (query.value || (hasLens && !isIsland && !isBottleneck)) target = Math.min(target, 0.25)
+    }
+    const alpha = advanceOpacity(opacity, node.id, target, fade)
+    nodeDimming.set(node.id, alpha)
+    const label = labelOpacity(node, emphasized || (hoverId.value !== null && neighbors.value.nodes.has(node.id) && node.depth > 1))
+    const glow = isHover || isSelected || isFocus || isMatch
+    const stroke = isBottleneck || isIsland || glow ? (dark ? '#eef1fc' : '#25283c') : palette.stroke
     return {
       id: node.id,
-      data: {
-        label: node.label,
-        colorKey: node.colorKey,
-        isRoot: node.isRoot,
-        isPinned,
-      },
       style: {
-        x: pos.x,
-        y: pos.y,
-        size: node.radius * 2,
-        fill: node.isRoot ? rootFill : palette.fill,
-        stroke: strokeColor,
-        lineWidth: isSelected || isBottleneck || isIsland ? 3 : isPinned ? 2.5 : node.isRoot ? 2.5 : 1.5,
-        opacity: anyLensActive.value && !matchedLens && !isSelected ? 0.22 : 1,
-        cursor: 'pointer',
-        labelText: allowLabel
-          ? node.isRoot
-            ? displayLabel
-            : `${isPinned ? '📌 ' : `${GRAPH_STATUS_META[node.colorKey].symbol} `}${displayLabel}`
-          : '',
-        labelFill: labelColor,
-        labelFontSize: node.isRoot ? 13 : denseGraph ? 10 : 11,
-        labelFontWeight: node.isRoot || isSelected || (anyLensActive.value && matchedLens) ? 600 : 400,
-        labelPlacement: 'bottom',
-        labelOffsetY: 5,
-        labelBackground: !denseGraph || node.isRoot || isSelected,
-        labelBackgroundFill: isDark ? 'rgba(14, 16, 20, 0.78)' : 'rgba(248, 249, 251, 0.85)',
-        labelBackgroundRadius: 4,
-        labelPadding: [1, 4, 1, 4],
+        x: point.x, y: point.y, size: nodeScale(node) * 2,
+        fill: palette.fill, fillOpacity: 0.86 * alpha,
+        stroke, strokeOpacity: alpha, lineWidth: pinned(node) || glow || isIsland || isBottleneck ? 1.7 : 0.8,
+        lineDash: isIsland ? [2, 2] : undefined,
+        halo: glow, haloStroke: palette.fill, haloLineWidth: 10, haloStrokeOpacity: 0.24 * alpha,
+        shadowColor: glow ? palette.fill : 'transparent', shadowBlur: glow ? 12 : 0,
+        cursor: node.isRoot ? 'default' as const : 'grab' as const,
+        label: label > 0.01 && alpha > 0.20,
+        labelText: node.label.length > 32 ? `${node.label.slice(0, 30)}…` : node.label,
+        labelPlacement: 'bottom' as const, labelOffsetY: 3, labelBackground: false,
+        labelFill: dark ? '#e9edf7' : '#262c42', labelOpacity: label * alpha,
+        labelFontSize: node.depth <= 1 ? 13 : 11,
+        labelFontFamily: 'system-ui, sans-serif', labelFontWeight: node.depth <= 1 || glow ? 600 : 400,
       },
     }
   })
-
-  const edges = showEdges.value
-    ? model.edges
-        .filter((edge) => !(edge.kind === 'link' && lodCompact.value))
-        .map((edge) => {
-          const isLink = edge.kind === 'link'
-          const dimmed =
-            anyLensActive.value && !isLensMatched(edge.source) && !isLensMatched(edge.target)
-          return {
-            id: edge.id,
-            source: edge.source,
-            target: edge.target,
-            style: {
-              stroke: isLink ? linkEdgeColor : edgeColor,
-              lineWidth: isLink ? 1.35 : denseGraph ? 0.8 : 1.25,
-              lineDash: isLink ? [5, 4] : undefined,
-              opacity: dimmed ? 0.12 : denseGraph ? 0.55 : isLink ? 0.9 : 0.85,
-            },
-          }
-        })
-    : []
-
+  const edges = model.edges.map((edge) => {
+    const cross = edge.kind === 'link'
+    const isLit = neighbors.value.edges.has(edge.id)
+    const normalAlpha = Math.min(nodeDimming.get(edge.source) ?? 1, nodeDimming.get(edge.target) ?? 1)
+    const emphasis = advanceOpacity(edgeOpacity, edge.id, hoverId.value ? (isLit ? 1 : 0.18) : normalAlpha, fade)
+    return {
+      id: edge.id, source: edge.source, target: edge.target,
+      style: {
+        stroke: dark ? (cross ? '#9ca9d6' : '#b0b8d1') : (cross ? '#4d5b89' : '#525b70'),
+        strokeOpacity: (cross ? 0.56 : 0.42) * emphasis + (isLit ? 0.33 * emphasis : 0),
+        lineWidth: settings.value.edgeWidth * (0.8 + (isLit ? 0.85 * emphasis : 0)),
+        lineDash: cross ? [4, 5] : undefined,
+        pointerEvents: 'none' as const,
+      },
+    }
+  })
   return { nodes, edges }
 }
 
-function startFpsMonitor() {
-  if (typeof window === 'undefined' || fpsRafId !== null) return
-  let frames = 0
-  let lastTick = performance.now()
-
-  const tick = (now: number) => {
-    frames++
-    const elapsed = now - lastTick
-    if (elapsed >= 500) {
-      currentFps.value = Math.min(120, Math.round((frames * 1000) / elapsed))
-      frames = 0
-      lastTick = now
-      emit('render-metrics', {
-        firstRenderMs: firstRenderMs.value,
-        nodeCount: activeModel.value.nodes.length,
-        edgeCount: activeModel.value.edges.length,
-        fps: currentFps.value,
-      })
-    }
-    fpsRafId = window.requestAnimationFrame(tick)
-  }
-
-  fpsRafId = window.requestAnimationFrame(tick)
+function recordPositions() {
+  paintedPositions.clear()
+  for (const [id, { x, y }] of positions()) paintedPositions.set(id, { x, y })
 }
 
-function stopFpsMonitor() {
-  if (fpsRafId !== null && typeof window !== 'undefined') {
-    window.cancelAnimationFrame(fpsRafId)
-    fpsRafId = null
+function positionUpdates(dense: boolean) {
+  const threshold = dense ? 0.15 : 0.01
+  const changed = []
+  for (const [id, { x, y }] of positions()) {
+    const before = paintedPositions.get(id)
+    if (before && Math.abs(before.x - x) < threshold && Math.abs(before.y - y) < threshold) continue
+    paintedPositions.set(id, { x, y })
+    changed.push({ id, style: { x, y } })
   }
+  return changed
 }
 
-async function renderGraph() {
-  const container = containerRef.value
-  if (!container) return
+function queueFrame() {
+  if (ready && !updating && !animationFrame) animationFrame = requestAnimationFrame(drawFrame)
+}
 
-  const gen = ++renderGeneration
-  const model = activeModel.value
-  const width = Math.max(320, container.clientWidth)
-  const height = Math.max(320, container.clientHeight)
-  const data = buildG6Data(model)
-
-  const startTime = performance.now()
-
-  if (graphInstance && !graphInstance.destroyed) {
-    graphInstance.destroy()
-    graphInstance = null
+async function frameNodes(ids: Iterable<string>, mode: 'all' | 'focus' | 'search', animate: boolean) {
+  const currentGraph = graph
+  const host = containerRef.value
+  if (!currentGraph || !ready || !host) return
+  const revision = ++cameraRevision
+  const coords = positions()
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
+  for (const id of ids) {
+    const point = coords.get(id)
+    const node = nodeLookup.value.get(id)
+    if (!point || !node) continue
+    const padding = nodeScale(node) + 6
+    left = Math.min(left, point.x - padding)
+    right = Math.max(right, point.x + padding)
+    top = Math.min(top, point.y - padding)
+    bottom = Math.max(bottom, point.y + padding)
   }
+  if (!Number.isFinite(left)) return
+  const width = host.clientWidth
+  const height = host.clientHeight
+  const fit = Math.min((width - 100) / (right - left), (height - 100) / (bottom - top))
+  const currentZoom = currentGraph.getZoom()
+  const next = mode === 'search' ? currentZoom : clamp(fit, 0.08, mode === 'focus' ? 2.1 : 1)
+  const center: [number, number] = [(left + right) / 2, (top + bottom) / 2]
+  const origin = currentGraph.getViewportByCanvas(center)
+  if (Math.abs(next - currentZoom) > 0.001) await currentGraph.zoomTo(next, false, origin)
+  if (currentGraph.destroyed || revision !== cameraRevision) return
+  const [x, y] = currentGraph.getViewportByCanvas(center)
+  await currentGraph.translateBy([width / 2 - x, height / 2 - y], animate && !reduceMotion ? { duration: 210 } : false)
+}
 
-  const graph = new Graph({
-    container,
-    width,
-    height,
-    autoFit: { type: 'view', options: { when: 'overflow' } },
-    padding: 40,
-    animation: false,
-    zoomRange: [0.08, 4],
-    data,
-    behaviors: ['drag-canvas', 'zoom-canvas', 'drag-element'],
-  })
+function resetView() {
+  needsFraming = false
+  initialFraming = false
+  const ids = focusedIds.value
+  return frameNodes(ids ?? nodeLookup.value.keys(), ids ? 'focus' : 'all', true)
+}
 
-  graph.on('node:click', (event: IElementEvent) => {
-    const targetId = event.target?.id
-    if (typeof targetId !== 'string') return
-    const node = nodeLookup.value.get(targetId)
-    if (!node || node.isRoot) return
-    emit('select-node', node.id)
-  })
+function locate(id: string) {
+  needsFraming = false
+  initialFraming = false
+  void frameNodes([id], 'search', true)
+}
 
-  graph.on('node:dblclick', (event: IElementEvent) => {
-    const targetId = event.target?.id
-    if (typeof targetId !== 'string') return
-    const node = nodeLookup.value.get(targetId)
-    if (!node) return
-    emit('focus-node', node.isRoot ? null : node.id)
-  })
+function selectMatch(id: string) {
+  locate(id)
+  emit('select-node', id)
+}
 
-  graph.on('node:pointerenter', (event: IElementEvent) => {
-    const targetId = event.target?.id
-    if (typeof targetId !== 'string') return
-    hoveredNode.value = nodeLookup.value.get(targetId) ?? null
-  })
-
-  graph.on('node:pointerleave', () => {
-    hoveredNode.value = null
-  })
-
-  if (props.enablePin) {
-    graph.on('node:dragend', (event: IElementEvent) => {
-      const targetId = event.target?.id
-      if (typeof targetId !== 'string') return
-      const node = nodeLookup.value.get(targetId)
-      if (!node || node.isRoot) return
-      const pos = graph.getElementPosition(targetId)
-      if (Array.isArray(pos) && pos.length >= 2 && Number.isFinite(pos[0]) && Number.isFinite(pos[1])) {
-        emit('pin-node', {
-          nodeId: targetId,
-          x: Math.round(pos[0] * 10) / 10,
-          y: Math.round(pos[1] * 10) / 10,
-        })
-      }
-    })
-  }
-
-  graph.on('aftertransform', () => {
-    if (graph.destroyed || graphInstance !== graph) return
-    try {
-      const zoom = graph.getZoom()
-      if (!Number.isFinite(zoom)) return
-      const shouldCompact = zoom < 0.55
-      if (shouldCompact !== lodCompact.value) {
-        lodCompact.value = shouldCompact
-      }
-    } catch {
-      // Ignore transient transform events before viewport initialization
-    }
-  })
-
-  graphInstance = graph
-  await graph.render()
-
-  if (gen !== renderGeneration) return
-
-  const elapsed = Math.round((performance.now() - startTime) * 10) / 10
-  firstRenderMs.value = elapsed
-
+function sendMetrics(fps: number) {
   emit('render-metrics', {
-    firstRenderMs: elapsed,
-    nodeCount: model.nodes.length,
-    edgeCount: model.edges.length,
-    fps: currentFps.value,
+    firstRenderMs, nodeCount: visible.value.nodes.length, edgeCount: visible.value.edges.length, fps,
   })
 }
 
-async function resetView() {
-  if (!graphInstance || graphInstance.destroyed) return
-  const graph = graphInstance
-  lodCompact.value = false
-  await graph.zoomTo(1, false)
-  if (!graph.destroyed) await graph.fitView({ when: 'overflow' }, false)
+async function drawFrame(now: number) {
+  animationFrame = 0
+  const currentGraph = graph
+  if (!currentGraph || !ready) return
+  const dense = visible.value.nodes.length >= 300
+  // Run fewer paints on large layouts. Physics is cheap enough to advance multiple ticks per paint.
+  if (dense && !drag && !topologyDirty && simulation?.active && now - lastFrame < 31) {
+    queueFrame()
+    return
+  }
+  lastFrame = now
+  updating = true
+  try {
+    const advance = settings.value.layout === 'force' && simulation?.active
+    if (advance && simulation) {
+      const settleTicks = visible.value.nodes.length >= 1000 ? 15 : 8
+      const ticks = reduceMotion && !drag ? 90 : dense ? (drag ? 2 : settleTicks) : 1
+      for (let i = 0; i < ticks && simulation.active; i++) {
+        simulation.step(settings.value, settings.value.nodeScale * 0.64)
+      }
+      positionsDirty = true
+    }
+    const replaced = topologyDirty
+    if (topologyDirty || visualDirty) {
+      topologyDirty = visualDirty = positionsDirty = false
+      const data = graphData(!replaced)
+      if (replaced) currentGraph.setData(data)
+      else {
+        currentGraph.updateNodeData(data.nodes ?? [])
+        currentGraph.updateEdgeData(data.edges ?? [])
+      }
+      recordPositions()
+      await currentGraph.draw()
+    } else if (positionsDirty) {
+      positionsDirty = false
+      const changed = positionUpdates(dense && simulation?.active === true)
+      if (changed.length) {
+        currentGraph.updateNodeData(changed)
+        await currentGraph.draw()
+      }
+    }
+    if (currentGraph.destroyed) return
+    if (needsFraming || (advance && !simulation?.active && initialFraming)) {
+      needsFraming = false
+      if (!simulation?.active || settings.value.layout === 'radial') initialFraming = false
+      const ids = focusedIds.value
+      await frameNodes(ids ?? nodeLookup.value.keys(), ids ? 'focus' : 'all', false)
+    }
+    if (firstMetricsPending && !topologyDirty) {
+      firstMetricsPending = false
+      firstRenderMs = Math.round((performance.now() - start) * 10) / 10
+      sendMetrics(0)
+    }
+  } catch (error) {
+    if (!currentGraph.destroyed) {
+      console.error('Graph draw failed', error)
+      failed.value = true
+      ready = false
+    }
+  } finally {
+    updating = false
+    if (topologyDirty || positionsDirty || visualDirty || needsFraming ||
+      (settings.value.layout === 'force' && simulation?.active)) queueFrame()
+  }
+}
+
+function getNodePosition(id: string): NodePosition | null {
+  const pos = positions().get(id)
+  return pos ? { x: Math.round(pos.x * 10) / 10, y: Math.round(pos.y * 10) / 10 } : null
+}
+
+function finishDrag(event?: IElementDragEvent) {
+  if (!drag) return
+  const { id, moved, position, origin } = drag
+  drag = null
+  const node = nodeLookup.value.get(id)
+  const shouldPin = moved && event && props.enablePin && !props.pinBusy && node &&
+    (pinned(node) || settings.value.pinOnDrag || event.shiftKey)
+  if (settings.value.layout === 'force') simulation?.release()
+  else radial.set(id, origin)
+  if (moved) lastDragEnd = performance.now()
+  if (shouldPin) {
+    emit('pin-node', { nodeId: id, x: Math.round(position.x * 10) / 10, y: Math.round(position.y * 10) / 10 })
+  }
+  invalidate()
+}
+
+function invalidate() {
+  visualDirty = true
+  queueFrame()
 }
 
 async function zoomBy(ratio: number) {
-  if (!graphInstance || graphInstance.destroyed) return
-  const currentZoom = graphInstance.getZoom()
-  const nextZoom = Math.max(0.1, Math.min(4, currentZoom * ratio))
-  await graphInstance.zoomTo(nextZoom)
-  lodCompact.value = nextZoom < 0.55
+  if (!graph || !ready) return
+  initialFraming = needsFraming = false
+  await graph.zoomTo(clamp(graph.getZoom() * ratio, 0.08, 4), false)
 }
 
-function getNodePosition(nodeId: string): { x: number; y: number } | null {
-  if (graphInstance && !graphInstance.destroyed) {
-    const pos = graphInstance.getElementPosition(nodeId)
-    if (Array.isArray(pos) && pos.length >= 2 && Number.isFinite(pos[0]) && Number.isFinite(pos[1])) {
-      return { x: Math.round(pos[0] * 10) / 10, y: Math.round(pos[1] * 10) / 10 }
+function panBy(x: number, y: number) {
+  if (!graph || !ready) return
+  cancelInitialFraming()
+  void graph.translateBy([x, y], false)
+}
+
+function evolve() {
+  if (settings.value.layout !== 'force') return
+  finishDrag()
+  needsFraming = initialFraming = true
+  reflow(false, false)
+}
+
+function monitorBenchmark() {
+  if (!benchmark) return
+  let frames = 0
+  let since = performance.now()
+  function count(now: number) {
+    frames++
+    if (now - since >= 600) {
+      if (ready && !firstMetricsPending) sendMetrics(Math.round(frames * 1000 / (now - since)))
+      frames = 0
+      since = now
+    }
+    fpsFrame = requestAnimationFrame(count)
+  }
+  fpsFrame = requestAnimationFrame(count)
+}
+
+async function mountGraph() {
+  const host = containerRef.value
+  if (!host) return
+  failed.value = false
+  ready = false
+  graph?.destroy()
+  const currentGraph = new Graph({
+    container: host, width: Math.max(1, host.clientWidth), height: Math.max(1, host.clientHeight),
+    animation: false, zoomRange: [0.08, 4], behaviors: ['drag-canvas', 'zoom-canvas'],
+  })
+  graph = currentGraph
+  start = performance.now()
+  reflow(false, true)
+
+  currentGraph.on('node:click', (event: IElementEvent) => {
+    const node = nodeLookup.value.get(event.target.id)
+    if (node && !node.isRoot && performance.now() - lastDragEnd > 180) emit('select-node', node.id)
+  })
+  currentGraph.on('node:dblclick', (event: IElementEvent) => {
+    const node = nodeLookup.value.get(event.target.id)
+    if (node) emit('focus-node', node.isRoot ? null : node.id)
+  })
+  currentGraph.on('node:pointerenter', (event: IElementEvent) => {
+    if (!drag) hoverId.value = event.target.id
+  })
+  currentGraph.on('node:pointerleave', (event: IElementEvent) => {
+    if (hoverId.value === event.target.id && !drag) hoverId.value = null
+  })
+  currentGraph.on('node:dragstart', (event: IElementDragEvent) => {
+    const node = nodeLookup.value.get(event.target.id)
+    const pos = node && getNodePosition(node.id)
+    if (!node || node.isRoot || !pos) return
+    initialFraming = needsFraming = false
+    drag = { id: node.id, origin: pos, position: { ...pos }, moved: false }
+  })
+  currentGraph.on('node:drag', (event: IElementDragEvent) => {
+    if (!drag) return
+    const position = drag.position
+    position.x += event.dx / currentGraph.getZoom()
+    position.y += event.dy / currentGraph.getZoom()
+    drag.moved = true
+    if (settings.value.layout === 'force') simulation?.drag(drag.id, position)
+    else radial.set(drag.id, { ...position })
+    positionsDirty = true
+    queueFrame()
+  })
+  currentGraph.on('node:dragend', (event: IElementDragEvent) => {
+    finishDrag(event)
+    hoverId.value = null
+  })
+  currentGraph.on('canvas:dragstart', () => { initialFraming = needsFraming = false })
+  host.addEventListener('wheel', cancelInitialFraming, { passive: true })
+  currentGraph.on('aftertransform', () => {
+    if (!ready || currentGraph.destroyed || graph !== currentGraph) return
+    zoom.value = currentGraph.getZoom()
+  })
+
+  try {
+    currentGraph.setData(graphData(false))
+    recordPositions()
+    topologyDirty = visualDirty = positionsDirty = false
+    await currentGraph.render()
+    if (currentGraph.destroyed) return
+    ready = true
+    needsFraming = initialFraming = true
+    firstMetricsPending = true
+    queueFrame()
+  } catch (error) {
+    if (!currentGraph.destroyed) {
+      console.error('Graph initialization failed', error)
+      failed.value = true
     }
   }
-  const fallback = computeRadialTreeLayout(activeModel.value).get(nodeId)
-  return fallback ? { x: fallback.x, y: fallback.y } : null
 }
 
-defineExpose({
-  resetView,
-  zoomIn: () => zoomBy(1.25),
-  zoomOut: () => zoomBy(0.8),
-  getNodePosition,
+watch(settings, (value) => {
+  if (props.enablePin) {
+    try { localStorage.setItem(storageKey, JSON.stringify(value)) } catch { /* Settings still work in memory. */ }
+  }
 })
+watch([() => settings.value.layout, () => settings.value.showRoot, () => settings.value.showLinks], (next, prev) => {
+  finishDrag()
+  if (next[0] !== prev[0]) needsFraming = initialFraming = true
+  if (hoverId.value && !nodeLookup.value.has(hoverId.value)) hoverId.value = null
+  reflow(next[0] === prev[0], true)
+})
+watch(() => props.model, (next, prev) => {
+  const changed = next.rootId !== prev.rootId || next.nodes.length !== prev.nodes.length ||
+    next.edges.length !== prev.edges.length || next.edges.some((edge, index) => {
+      const before = prev.edges[index]
+      return !before || edge.id !== before.id || edge.source !== before.source || edge.target !== before.target
+    }) || next.nodes.some((node, index) => node.id !== prev.nodes[index]?.id)
+  if (changed) {
+    finishDrag()
+    hoverId.value = null
+    if (benchmark || next.rootId !== prev.rootId) {
+      needsFraming = initialFraming = firstMetricsPending = true
+      start = performance.now()
+      search.value = ''
+    }
+    reflow(!benchmark && next.rootId === prev.rootId, true)
+  } else {
+    if (settings.value.layout === 'radial') radial = radialPositions()
+    const before = new Map(prev.nodes.map((node) => [node.id, node]))
+    for (const node of next.nodes) {
+      const old = before.get(node.id)
+      if (node.pinnedX === old?.pinnedX && node.pinnedY === old?.pinnedY) continue
+      simulation?.setAnchor(node.id, pinned(node) ? { x: node.pinnedX!, y: node.pinnedY! } : null)
+      simulation?.warm(0.7)
+    }
+    invalidate()
+  }
+})
+watch([() => settings.value.repulsion, () => settings.value.linkDistance, () => settings.value.gravity, () => settings.value.nodeScale], () => {
+  if (settings.value.layout === 'force') simulation?.warm()
+  invalidate()
+})
+watch(() => [props.selectedNodeId, props.theme, lens.value, settings.value, zoom.value, hoverId.value, query.value], invalidate)
+watch(() => props.focusedNodeId, () => {
+  invalidate()
+  if (ready) void resetView()
+})
+watch(query, (_query, _prior, cleanup) => {
+  const timer = window.setTimeout(() => {
+    const first = matches.value[0]
+    if (first) locate(first.id)
+  }, 150)
+  cleanup(() => window.clearTimeout(timer))
+})
+
+defineExpose({ getNodePosition, resetView, zoomIn: () => zoomBy(1.25), zoomOut: () => zoomBy(0.8) })
+
+function cancelDrag() { finishDrag() }
+function cancelInitialFraming() { initialFraming = needsFraming = false }
 
 onMounted(() => {
-  void renderGraph()
-  startFpsMonitor()
-
+  reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  void mountGraph()
+  window.addEventListener('blur', cancelDrag)
+  monitorBenchmark()
   if (containerRef.value && typeof ResizeObserver !== 'undefined') {
-    resizeObserver = new ResizeObserver((entries) => {
-      const entry = entries[0]
-      if (!entry || !graphInstance || graphInstance.destroyed) return
+    observer = new ResizeObserver(([entry]) => {
+      if (!entry || !graph || !ready) return
       const { width, height } = entry.contentRect
-      if (width > 10 && height > 10) {
-        graphInstance.setSize(Math.floor(width), Math.floor(height))
-      }
+      if (width > 0 && height > 0) graph.resize(Math.round(width), Math.round(height))
     })
-    resizeObserver.observe(containerRef.value)
+    observer.observe(containerRef.value)
   }
 })
 
-watch(
-  () => [
-    activeModel.value,
-    props.theme,
-    props.selectedNodeId,
-    showNodeLabels.value,
-    showEdges.value,
-    highlightIslands.value,
-    highlightBottlenecks.value,
-    lodCompact.value,
-  ],
-  () => {
-    void renderGraph()
-  },
-)
-
 onBeforeUnmount(() => {
-  renderGeneration++
-  stopFpsMonitor()
-  resizeObserver?.disconnect()
-  resizeObserver = null
-  if (graphInstance && !graphInstance.destroyed) {
-    graphInstance.destroy()
-  }
-  graphInstance = null
+  ready = false
+  cancelAnimationFrame(animationFrame)
+  cancelAnimationFrame(fpsFrame)
+  observer?.disconnect()
+  containerRef.value?.removeEventListener('wheel', cancelInitialFraming)
+  window.removeEventListener('blur', cancelDrag)
+  graph?.destroy()
+  graph = null
 })
 </script>
 
 <template>
-  <div class="relative h-full w-full overflow-hidden bg-[var(--bg-app)]">
-    <!-- G6 Canvas Host -->
-    <div
-      ref="containerRef"
-      class="h-full w-full"
-      role="region"
-      aria-label="知识图谱画布"
-    />
+  <div class="graph-space" :data-theme="theme">
+    <div ref="containerRef" class="graph-host" role="region" tabindex="0" aria-label="知识图谱画布"
+      @pointerleave="!drag && (hoverId = null)"
+      @keydown.left.prevent="panBy(40, 0)" @keydown.right.prevent="panBy(-40, 0)"
+      @keydown.up.prevent="panBy(0, 40)" @keydown.down.prevent="panBy(0, -40)" />
 
-    <!-- Top-right Controls: Focus toggle + Display Options Overlay -->
-    <div class="absolute top-4 right-4 z-10 flex items-center gap-2">
-      <button
-        v-if="focusedNodeId"
-        type="button"
-        class="wb-button wb-outlined bg-[var(--bg-surface-subtle)]"
-        @click="emit('focus-node', null)"
-      >
-        <RotateCcw class="size-3.5" /> 退出聚焦
-      </button>
-      <button
-        v-else-if="selectedNodeId"
-        type="button"
-        class="wb-button wb-outlined bg-[var(--bg-surface-subtle)]"
-        @click="emit('focus-node', selectedNodeId)"
-      >
-        <Crosshair class="size-3.5" /> 聚焦子树
-      </button>
-
-      <div class="relative">
-        <button
-          type="button"
-          class="wb-button wb-outlined bg-[var(--bg-surface-subtle)]"
-          :aria-expanded="displayMenuOpen"
-          aria-label="图谱显示选项"
-          @click="displayMenuOpen = !displayMenuOpen"
-        >
-          <LayoutGrid class="size-3.5" /> 显示
-          <span
-            v-if="anyLensActive"
-            class="ml-0.5 size-1.5 rounded-full bg-[var(--status-yellow)]"
-            aria-hidden="true"
-          />
-        </button>
-
-        <!-- Overlay_GraphDisplay.png -->
-        <div
-          v-if="displayMenuOpen"
-          class="graph-display-menu"
-          role="dialog"
-          aria-label="显示选项"
-        >
-          <div class="px-2 py-1 text-xs font-semibold text-[var(--text-primary)]">显示选项</div>
-
-          <button type="button" class="wb-row w-full text-xs" @click="showNodeLabels = !showNodeLabels">
-            <Check class="size-3.5" :class="showNodeLabels ? 'opacity-100' : 'opacity-0'" />
-            <span>节点名称</span>
-          </button>
-          <button type="button" class="wb-row w-full text-xs" @click="showEdges = !showEdges">
-            <Check class="size-3.5" :class="showEdges ? 'opacity-100' : 'opacity-0'" />
-            <span>关系线</span>
-          </button>
-          <button type="button" class="wb-row w-full text-xs" @click="showLegendBar = !showLegendBar">
-            <Check class="size-3.5" :class="showLegendBar ? 'opacity-100' : 'opacity-0'" />
-            <span>图例</span>
-          </button>
-
-          <div class="my-1.5 border-t border-[var(--border-subtle)]" />
-
-          <label class="graph-lens-row">
-            <span>孤岛节点高亮</span>
-            <span class="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-              {{ lensAnalysis.islandNodeIds.size }}
-            </span>
-            <input
-              v-model="highlightIslands"
-              type="checkbox"
-              role="switch"
-              class="graph-switch"
-              aria-label="孤岛节点高亮"
-            />
-          </label>
-
-          <label class="graph-lens-row">
-            <span>阻塞瓶颈高亮</span>
-            <span class="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-              {{ lensAnalysis.bottleneckNodeIds.size }}
-            </span>
-            <input
-              v-model="highlightBottlenecks"
-              type="checkbox"
-              role="switch"
-              class="graph-switch"
-              aria-label="阻塞瓶颈高亮"
-            />
-          </label>
-        </div>
-      </div>
+    <div v-if="failed" class="graph-error" role="alert">
+      图谱绘制失败 <button class="graph-button" type="button" @click="mountGraph">重试</button>
     </div>
 
-    <span v-if="focusedNodeId && !hoveredNode" class="absolute top-5 left-5 text-xs text-[var(--text-muted)]">聚焦视图</span>
-
-    <!-- Bottom-right Zoom & Fit Controls -->
-    <div class="absolute right-5 bottom-5 z-10 flex items-center gap-1 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-1.5">
-      <button
-        type="button"
-        class="flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
-        title="放大"
-        aria-label="放大图谱"
-        @click="zoomBy(1.25)"
-      >
-        <Plus class="h-3.5 w-3.5" />
+    <div class="top-tools">
+      <button v-if="focusedIds || selectedNodeId" type="button" class="graph-button glass"
+        @click="emit('focus-node', focusedIds ? null : selectedNodeId)">
+        <RotateCcw v-if="focusedIds" :size="14" /><Crosshair v-else :size="14" />
+        {{ focusedIds ? '退出聚焦' : '聚焦子树' }}
       </button>
-      <button
-        type="button"
-        class="flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
-        title="缩小"
-        aria-label="缩小图谱"
-        @click="zoomBy(0.8)"
-      >
-        <Minus class="h-3.5 w-3.5" />
-      </button>
-      <div class="mx-0.5 h-4 w-px bg-[var(--border-subtle)]" />
-      <button
-        type="button"
-        class="flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
-        title="重置视图"
-        @click="resetView"
-      >
-        <Maximize2 class="h-3.5 w-3.5" />
-        <span>重置视图</span>
-      </button>
+      <GraphControlPanel v-model="settings" v-model:search="search" :matches="matches.slice(0, 8)"
+        :match-count="matches.length" :enable-pin="enablePin" :island-count="lens.islandNodeIds.size"
+        :bottleneck-count="lens.bottleneckNodeIds.size" @locate="locate" @select="selectMatch" @evolve="evolve" />
     </div>
 
-    <!-- Hover Summary Card -->
-    <div
-      v-if="hoveredNode"
-      class="pointer-events-none absolute top-3 left-3 z-20 w-72 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 p-3 shadow-lg backdrop-blur-sm"
-    >
-      <div class="flex items-start justify-between gap-2">
-        <div class="min-w-0">
-          <div class="flex items-center gap-1.5 truncate text-sm font-semibold text-[var(--text-primary)]">
-            <span class="truncate">{{ hoveredNode.label }}</span>
-            <Pin
-              v-if="typeof hoveredNode.pinnedX === 'number' && typeof hoveredNode.pinnedY === 'number'"
-              class="size-3 shrink-0 text-[var(--text-muted)]"
-            />
-          </div>
-          <div class="mt-0.5 text-[11px] text-[var(--text-muted)]">
-            {{ hoveredNode.isRoot ? 'Workspace 逻辑根（全空间汇总）' : `层级深度 L${hoveredNode.depth}` }}
-          </div>
-        </div>
+    <div v-if="hoveredNode" class="summary glass">
+      <div class="summary-title">
+        <strong>{{ hoveredNode.label }}</strong>
+        <Pin v-if="pinned(hoveredNode)" :size="12" aria-label="坐标已固定" />
         <StatusBadge :color-key="hoveredNode.colorKey" compact />
       </div>
-
-      <div class="mt-2.5 grid grid-cols-2 gap-2 rounded-md bg-[var(--bg-surface-subtle)] p-2 text-xs">
-        <div>
-          <div class="text-[11px] text-[var(--text-muted)]">子树有效主任务</div>
-          <div class="tabular-nums mt-0.5 font-mono text-sm font-semibold text-[var(--text-primary)]">
-            {{ hoveredNode.effectiveTaskCount }}
-          </div>
-        </div>
-        <div>
-          <div class="text-[11px] text-[var(--text-muted)]">任务完成率</div>
-          <div class="tabular-nums mt-0.5 font-mono text-sm font-semibold text-[var(--text-primary)]">
-            {{ formatCompletionRate(hoveredNode.completionRate) }}
-          </div>
-        </div>
+      <div class="summary-progress">
+        <span>{{ hoveredNode.isRoot ? '空间汇总' : `深度 L${hoveredNode.depth}` }}</span>
+        <span>{{ hoveredNode.doneCount }} / {{ hoveredNode.effectiveTaskCount }} 已完成</span>
       </div>
-
-      <div class="mt-2 grid grid-cols-5 gap-1 text-center text-[11px] tabular-nums">
-        <div class="rounded bg-[var(--bg-surface-subtle)] py-1">
-          <div class="text-[var(--status-blue)] font-medium">{{ hoveredNode.inProgressCount }}</div>
-          <div class="text-[10px] text-[var(--text-muted)]">进行</div>
-        </div>
-        <div class="rounded bg-[var(--bg-surface-subtle)] py-1">
-          <div class="text-[var(--status-yellow)] font-medium">{{ hoveredNode.reviewCount }}</div>
-          <div class="text-[10px] text-[var(--text-muted)]">验收</div>
-        </div>
-        <div class="rounded bg-[var(--bg-surface-subtle)] py-1">
-          <div class="text-[var(--status-green)] font-medium">{{ hoveredNode.doneCount }}</div>
-          <div class="text-[10px] text-[var(--text-muted)]">完成</div>
-        </div>
-        <div class="rounded bg-[var(--bg-surface-subtle)] py-1">
-          <div class="text-[var(--text-secondary)] font-medium">{{ hoveredNode.todoCount }}</div>
-          <div class="text-[10px] text-[var(--text-muted)]">待办</div>
-        </div>
-        <div class="rounded bg-[var(--bg-surface-subtle)] py-1">
-          <div class="text-[var(--text-muted)] font-medium">{{ hoveredNode.backlogCount }}</div>
-          <div class="text-[10px] text-[var(--text-muted)]">Backlog</div>
-        </div>
+      <progress :value="hoveredNode.doneCount" :max="Math.max(1, hoveredNode.effectiveTaskCount)" aria-label="子树任务完成进度" />
+      <div class="summary-counts">
+        <span v-for="part in hoveredCounts" :key="part.label"><b>{{ part.count }}</b>{{ part.label }}</span>
       </div>
-
-      <p class="mt-2 border-t border-[var(--border-subtle)] pt-1.5 text-[10px] leading-relaxed text-[var(--text-muted)]">
-        {{ GRAPH_SEMANTIC_DISCLAIMER }}
-      </p>
     </div>
 
-    <!-- Bottom-left Edge + Status Legend -->
-    <div
-      v-if="showLegendBar"
-      class="absolute bottom-4 left-4 z-10 max-w-md rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]/92 px-3 py-2 text-xs shadow-sm backdrop-blur-sm"
-    >
-      <div class="flex items-center justify-between gap-4">
-        <div class="flex items-center gap-3 text-[11px] text-[var(--text-muted)]">
-          <span class="inline-flex items-center gap-1.5">
-            <span class="inline-block h-px w-3.5 bg-[var(--border-strong)]" /> 父子结构
-          </span>
-          <span class="inline-flex items-center gap-1.5">
-            <span class="inline-block h-px w-3.5 border-t border-dashed border-[var(--text-muted)]" /> 直接关联
-          </span>
+    <div v-if="settings.showLegend" class="legend glass">
+      <button class="graph-button" type="button" :aria-expanded="legendOpen" @click="legendOpen = !legendOpen">
+        <Info :size="14" /> {{ legendOpen ? '收起图例' : '图例' }}
+      </button>
+      <div v-if="legendOpen" class="legend-body">
+        <div class="legend-edges"><span>父子结构</span><span v-if="settings.showLinks">跨板块关联</span></div>
+        <div class="legend-status">
+          <StatusBadge v-for="key in GRAPH_STATUS_ORDER" :key="key" :color-key="key" compact />
         </div>
-        <button
-          type="button"
-          class="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-          @click="legendOpen = !legendOpen"
-        >
-          <Info class="h-3 w-3" />
-          {{ legendOpen ? '收起' : '图例' }}
-        </button>
+        <p>{{ GRAPH_SEMANTIC_DISCLAIMER }}</p>
+        <p>滚轮缩放 · 单击查看详情 · 双击聚焦子树<span v-if="enablePin"> · Shift 拖拽固定</span></p>
       </div>
+    </div>
 
-      <div v-if="legendOpen" class="mt-2 space-y-2 border-t border-[var(--border-subtle)] pt-2">
-        <div class="flex flex-wrap items-center gap-1.5">
-          <StatusBadge
-            v-for="key in GRAPH_STATUS_ORDER"
-            :key="key"
-            :color-key="key"
-            compact
-          />
-        </div>
-        <p class="text-[11px] leading-relaxed text-[var(--text-muted)]">
-          {{ GRAPH_SEMANTIC_DISCLAIMER }}
-        </p>
-        <p class="text-[10px] text-[var(--text-muted)]">
-          滚轮缩放 · 拖动节点自动固定坐标 · 单击查看详情 · 双击聚焦子树
-        </p>
-      </div>
+    <div class="zoom-tools glass" role="group" aria-label="视图缩放">
+      <button type="button" class="graph-button" aria-label="缩小图谱" title="缩小" @click="zoomBy(0.8)"><Minus :size="15" /></button>
+      <button type="button" class="graph-button" aria-label="放大图谱" title="放大" @click="zoomBy(1.25)"><Plus :size="15" /></button>
+      <button type="button" class="graph-button" aria-label="重置视图" title="重置视图" @click="resetView"><Maximize2 :size="14" /></button>
     </div>
   </div>
 </template>
+
+<style scoped>
+.graph-space {
+  position: relative;
+  container-type: size;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  --graph-dot: #67738b24;
+  background: radial-gradient(ellipse at 23% 42%, #edf0fa, transparent 68%), var(--bg-app);
+}
+.graph-space[data-theme="dark"] {
+  --graph-dot: #9da8d126;
+  background: radial-gradient(ellipse at 28% 32%, #202338 0, transparent 67%),
+    radial-gradient(ellipse at 76% 87%, #211c30 0, transparent 58%), #10121b;
+}
+.graph-host { position: absolute; inset: 0; touch-action: none; background: radial-gradient(circle, var(--graph-dot) .7px, transparent 1.15px) 0 0 / 22px 22px; }
+.graph-host:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.glass { background: color-mix(in srgb, var(--bg-surface) 88%, transparent); border: 1px solid var(--border-subtle); border-radius: 12px; color: var(--text-primary); backdrop-filter: blur(14px); box-shadow: 0 6px 20px #0002; }
+.top-tools { position: absolute; top: 12px; right: 12px; z-index: 3; display: flex; gap: 6px; align-items: flex-start; }
+.graph-button { display: inline-flex; align-items: center; gap: 6px; justify-content: center; min-height: 30px; padding: 0 8px; font-size: 12px; color: var(--text-secondary); cursor: pointer; }
+.graph-button:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
+.graph-button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.top-tools .graph-button { min-height: 34px; }
+.summary { position: absolute; top: 12px; left: 12px; width: min(240px, calc(100% - 74px)); z-index: 2; padding: 9px 11px; pointer-events: none; font-size: 11px; }
+.summary-title, .summary-progress, .summary-counts { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+.summary-title strong { min-width: 0; margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.summary-progress { margin-top: 6px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.summary progress { display: block; margin: 5px 0 6px; width: 100%; height: 4px; appearance: none; border: 0; border-radius: 4px; overflow: hidden; background: var(--bg-surface-hover); accent-color: var(--status-green); }
+.summary progress::-webkit-progress-bar { background: var(--bg-surface-hover); }
+.summary progress::-webkit-progress-value { background: var(--status-green); border-radius: 4px; }
+.summary progress::-moz-progress-bar { background: var(--status-green); }
+.summary-counts span { display: grid; text-align: center; color: var(--text-muted); }
+.summary-counts b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.legend { position: absolute; left: 12px; bottom: 12px; z-index: 2; max-width: min(320px, calc(100% - 24px)); font-size: 11px; }
+.legend .graph-button, .zoom-tools .graph-button { border-radius: 10px; }
+.legend-body { padding: 2px 10px 9px; color: var(--text-secondary); }
+.legend-body p { margin-top: 6px; }
+.legend-edges, .legend-status { display: flex; gap: 5px 10px; flex-wrap: wrap; margin-top: 4px; }
+.legend-edges span::before { content: ''; display: inline-block; vertical-align: middle; width: 14px; margin-right: 5px; border-top: 1px solid currentColor; }
+.legend-edges span + span::before { border-top-style: dashed; }
+.zoom-tools { position: absolute; right: 12px; bottom: 12px; z-index: 1; display: flex; }
+.graph-error { position: absolute; top: 50%; left: 50%; translate: -50% -50%; color: var(--text-primary); }
+@container (max-width: 430px) {
+  .summary { top: 54px; }
+}
+</style>
