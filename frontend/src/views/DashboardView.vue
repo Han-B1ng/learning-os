@@ -213,8 +213,8 @@ async function finish(task: TaskResponse) {
 </template>
 
 <style scoped>
-.dashboard-shell { min-height: 0; }
-.bento-dashboard { height: 100%; overflow: auto; padding: clamp(12px, 2vw, 28px); display: grid; align-content: start; gap: 14px; }
+.dashboard-shell { height: 100%; min-height: 0; }
+.bento-dashboard { flex: 1; height: 100%; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: clamp(12px, 2vw, 28px); display: grid; align-content: start; gap: 14px; }
 .kpi-grid, .action-grid, .subject-grid, .recent-grid { display: grid; gap: 12px; }
 .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .action-grid, .subject-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

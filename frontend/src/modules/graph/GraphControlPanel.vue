@@ -1,8 +1,10 @@
 <script lang="ts">
 import type { GraphForces } from './forceLayout'
+import type { TrackpadSwipeMode } from './wheelGesture'
 
 export interface GraphPreferences extends GraphForces {
   layout: 'force' | 'radial'
+  trackpadMode: TrackpadSwipeMode
   showLinks: boolean
   showRoot: boolean
   showLabels: boolean
@@ -86,6 +88,12 @@ function toggle(key: 'showLinks' | 'showRoot' | 'islands' | 'bottlenecks' | 'sho
           <select :value="settings.layout" @change="change('layout', ($event.target as HTMLSelectElement).value === 'radial' ? 'radial' : 'force')">
             <option value="force">力导向星云</option>
             <option value="radial">层级径向</option>
+          </select>
+        </label>
+        <label class="setting">触控板双指
+          <select :value="settings.trackpadMode" @change="change('trackpadMode', ($event.target as HTMLSelectElement).value === 'zoom' ? 'zoom' : 'pan')">
+            <option value="pan">平移（捏合缩放）</option>
+            <option value="zoom">柔和缩放</option>
           </select>
         </label>
         <label class="setting">节点标签 <input type="checkbox" :checked="settings.showLabels" @change="toggle('showLabels')" /></label>

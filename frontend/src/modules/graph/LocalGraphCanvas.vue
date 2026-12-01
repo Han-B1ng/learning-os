@@ -137,7 +137,7 @@ async function renderLocalGraph() {
     animation: false,
     zoomRange: [0.4, 2.5],
     data: buildLocalG6Data(),
-    behaviors: ['drag-canvas', 'zoom-canvas'],
+    behaviors: ['drag-canvas'],
   })
 
   graph.on('node:click', (event: IElementEvent) => {
@@ -166,6 +166,17 @@ async function renderLocalGraph() {
   }
 }
 
+function handleLocalWheel(event: WheelEvent) {
+  // Only intercept pinch-to-zoom or Cmd/Ctrl + wheel so normal sidebar scrolling never gets trapped
+  if (!(event.ctrlKey || event.metaKey)) return
+  event.preventDefault()
+  if (!graphInstance || graphInstance.destroyed || !containerRef.value) return
+  const rect = containerRef.value.getBoundingClientRect()
+  const clamped = Math.max(-120, Math.min(120, event.deltaY))
+  const next = Math.max(0.4, Math.min(2.5, graphInstance.getZoom() * Math.exp(-clamped * 0.01)))
+  void graphInstance.zoomTo(next, false, [event.clientX - rect.left, event.clientY - rect.top])
+}
+
 onMounted(() => {
   void renderLocalGraph()
   if (typeof ResizeObserver !== 'undefined') {
@@ -178,11 +189,18 @@ onMounted(() => {
     })
     if (containerRef.value) resizeObserver.observe(containerRef.value)
   }
+  containerRef.value?.addEventListener('wheel', handleLocalWheel, { passive: false })
 })
 
 watch(containerRef, (container, previous) => {
-  if (previous) resizeObserver?.unobserve(previous)
-  if (container) resizeObserver?.observe(container)
+  if (previous) {
+    resizeObserver?.unobserve(previous)
+    previous.removeEventListener('wheel', handleLocalWheel)
+  }
+  if (container) {
+    resizeObserver?.observe(container)
+    container.addEventListener('wheel', handleLocalWheel, { passive: false })
+  }
 }, { flush: 'post' })
 
 watch(
@@ -195,6 +213,7 @@ watch(
 
 onBeforeUnmount(() => {
   renderGeneration++
+  containerRef.value?.removeEventListener('wheel', handleLocalWheel)
   resizeObserver?.disconnect()
   resizeObserver = null
   if (graphInstance && !graphInstance.destroyed) {

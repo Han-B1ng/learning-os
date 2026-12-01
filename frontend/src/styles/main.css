@@ -142,6 +142,7 @@ body,
 #app {
   height: 100%;
   margin: 0;
+  overscroll-behavior: none;
   background-color: var(--bg-app);
   color: var(--text-primary);
   font-family:
