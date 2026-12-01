@@ -60,37 +60,28 @@ export function computeRadialTreeLayout(
 
   positions.set(model.rootId, { x: 0, y: 0 })
 
-  const assignSubtree = (
-    nodeId: string,
-    depth: number,
-    startAngle: number,
-    endAngle: number,
-  ) => {
-    const kids = childrenMap.get(nodeId)
-    if (!kids || kids.length === 0) return
-
-    const totalWeight = kids.reduce((acc, k) => acc + (leafWeight.get(k) ?? 1), 0)
-    let cursor = startAngle
-
-    // Increase ring spacing slightly on deeper dense layers to reduce angular crowding
+  const pending = [{ id: model.rootId, depth: 1, start: -Math.PI / 2, end: Math.PI * 1.5 }]
+  while (pending.length) {
+    const { id, depth, start, end } = pending.pop()!
+    const kids = childrenMap.get(id)
+    if (!kids?.length) continue
+    const weight = kids.reduce((sum, child) => sum + (leafWeight.get(child) ?? 1), 0)
     const radius = depth * baseRingGap * (depth > 2 && totalNodes > 300 ? 1.12 : 1)
+    let cursor = start
 
-    for (const childId of kids) {
-      const w = leafWeight.get(childId) ?? 1
-      const span = ((endAngle - startAngle) * w) / Math.max(1, totalWeight)
-      const midAngle = cursor + span / 2
-
-      positions.set(childId, {
-        x: Math.round(Math.cos(midAngle) * radius * 10) / 10,
-        y: Math.round(Math.sin(midAngle) * radius * 10) / 10,
-      })
-
-      assignSubtree(childId, depth + 1, cursor, cursor + span)
+    for (const child of kids) {
+      const span = ((end - start) * (leafWeight.get(child) ?? 1)) / weight
+      const angle = cursor + span / 2
+      if (!positions.has(child)) {
+        positions.set(child, {
+          x: Math.round(Math.cos(angle) * radius * 10) / 10,
+          y: Math.round(Math.sin(angle) * radius * 10) / 10,
+        })
+        pending.push({ id: child, depth: depth + 1, start: cursor, end: cursor + span })
+      }
       cursor += span
     }
   }
-
-  assignSubtree(model.rootId, 1, -Math.PI / 2, (Math.PI * 3) / 2)
 
   // Safety fallback for any disconnected nodes
   let orphanIdx = 0
@@ -107,7 +98,8 @@ export function computeRadialTreeLayout(
 
   // Respect persisted pinned coordinates (Pin locks node position over automatic layout)
   for (const node of model.nodes) {
-    if (!node.isRoot && typeof node.pinnedX === 'number' && typeof node.pinnedY === 'number') {
+    if (!node.isRoot && typeof node.pinnedX === 'number' && Number.isFinite(node.pinnedX) &&
+      typeof node.pinnedY === 'number' && Number.isFinite(node.pinnedY)) {
       positions.set(node.id, { x: node.pinnedX, y: node.pinnedY })
     }
   }

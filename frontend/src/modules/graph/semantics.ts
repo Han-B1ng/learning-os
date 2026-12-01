@@ -555,3 +555,23 @@ export function buildLocalGraphModel(response: LocalGraphResponse): LocalGraphAd
     edges,
   }
 }
+
+/** Focus follows ownership edges only. Cross-links and surrounding nodes remain context. */
+export function getSubtreeIds(model: KnowledgeGraphModel, nodeId: string): Set<string> {
+  const children = new Map<string, string[]>()
+  for (const edge of model.edges) {
+    if (edge.kind !== 'hierarchy') continue
+    const group = children.get(edge.source)
+    if (group) group.push(edge.target)
+    else children.set(edge.source, [edge.target])
+  }
+  const ids = new Set<string>()
+  const stack = [nodeId]
+  while (stack.length) {
+    const id = stack.pop()!
+    if (ids.has(id)) continue
+    ids.add(id)
+    for (const child of children.get(id) ?? []) stack.push(child)
+  }
+  return ids
+}

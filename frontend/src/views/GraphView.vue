@@ -32,6 +32,13 @@ const treeQuery = useKnowledgeTreeQuery(workspaceId)
 const tasksQuery = useTasksQuery(workspaceId, { includeInbox: false })
 const updateNode = useUpdateNodeMutation()
 
+const pendingPin = ref<{
+  workspaceId: string
+  nodeId: string
+  pinnedX: number | null
+  pinnedY: number | null
+} | null>(null)
+
 const canvasRef = ref<InstanceType<typeof KnowledgeGraphCanvas> | null>(null)
 
 const flatNodes = computed(() => flattenKnowledgeTree(treeQuery.data.value ?? []))
@@ -47,7 +54,7 @@ const blockedNodeIds = computed(() => {
   return set
 })
 
-const graphModel = computed(() => {
+const serverGraph = computed(() => {
   const ws = activeWorkspace.value
   if (!ws) return null
   if (graphQuery.data.value) {
@@ -62,6 +69,17 @@ const graphModel = computed(() => {
     return buildGraphModelFromTree(ws.id, ws.name, treeQuery.data.value)
   }
   return null
+})
+
+const graphModel = computed(() => {
+  const model = serverGraph.value
+  const pin = pendingPin.value
+  if (!model || !pin || pin.workspaceId !== workspaceId.value) return model
+  const { nodeId, pinnedX, pinnedY } = pin
+  return {
+    ...model,
+    nodes: model.nodes.map((node) => node.id === nodeId ? { ...node, pinnedX, pinnedY } : node),
+  }
 })
 
 const selectedNode = computed<AdapterGraphNode | null>(() => {
@@ -87,48 +105,49 @@ const children = computed(
 const isLoading = computed(() => graphQuery.isLoading.value && treeQuery.isLoading.value)
 const isError = computed(() => graphQuery.isError.value && treeQuery.isError.value)
 
-async function handlePinNode(payload: { nodeId: string; x: number; y: number }) {
+async function savePin(nodeId: string, position: { x: number; y: number } | null): Promise<boolean> {
   const wsId = workspaceId.value
-  const version = nodeVersionMap.value.get(payload.nodeId)
-  if (!wsId || version === undefined || updateNode.isPending.value) return
+  const version = nodeVersionMap.value.get(nodeId)
+  if (!wsId || pendingPin.value) return false
+  if (version === undefined) {
+    store.pushToast('板块版本尚未加载，暂时无法保存坐标', 'error')
+    return false
+  }
+  pendingPin.value = {
+    workspaceId: wsId, nodeId, pinnedX: position?.x ?? null, pinnedY: position?.y ?? null,
+  }
   try {
     await updateNode.mutateAsync({
       workspaceId: wsId,
-      nodeId: payload.nodeId,
-      payload: { pinnedX: payload.x, pinnedY: payload.y, version },
+      nodeId,
+      payload: position ? { pinnedX: position.x, pinnedY: position.y, version } : { clearPin: true, version },
     })
+    return true
   } catch (err) {
     store.pushToast(normalizeApiError(err).message, 'error')
+    return false
+  } finally {
+    pendingPin.value = null
   }
 }
 
+function handlePinNode({ nodeId, x, y }: { nodeId: string; x: number; y: number }) {
+  void savePin(nodeId, { x, y })
+}
+
 async function handleTogglePin() {
-  const wsId = workspaceId.value
   const node = selectedNode.value
-  if (!wsId || !node || updateNode.isPending.value) return
-  const version = nodeVersionMap.value.get(node.id)
-  if (version === undefined) return
-  const isPinned = typeof node.pinnedX === 'number' && typeof node.pinnedY === 'number'
-  try {
-    if (isPinned) {
-      await updateNode.mutateAsync({
-        workspaceId: wsId,
-        nodeId: node.id,
-        payload: { clearPin: true, version },
-      })
-      store.pushToast(`已取消「${node.label}」坐标固定`, 'success')
-    } else {
-      const pos = canvasRef.value?.getNodePosition(node.id) ?? { x: 0, y: 0 }
-      await updateNode.mutateAsync({
-        workspaceId: wsId,
-        nodeId: node.id,
-        payload: { pinnedX: pos.x, pinnedY: pos.y, version },
-      })
-      store.pushToast(`已固定「${node.label}」画布坐标`, 'success')
-    }
-  } catch (err) {
-    store.pushToast(normalizeApiError(err).message, 'error')
+  if (!node || pendingPin.value) return
+  if (Number.isFinite(node.pinnedX) && Number.isFinite(node.pinnedY)) {
+    if (await savePin(node.id, null)) store.pushToast(`已取消「${node.label}」坐标固定`, 'success')
+    return
   }
+  const position = canvasRef.value?.getNodePosition(node.id)
+  if (!position) {
+    store.pushToast('节点坐标尚未就绪，请稍后再试', 'error')
+    return
+  }
+  if (await savePin(node.id, position)) store.pushToast(`已固定「${node.label}」画布坐标`, 'success')
 }
 </script>
 
@@ -172,6 +191,7 @@ async function handleTogglePin() {
           :theme="store.resolvedTheme"
           :blocked-node-ids="blockedNodeIds"
           :enable-pin="true"
+          :pin-busy="Boolean(pendingPin)"
           @select-node="store.selectNode($event)"
           @focus-node="store.focusNode($event)"
           @pin-node="handlePinNode"
@@ -194,12 +214,15 @@ async function handleTogglePin() {
 
     <NodeDetailDrawer
       v-if="workspaceId && selectedNode"
+      :key="selectedNode.id"
       :workspace-id="workspaceId"
       :node="selectedNode"
       :path-label="selectedEntry?.pathLabel"
       :description="selectedEntry?.node.description"
       :children="children"
-      :pin-busy="updateNode.isPending.value"
+      :pin-busy="Boolean(pendingPin)"
+      :focused="store.focusedNodeId === selectedNode.id"
+      @focus-node="store.focusNode($event)"
       @close="store.selectNode(null)"
       @toggle-pin="handleTogglePin"
     />
