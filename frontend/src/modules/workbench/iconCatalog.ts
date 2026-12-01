@@ -1,7 +1,13 @@
-import { BookOpen, Box, Code, Cpu, Database, Flame, Globe, Layers, ListChecks, Star } from 'lucide-vue-next'
+import {
+  BookOpen, Box, Brain, Code, Cpu, Database, Flame, FlaskConical,
+  Globe, Layers, ListChecks, Network, Star, Terminal,
+} from 'lucide-vue-next'
 
-export const iconCatalog = { layers: Layers, box: Box, database: Database, code: Code, globe: Globe, flame: Flame,
-  cpu: Cpu, book: BookOpen, tasks: ListChecks, star: Star }
+export const iconCatalog = {
+  layers: Layers, box: Box, database: Database, code: Code, globe: Globe, flame: Flame,
+  cpu: Cpu, book: BookOpen, tasks: ListChecks, star: Star,
+  brain: Brain, flask: FlaskConical, network: Network, terminal: Terminal,
+}
 export type IconKey = keyof typeof iconCatalog
 
 export const iconColors = {
@@ -19,6 +25,7 @@ export const iconKeys = Object.keys(iconCatalog) as IconKey[]
 const iconLabels: Record<IconKey, string> = {
   layers: '图层', box: '立方体', database: '数据库', code: '代码', globe: '地球', flame: '火焰',
   cpu: '芯片', book: '书本', tasks: '清单', star: '星标',
+  brain: '大脑', flask: '实验', network: '网络', terminal: '终端',
 }
 export { iconLabels }
 

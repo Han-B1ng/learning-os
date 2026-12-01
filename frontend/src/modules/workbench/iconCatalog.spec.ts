@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { encodeIcon, iconColorValue, parseIcon } from './iconCatalog'
+import { nodeIcons } from '@/modules/nodes/nodeAppearance'
+import { encodeIcon, iconCatalog, iconColorValue, parseIcon } from './iconCatalog'
 
 describe('workspace icon encoding', () => {
+  it('keeps sidebar iconCatalog and nodeAppearance icons aligned', () => {
+    expect(nodeIcons.map((item) => item.key).sort()).toEqual(Object.keys(iconCatalog).sort())
+  })
+
   it('round-trips a selected icon and its theme-aware color', () => {
     expect(parseIcon(encodeIcon('amber', 'database'))).toEqual({ iconKey: 'database', colorKey: 'amber' })
     expect(iconColorValue('amber')).toMatch(/^light-dark\(/)
