@@ -73,7 +73,8 @@ onBeforeUnmount(() => trackPosition(false))
 
 <template>
   <button ref="trigger" type="button" :class="triggerClass" :aria-label="label" :aria-expanded="opened"
-    :aria-haspopup="role" :aria-controls="id" :disabled="disabled" @click="opened ? close(true) : open()">
+    :aria-haspopup="role" :aria-controls="id" :popovertarget="id" :disabled="disabled"
+    @click.prevent="opened ? close(true) : open()">
     <slot name="trigger">{{ label }}</slot>
   </button>
   <div :id="id" ref="panel" popover="auto" class="los-anchored-popover"

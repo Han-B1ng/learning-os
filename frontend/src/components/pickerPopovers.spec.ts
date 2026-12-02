@@ -70,6 +70,7 @@ describe('NodePickerPopover', () => {
     await nextTick()
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
     expect(select).not.toHaveBeenCalled()
+    expect(trigger.getAttribute('popovertarget')).toBe(container.querySelector('[popover]')?.id)
     trigger.click()
     container.querySelector<HTMLElement>('[role="option"]')!.click()
     expect(select).toHaveBeenCalledExactlyOnceWith(null)
