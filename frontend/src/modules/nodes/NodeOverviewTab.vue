@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import {
-  ArrowUpRight,
   BookOpen,
   FileText,
   Globe,
@@ -18,7 +17,6 @@ import {
   Star,
   Pencil,
   Plus,
-  X,
 } from 'lucide-vue-next'
 import { useRouter } from 'vue-router'
 import { normalizeApiError } from '@/api/client'
@@ -57,7 +55,10 @@ import { splitNodeDescription } from './nodeDescription'
 import { graphColorVar } from '@/modules/tasks/taskGrouping'
 import MarkdownContent from '@/modules/tasks/MarkdownContent.vue'
 import { safeHttpUrl } from '@/modules/tasks/markdown'
-import ChoiceMenu from '@/components/ChoiceMenu.vue'
+import NodePickerPopover from '@/components/NodePickerPopover.vue'
+import QuickResourcePopover from '@/components/QuickResourcePopover.vue'
+import RemovableChip from '@/components/RemovableChip.vue'
+import type { ResourceDraft } from '@/components/resourceUrl'
 import EntityActivity from '@/modules/audit/EntityActivity.vue'
 import WikilinkTextarea from '@/modules/tasks/WikilinkTextarea.vue'
 import type { FlatTreeOption } from '@/modules/tree/treeUtils'
@@ -102,8 +103,8 @@ const moveNode = useMoveNodeMutation()
 const createChild = useCreateNodeMutation()
 const trashChild = useTrashNodeMutation()
 const appearanceOpen = ref(false)
-const parentOpen = ref(false)
-const newParent = ref('')
+const linkPicker = ref<InstanceType<typeof NodePickerPopover>>()
+const resourcePicker = ref<InstanceType<typeof QuickResourcePopover>>()
 const createChildOpen = ref(false)
 const childName = ref('')
 const childInput = ref<HTMLInputElement>()
@@ -131,14 +132,12 @@ const relatedEvents = computed(() => {
       || (typeof event.summary?.nodeId === 'string' && nodes.has(event.summary.nodeId)))))
 })
 
-async function saveParent() {
-  const parentId = newParent.value || null
+async function saveParent(parentId: UUID | null) {
   if (moveNode.isPending.value || parentId === props.node.parentId) return
   if (parentId && !validParents.value.some((item) => item.id === parentId)) return
   try {
     await moveNode.mutateAsync({ workspaceId: props.workspaceId, nodeId: props.node.id,
       payload: { parentId, version: props.node.version } })
-    parentOpen.value = false
   } catch (error) {
     store.pushToast(normalizeApiError(error).message, 'error')
   }
@@ -188,8 +187,8 @@ async function submitChildAction() {
 function openPropertyAction(action: 'task' | 'resource' | 'link') {
   if (quickMenu.value) quickMenu.value.open = false
   if (action === 'task') emit('createTask', props.node.id)
-  else if (action === 'resource') resourceOpen.value = true
-  else linkPickerOpen.value = true
+  else if (action === 'resource') resourcePicker.value?.open()
+  else linkPicker.value?.open()
 }
 
 const createLink = useCreateLinkMutation()
@@ -211,6 +210,20 @@ const statusLabel = computed(() => ({
 })[props.graphNode?.defaultColorKey ?? 'gray'])
 const displayedStatus = computed(() => props.graphNode ? statusLabel.value : '暂无统计')
 const parent = computed(() => props.flatNodes.find((item) => item.id === props.node.parentId))
+const ancestors = computed(() => {
+  const byId = new Map(props.flatNodes.map((item) => [item.id, item]))
+  const result: FlatTreeOption[] = []
+  const seen = new Set<UUID>([props.node.id])
+  let id = props.node.parentId
+  while (id && !seen.has(id)) {
+    const item = byId.get(id)
+    if (!item) break
+    seen.add(id)
+    result.push(item)
+    id = item.node.parentId
+  }
+  return result.reverse()
+})
 const parsedDescription = computed(() => splitNodeDescription(props.node.description))
 const summary = computed(() => parsedDescription.value.summary)
 const descriptionRest = computed(() => parsedDescription.value.rest)
@@ -236,27 +249,13 @@ function saveName() {
   else rename.value = false
 }
 
-// Internal node link adding
-const linkPickerOpen = ref(false)
-const linkTargetId = ref('')
-
-// Resource adding
-const resourceOpen = ref(false)
-const resTitle = ref('')
-const resUrl = ref('')
-const resType = ref<'link' | 'note'>('link')
-
 watch(
   () => props.node.id,
   () => {
     editingDesc.value = false
     rename.value = false
     descDraft.value = props.node.description ?? ''
-    linkPickerOpen.value = false
-    linkTargetId.value = ''
-    resourceOpen.value = false
     appearanceOpen.value = false
-    parentOpen.value = false
     createChildOpen.value = false
     childAction.value = undefined
   },
@@ -350,15 +349,13 @@ async function saveDescription() {
   }
 }
 
-async function handleAddLink() {
-  if (!linkTargetId.value || createLink.isPending.value) return
+async function handleAddLink(targetNodeId: UUID | null) {
+  if (!targetNodeId || createLink.isPending.value) return
   try {
     await createLink.mutateAsync({
       workspaceId: props.workspaceId,
-      args: [{ sourceNodeId: props.node.id, targetNodeId: linkTargetId.value }],
+      args: [{ sourceNodeId: props.node.id, targetNodeId }],
     })
-    linkTargetId.value = ''
-    linkPickerOpen.value = false
   } catch (err) {
     store.pushToast(normalizeApiError(err).message, 'error')
   }
@@ -372,22 +369,11 @@ async function handleDeleteLink(linkId: UUID) {
   }
 }
 
-async function submitResource() {
-  const title = resTitle.value.trim()
-  const url = resUrl.value.trim()
-  if (!title || !url || createResource.isPending.value) return
-  if (!safeHttpUrl(url)) { store.pushToast('请输入 HTTP 或 HTTPS 链接', 'error'); return }
-  try {
-    await createResource.mutateAsync({
-      workspaceId: props.workspaceId,
-      args: [{ nodeId: props.node.id, title, url, resourceType: resType.value }],
-    })
-    resTitle.value = ''
-    resUrl.value = ''
-    resourceOpen.value = false
-  } catch (err) {
-    store.pushToast(normalizeApiError(err).message, 'error')
-  }
+async function submitResource(draft: ResourceDraft) {
+  await createResource.mutateAsync({
+    workspaceId: props.workspaceId,
+    args: [{ nodeId: props.node.id, ...draft }],
+  })
 }
 
 async function handleDeleteResource(resourceId: UUID) {
@@ -407,6 +393,14 @@ async function handleDeleteResource(resourceId: UUID) {
     </button>
     <NodeAppearancePicker v-if="appearanceOpen" class="document-appearance" :value="node.icon" :busy="updateNode.isPending.value"
       @save="updateIdentity({ icon: $event })" @cancel="appearanceOpen = false" />
+    <nav v-if="ancestors.length" class="node-breadcrumbs" aria-label="板块路径">
+      <ol>
+        <li v-for="ancestor in ancestors" :key="ancestor.id">
+          <RouterLink :to="{ name: 'node', params: { nodeId: ancestor.id } }">{{ ancestor.name }}</RouterLink>
+          <span aria-hidden="true">/</span>
+        </li>
+      </ol>
+    </nav>
     <div class="los-title-row">
       <form v-if="rename" class="min-w-0 flex-1" @submit.prevent="saveName">
         <input ref="nameInput" v-model="nameDraft" required maxlength="120" class="wb-field w-full" aria-label="板块名称"
@@ -425,65 +419,32 @@ async function handleDeleteResource(resourceId: UUID) {
         <span v-if="graphNode" class="los-muted">{{ meter.effectiveTaskCount }} 项有效任务</span>
         <span v-if="node.isFavorite" class="los-muted">已收藏</span>
       </dd></div>
-      <div><dt>路径与关联</dt><dd>
-        <RouterLink v-if="parent" class="wikilink-pill" :to="{ name: 'node', params: { nodeId: parent.id } }">{{ parent.name }}</RouterLink>
-        <span v-for="link in resolvedLinks" :key="link.linkId" class="los-linked-chip">
-          <RouterLink class="wikilink-pill" :to="{ name: 'node', params: { nodeId: link.nodeId } }"><Link2 class="size-3" /> {{ link.name }}</RouterLink>
-          <button class="wb-icon size-5!" type="button" :aria-label="'移除关联 ' + link.name" @click="handleDeleteLink(link.linkId)"><X class="size-3" /></button>
-        </span>
-        <button type="button" class="wb-button" :aria-expanded="linkPickerOpen" @click="linkPickerOpen = !linkPickerOpen"><Plus class="size-3.5" /> 关联板块</button>
-      </dd></div>
-      <div><dt>学习资料</dt><dd>
-        <a v-for="item in resources" :key="item.id" class="wikilink-pill" :href="safeHttpUrl(item.url)" target="_blank" rel="noopener noreferrer">
-          <FileText class="size-3" /> {{ item.title }}
-        </a>
-        <button type="button" class="wb-button" :aria-expanded="resourceOpen" @click="resourceOpen = !resourceOpen">
-          <Plus class="size-3.5" /> 添加资料或链接…
-        </button>
-      </dd></div>
-    </dl>
-    <form v-if="linkPickerOpen" class="los-inline-form" @submit.prevent="handleAddLink">
-      <ChoiceMenu v-model="linkTargetId" label="选择同空间关联板块" :options="availableNodesForLink.map((row) => ({ value: row.id, label: row.pathLabel }))" />
-      <button type="submit" class="wb-button wb-outlined" :disabled="!linkTargetId || createLink.isPending.value">添加关联</button>
-    </form>
-    <div v-if="resourceOpen" class="los-resource-edit">
-        <ul v-if="resources.length" class="mt-2 grid gap-1">
-          <li v-for="res in resources" :key="res.id" class="overview-link-row">
-            <a
-              :href="safeHttpUrl(res.url)"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="flex min-w-0 flex-1 items-center gap-2"
-            >
-              <component
-                :is="res.resourceType === 'note' ? FileText : Globe"
-                class="size-3.5 shrink-0 text-[var(--text-muted)]"
-              />
-              <span class="truncate text-[var(--text-primary)]">{{ res.title }}</span>
-              <span class="ml-auto shrink-0 text-xs text-[var(--text-muted)]">
-                {{ res.resourceType === 'note' ? '笔记' : '外部链接' }}
-              </span>
-              <ArrowUpRight class="size-3.5 shrink-0 text-[var(--text-muted)]" />
+        <div><dt>关联板块</dt><dd>
+          <RemovableChip v-for="link in resolvedLinks" :key="link.linkId" :remove-label="'移除关联板块 ' + link.name"
+            @remove="handleDeleteLink(link.linkId)">
+            <RouterLink :title="link.pathLabel" :to="{ name: 'node', params: { nodeId: link.nodeId } }">
+              <Link2 class="size-3 shrink-0" aria-hidden="true" /><span class="truncate">{{ link.name }}</span>
+            </RouterLink>
+          </RemovableChip>
+          <NodePickerPopover :key="node.id" label="关联板块" :nodes="availableNodesForLink"
+            trigger-class="wb-button" :disabled="createLink.isPending.value" @select="handleAddLink">
+            <Plus class="size-3.5 shrink-0" aria-hidden="true" /> 关联板块
+          </NodePickerPopover>
+        </dd></div>
+        <div><dt>学习资料</dt><dd>
+          <RemovableChip v-for="item in resources" :key="item.id" :remove-label="'移除资料 ' + item.title"
+            @remove="handleDeleteResource(item.id)">
+            <a :href="safeHttpUrl(item.url)" :title="item.title" target="_blank" rel="noopener noreferrer">
+              <component :is="item.resourceType === 'note' ? FileText : Globe" class="size-3 shrink-0" aria-hidden="true" />
+              <span class="truncate">{{ item.title }}</span>
             </a>
-            <button
-              type="button"
-              class="wb-icon size-6!"
-              :aria-label="`移除资料 ${res.title}`"
-              @click="handleDeleteResource(res.id)"
-            >
-              <X class="size-3.5" />
-            </button>
-          </li>
-        </ul>
-
-        <form v-if="resourceOpen" class="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto]" @submit.prevent="submitResource">
-          <input v-model="resTitle" class="wb-field" placeholder="资料或笔记标题" required aria-label="资料标题" />
-          <input v-model="resUrl" type="url" class="wb-field" placeholder="https://…" required aria-label="资料链接" />
-          <ChoiceMenu v-model="resType" label="资料类型" :options="[{value:'link',label:'外部链接'},{value:'note',label:'笔记'}]" />
-          <button type="submit" class="wb-button wb-primary" :disabled="createResource.isPending.value">保存</button>
-        </form>
-
-    </div>
+          </RemovableChip>
+          <QuickResourcePopover :key="node.id" trigger-class="wb-button"
+            :disabled="createResource.isPending.value" :save="submitResource">
+            <Plus class="size-3.5 shrink-0" aria-hidden="true" /> 添加资料
+          </QuickResourcePopover>
+        </dd></div>
+    </dl>
     <details class="los-doc-section" open>
       <summary>板块说明</summary>
       <button v-if="!editingDesc" class="wb-button los-description-edit" type="button" @click="editingDesc = true"><Pencil class="size-3.5" /> 编辑</button>
@@ -589,44 +550,40 @@ async function handleDeleteResource(resourceId: UUID) {
         <NodeAppearancePicker v-if="appearanceOpen" :value="node.icon" :busy="updateNode.isPending.value"
           @save="updateIdentity({ icon: $event })" @cancel="appearanceOpen = false" />
         <div><dt>父板块</dt><dd>
-          <button type="button" class="inspector-pill" :aria-expanded="parentOpen" aria-label="设置父板块"
-            @click="newParent = node.parentId ?? ''; parentOpen = !parentOpen">
+          <NodePickerPopover :key="node.id" label="设置父板块" root-label="设为空间顶层" :nodes="validParents"
+            trigger-class="inspector-pill" :disabled="moveNode.isPending.value" @select="saveParent">
             <Box v-if="parent" class="size-4 shrink-0" /><Plus v-else class="size-4 shrink-0" />
             <span class="truncate">{{ parent?.name ?? '设置父板块' }}</span>
-          </button>
+          </NodePickerPopover>
           <RouterLink v-if="parent" class="wb-icon" aria-label="跳转到父板块" :to="{ name: 'node', params: { nodeId: parent.id } }">
             <ArrowRight class="size-4" />
           </RouterLink>
         </dd></div>
-        <form v-if="parentOpen" class="inspector-form" @submit.prevent="saveParent">
-          <ChoiceMenu v-model="newParent" label="目标父板块" :options="[{ value: '', label: '空间顶层' }, ...validParents.map((row) => ({ value: row.id, label: row.pathLabel }))]" />
-          <button type="submit" class="wb-button wb-outlined" :disabled="moveNode.isPending.value || newParent === (node.parentId ?? '')">移动板块</button>
-        </form>
         <div><dt>关联板块</dt><dd>
-          <RouterLink v-for="link in resolvedLinks" :key="link.linkId" class="inspector-pill" :to="{ name: 'node', params: { nodeId: link.nodeId } }">
-            <Link2 class="size-3.5 shrink-0" /><span class="truncate">{{ link.name }}</span>
-          </RouterLink>
-          <button type="button" class="inspector-pill" :aria-expanded="linkPickerOpen" @click="linkPickerOpen = !linkPickerOpen">
-            <Plus class="size-3.5" /> 添加关联
-          </button>
+          <RemovableChip v-for="link in resolvedLinks" :key="link.linkId" :remove-label="'移除关联板块 ' + link.name"
+            @remove="handleDeleteLink(link.linkId)">
+            <RouterLink :title="link.pathLabel" :to="{ name: 'node', params: { nodeId: link.nodeId } }">
+              <Link2 class="size-3 shrink-0" aria-hidden="true" /><span class="truncate">{{ link.name }}</span>
+            </RouterLink>
+          </RemovableChip>
+          <NodePickerPopover ref="linkPicker" :key="node.id" label="关联板块" :nodes="availableNodesForLink"
+            trigger-class="inspector-pill" :disabled="createLink.isPending.value" @select="handleAddLink">
+            <Plus class="size-3.5 shrink-0" aria-hidden="true" /> 关联板块
+          </NodePickerPopover>
         </dd></div>
-        <form v-if="linkPickerOpen" class="inspector-form" @submit.prevent="handleAddLink">
-          <ChoiceMenu v-model="linkTargetId" label="选择同空间关联板块" :options="availableNodesForLink.map((row) => ({ value: row.id, label: row.pathLabel }))" />
-          <button type="submit" class="wb-button wb-outlined" :disabled="!linkTargetId || createLink.isPending.value">确认关联</button>
-        </form>
         <div><dt>学习资料</dt><dd>
-          <a v-for="item in resources" :key="item.id" class="inspector-pill" :href="safeHttpUrl(item.url)"
-            target="_blank" rel="noopener noreferrer"><FileText class="size-3.5 shrink-0" /><span class="truncate">{{ item.title }}</span></a>
-          <button type="button" class="inspector-pill" :aria-expanded="resourceOpen" @click="resourceOpen = !resourceOpen">
-            <Plus class="size-3.5" /> 添加资料
-          </button>
+          <RemovableChip v-for="item in resources" :key="item.id" :remove-label="'移除资料 ' + item.title"
+            @remove="handleDeleteResource(item.id)">
+            <a :href="safeHttpUrl(item.url)" :title="item.title" target="_blank" rel="noopener noreferrer">
+              <component :is="item.resourceType === 'note' ? FileText : Globe" class="size-3 shrink-0" aria-hidden="true" />
+              <span class="truncate">{{ item.title }}</span>
+            </a>
+          </RemovableChip>
+          <QuickResourcePopover ref="resourcePicker" :key="node.id" trigger-class="inspector-pill"
+            :disabled="createResource.isPending.value" :save="submitResource">
+            <Plus class="size-3.5 shrink-0" aria-hidden="true" /> 添加资料
+          </QuickResourcePopover>
         </dd></div>
-        <form v-if="resourceOpen" class="inspector-form resource-form" @submit.prevent="submitResource">
-          <input v-model="resTitle" class="wb-field" placeholder="资料标题" aria-label="资料标题" maxlength="200" required />
-          <input v-model="resUrl" class="wb-field" placeholder="https://…" aria-label="资料链接" type="url" maxlength="2048" required />
-          <ChoiceMenu v-model="resType" label="资料类型" :options="[{value:'link',label:'外部链接'},{value:'note',label:'笔记'}]" />
-          <button type="submit" class="wb-button wb-outlined" :disabled="createResource.isPending.value">添加</button>
-        </form>
       </dl>
     </details>
     <details open class="los-inspector-section inspector-card">
@@ -711,7 +668,9 @@ async function handleDeleteResource(resourceId: UUID) {
 .inspector-pill { min-width: 0; min-height: 28px; display: inline-flex; align-items: center; gap: 5px; padding: 3px 6px; border-radius: 6px; color: var(--text-primary); font-size: 12px; text-align: left; }
 .inspector-pill:hover, .inspector-pill[aria-pressed='true'] { background: var(--accent-soft); }
 .inspector-form { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 6px; background: var(--bg-app); border-radius: 6px; }
-.resource-form input { width: 100%; }
+.node-breadcrumbs { margin-block: 7px 3px; color: var(--text-muted); font-size: 12px; }
+.node-breadcrumbs ol, .node-breadcrumbs li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.node-breadcrumbs a:hover { color: var(--text-primary); text-decoration: underline; }
 .inspector-child { display: flex; align-items: center; gap: 2px; }
 .child-main { flex: 1; }
 .child-menu { position: relative; opacity: 0.45; }
