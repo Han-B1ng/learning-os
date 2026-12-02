@@ -1136,9 +1136,7 @@
 .los-document-meta { margin-block: 21px 16px; display: grid; gap: 6px; }
 .los-document-meta > div { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 10px; align-items: baseline; }
 .los-document-meta dt, .los-muted { color: var(--text-muted); font-size: 12px; }
-.los-document-meta dd, .los-inline-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-.los-linked-chip { display: inline-flex; align-items: center; }
-.los-resource-edit { padding: 10px 0; }
+.los-document-meta dd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .los-doc-section { margin-top: 30px; min-width: 0; position: relative; }
 .los-doc-section > summary, .los-inspector-section > summary { font-weight: 600; cursor: pointer; margin-bottom: 12px; }
 .los-inspector-section:not([open]) > summary { margin-bottom: 0; }

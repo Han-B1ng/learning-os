@@ -5,16 +5,21 @@ export function menuIndex(index: number, length: number, key: string): number {
   return (index + offset + length) % length
 }
 
-export function menuPlacement(rect: Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom' | 'width'>, viewportWidth: number, viewportHeight: number) {
+export function menuPlacement(
+  rect: Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom' | 'width'>,
+  viewportWidth: number,
+  viewportHeight: number,
+  { minWidth = 170, preferredHeight = 160, maxHeight = 260 } = {},
+) {
   const gutter = 8
   const offset = 4
-  const width = Math.min(Math.max(rect.width, 170), viewportWidth - 2 * gutter)
+  const width = Math.min(Math.max(rect.width, minWidth), viewportWidth - 2 * gutter)
   const below = viewportHeight - rect.bottom - gutter - offset
   const above = rect.top - gutter - offset
-  const up = below < 160 && above > below
+  const up = below < preferredHeight && above > below
   return {
     left: Math.max(gutter, Math.min(rect.left, viewportWidth - width - gutter)),
     width, up, top: rect.bottom + offset, bottom: viewportHeight - rect.top + offset,
-    maxHeight: Math.max(0, Math.min(260, up ? above : below)),
+    maxHeight: Math.max(0, Math.min(maxHeight, up ? above : below)),
   }
 }

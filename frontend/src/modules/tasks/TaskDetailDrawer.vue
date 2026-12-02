@@ -53,6 +53,9 @@ import { safeHttpUrl } from './markdown'
 import { menuPlacement } from '@/components/choiceMenu'
 import { formatDueDate } from './taskGrouping'
 import ChoiceMenu from '@/components/ChoiceMenu.vue'
+import NodePickerPopover from '@/components/NodePickerPopover.vue'
+import QuickResourcePopover from '@/components/QuickResourcePopover.vue'
+import type { ResourceDraft } from '@/components/resourceUrl'
 import EntityActivity from '@/modules/audit/EntityActivity.vue'
 import WikilinkTextarea from './WikilinkTextarea.vue'
 
@@ -245,16 +248,6 @@ const depError = ref('')
 const subtaskOpen = ref(false)
 const subtaskDraft = ref('')
 
-// Linked node picker
-const nodePickerOpen = ref(false)
-const linkNodeId = ref('')
-
-// Resource creation
-const resourceOpen = ref(false)
-const resourceTitle = ref('')
-const resourceUrl = ref('')
-const resourceType = ref<'link' | 'note'>('link')
-
 watch(
   detail,
   (next) => {
@@ -278,11 +271,6 @@ watch(
     depError.value = ''
     subtaskOpen.value = false
     subtaskDraft.value = ''
-    nodePickerOpen.value = false
-    linkNodeId.value = ''
-    resourceOpen.value = false
-    resourceTitle.value = ''
-    resourceUrl.value = ''
     dateError.value = ''
     closeDates()
     moveOpen.value = false
@@ -490,16 +478,14 @@ async function handleTrashSubtask(sub: TaskResponse) {
   }
 }
 
-async function handleAddLinkedNode() {
+async function handleAddLinkedNode(nodeId: UUID | null) {
   const current = detail.value
-  if (!current || !linkNodeId.value) return
+  if (!current || !nodeId || addLinkedNode.isPending.value) return
   try {
     await addLinkedNode.mutateAsync({
       workspaceId: props.workspaceId,
-      args: [current.id, { nodeId: linkNodeId.value }],
+      args: [current.id, { nodeId }],
     })
-    linkNodeId.value = ''
-    nodePickerOpen.value = false
   } catch (err) {
     store.pushToast(normalizeApiError(err).message, 'error')
   }
@@ -518,30 +504,13 @@ async function handleRemoveLinkedNode(nodeId: UUID) {
   }
 }
 
-async function submitResource() {
+async function submitResource(draft: ResourceDraft) {
   const current = detail.value
-  const title = resourceTitle.value.trim()
-  const url = resourceUrl.value.trim()
-  if (!current || !title || !url) return
-  if (!safeHttpUrl(url)) { store.pushToast('请输入 HTTP 或 HTTPS 链接', 'error'); return }
-  try {
-    await createResource.mutateAsync({
-      workspaceId: props.workspaceId,
-      args: [
-        {
-          taskId: current.id,
-          title,
-          url,
-          resourceType: resourceType.value,
-        },
-      ],
-    })
-    resourceTitle.value = ''
-    resourceUrl.value = ''
-    resourceOpen.value = false
-  } catch (err) {
-    store.pushToast(normalizeApiError(err).message, 'error')
-  }
+  if (!current) return
+  await createResource.mutateAsync({
+    workspaceId: props.workspaceId,
+    args: [{ taskId: current.id, ...draft }],
+  })
 }
 
 async function handleDeleteResource(resourceId: UUID) {
@@ -864,14 +833,10 @@ async function handleTrash() {
         <section class="drawer-section">
           <div class="drawer-section-head">
             <h3>关联板块</h3>
-            <button
-              type="button"
-              class="wb-icon size-6!"
-              aria-label="添加关联板块"
-              @click="nodePickerOpen = !nodePickerOpen"
-            >
-              <Plus class="size-3.5" />
-            </button>
+            <NodePickerPopover :key="detail.id" label="添加关联板块" :nodes="availableLinkNodes"
+              trigger-class="wb-icon size-6!" :disabled="addLinkedNode.isPending.value" @select="handleAddLinkedNode">
+              <Plus class="size-3.5" aria-hidden="true" />
+            </NodePickerPopover>
           </div>
 
           <ul v-if="detail.linkedNodes.length" class="mt-2 grid gap-1">
@@ -898,28 +863,17 @@ async function handleTrash() {
               </button>
             </li>
           </ul>
-          <p v-else-if="!nodePickerOpen" class="mt-1.5 text-xs text-[var(--text-muted)]">暂无关联板块</p>
-
-          <form v-if="nodePickerOpen" class="mt-2 flex gap-1.5" @submit.prevent="handleAddLinkedNode">
-            <ChoiceMenu v-model="linkNodeId" label="选择关联板块" :options="availableLinkNodes.map((row) => ({value:row.id,label:row.pathLabel}))" />
-            <button type="submit" class="wb-button wb-primary" :disabled="!linkNodeId || addLinkedNode.isPending.value">
-              关联
-            </button>
-          </form>
+          <p v-else class="mt-1.5 text-xs text-[var(--text-muted)]">暂无关联板块</p>
         </section>
 
         <!-- Learning Resources / Notes -->
         <section class="drawer-section">
           <div class="drawer-section-head">
             <h3>学习资料 / 笔记</h3>
-            <button
-              type="button"
-              class="wb-icon size-6!"
-              aria-label="添加学习资料"
-              @click="resourceOpen = !resourceOpen"
-            >
-              <Plus class="size-3.5" />
-            </button>
+            <QuickResourcePopover :key="detail.id" label="添加学习资料" trigger-class="wb-icon size-6!"
+              :disabled="createResource.isPending.value" :save="submitResource">
+              <Plus class="size-3.5" aria-hidden="true" />
+            </QuickResourcePopover>
           </div>
 
           <ul v-if="resources.length" class="mt-2 grid gap-1">
@@ -951,16 +905,7 @@ async function handleTrash() {
               </button>
             </li>
           </ul>
-          <p v-else-if="!resourceOpen" class="mt-1.5 text-xs text-[var(--text-muted)]">暂无学习资料</p>
-
-          <form v-if="resourceOpen" class="mt-2 grid gap-1.5" @submit.prevent="submitResource">
-            <input v-model="resourceTitle" class="wb-field h-7 text-xs" placeholder="资料标题" required aria-label="资料标题" />
-            <input v-model="resourceUrl" type="url" class="wb-field h-7 text-xs" placeholder="https://…" required aria-label="资料链接" />
-            <div class="flex items-center justify-between gap-2">
-              <ChoiceMenu v-model="resourceType" label="资料类型" :options="[{value:'link',label:'外部链接'},{value:'note',label:'笔记'}]" />
-              <button type="submit" class="wb-button wb-primary" :disabled="createResource.isPending.value">保存</button>
-            </div>
-          </form>
+          <p v-else class="mt-1.5 text-xs text-[var(--text-muted)]">暂无学习资料</p>
         </section>
       <footer class="los-task-lifecycle">
         <button type="button" class="wb-button" @click="handleToggleArchive">
