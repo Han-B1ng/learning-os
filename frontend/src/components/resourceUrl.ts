@@ -1,4 +1,4 @@
-import { safeHttpUrl } from '@/modules/tasks/markdown'
+import { safeHttpUrl } from '@/shared/safeUrl'
 
 const noteHosts = [
   'notion.so', 'notion.site', 'feishu.cn', 'larksuite.com',

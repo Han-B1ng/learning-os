@@ -305,6 +305,10 @@ public final class McpToolRegistry {
     private McpToolRegistry() {
     }
 
+    public static List<ToolDefinition> allTools() {
+        return TOOLS;
+    }
+
     public static List<ToolDefinition> listAllowedTools(RequestActor actor) {
         return TOOLS.stream()
                 .filter(tool -> tool.isAllowedFor(actor))

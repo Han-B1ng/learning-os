@@ -2,8 +2,8 @@
 import { computed, ref, useId } from 'vue'
 import { Layers, Search } from 'lucide-vue-next'
 import type { UUID } from '@/api/types'
-import NodeGlyph from '@/modules/nodes/NodeGlyph.vue'
-import type { FlatTreeOption } from '@/modules/tree/treeUtils'
+import NodeGlyph from './NodeGlyph.vue'
+import type { FlatTreeOption } from '@/shared/treeOption'
 import AnchoredPopover from './AnchoredPopover.vue'
 import { menuIndex } from './choiceMenu'
 
