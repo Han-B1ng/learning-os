@@ -6,7 +6,7 @@
 
 - **Backend**：Java 21、Spring Boot 3.4、Maven、MyBatis-Plus、Flyway、PostgreSQL 16、OpenAPI（springdoc）、自研 Streamable HTTP JSON-RPC MCP 适配层
 - **Frontend**：Vue 3、TypeScript、Vite、Tailwind CSS 4、Pinia（纯客户端 UI 状态）、TanStack Vue Query（服务端缓存）、AntV G6（知识图谱）、Vitest
-- **Deploy**：Docker Compose、Caddy 反向代理、Supabase PostgreSQL（Session Pooler + Transaction Pooler）
+- **Deploy**：Docker Compose、容器内 Nginx（`deploy/nginx/`，宿主机兼容 Nginx/Caddy 反向代理）、Supabase PostgreSQL（Session Pooler + Transaction Pooler）
 
 ## 仓库目录
 
@@ -14,7 +14,7 @@
 | --- | --- |
 | `backend/` | Spring Boot 模块化单体服务、Flyway 迁移（`V001..V005`）、`openapi.json` 契约与单元/集成测试 |
 | `frontend/` | Vue 3 工作台前端（树/图谱/列表/看板/Inbox/审计/设置）、AST 架构 Linter 与 Vitest 单测 |
-| `deploy/` | 生产容器编排、Caddy 配置与 Supabase 角色加固脚本 |
+| `deploy/` | 生产容器编排、Nginx 容器配置（`deploy/nginx/`，宿主机兼容 Nginx/Caddy 反代）与 Supabase 角色加固脚本 |
 | `docs/` | 精炼后的产品领域基线、V1 架构基线与远期演进储备 |
 
 ## 本地开发与验证
