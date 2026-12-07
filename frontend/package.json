@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "lint": "node scripts/lint-architecture.mjs",
     "type-check": "vue-tsc -b",
     "test": "vitest run",
     "test:watch": "vitest",

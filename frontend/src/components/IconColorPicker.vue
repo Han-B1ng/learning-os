@@ -4,7 +4,7 @@ import { Check, ChevronDown } from 'lucide-vue-next'
 import {
   encodeIcon, iconCatalog, iconColorKeys, iconColorValue, iconColors, iconKeys, iconLabels, parseIcon,
   type IconKey,
-} from '@/modules/workbench/iconCatalog'
+} from '@/shared/iconCatalog'
 
 const props = withDefaults(defineProps<{ fallback?: IconKey; label?: string }>(), { fallback: 'layers', label: '图标与颜色' })
 const model = defineModel<string | null>({ required: true })

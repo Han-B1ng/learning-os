@@ -81,6 +81,10 @@ export interface CreateAiConnectionResponse {
   plainTextToken: string
 }
 
+export interface CreateCommentRequest {
+  body: string
+}
+
 export interface CreateExternalResourceRequest {
   nodeId?: UUID | null
   resourceType?: 'link' | 'note'
@@ -150,6 +154,12 @@ export interface CreateWorkspaceRequest {
   icon?: string | null
   issuePrefix?: string
   name: string
+}
+
+export interface CurrentUser {
+  displayName: string
+  email: string
+  id: UUID
 }
 
 export interface ExternalResourceResponse {
@@ -292,6 +302,12 @@ export interface SavedViewResponse {
   workspaceId: UUID
 }
 
+export interface SessionState {
+  authRequired: boolean
+  authenticated: boolean
+  user: CurrentUser | null
+}
+
 export interface TaskBriefResponse {
   id: UUID
   identifier: string
@@ -371,6 +387,10 @@ export interface TrashedTaskItem {
   taskKey: string
   title: string
   version: number
+}
+
+export interface UnlockRequest {
+  passcode: string
 }
 
 export interface UpdateKnowledgeNodeRequest {

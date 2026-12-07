@@ -56,24 +56,24 @@ public class OwnerSessionCurrentUserProvider implements CurrentUserProvider {
                 : Optional.empty();
     }
 
-    boolean isEnabled() {
+    public boolean isEnabled() {
         return properties.enabled();
     }
 
-    CurrentUser owner() {
+    public CurrentUser owner() {
         return owner;
     }
 
-    boolean matchesPasscode(String candidate) {
+    public boolean matchesPasscode(String candidate) {
         return isEnabled() && candidate != null && candidate.length() <= OwnerAuthProperties.MAX_PASSCODE_LENGTH
                 && MessageDigest.isEqual(passcodeDigest, digest(candidate));
     }
 
-    ResponseCookie issueCookie() {
+    public ResponseCookie issueCookie() {
         return cookie(tokens.issue(), lifetime());
     }
 
-    ResponseCookie clearCookie() {
+    public ResponseCookie clearCookie() {
         return cookie("", Duration.ZERO);
     }
 

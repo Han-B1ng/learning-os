@@ -171,7 +171,7 @@ public class GraphService {
      * 4) doneCount > 0 && doneCount < effectiveTaskCount -> "purple"
      * 5) otherwise (empty or all backlog/todo) -> "gray"
      */
-    static String computeDefaultColorKey(long effective, long done, long inProgress, long review) {
+    public static String computeDefaultColorKey(long effective, long done, long inProgress, long review) {
         if (inProgress > 0) {
             return "blue";
         }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { GraphColorKey } from '@/api/types'
-import { GRAPH_STATUS_META } from '@/modules/graph/semantics'
+import { GRAPH_STATUS_META } from '@/shared/graphStatusMeta'
 
 const props = withDefaults(
   defineProps<{
