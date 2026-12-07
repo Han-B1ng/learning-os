@@ -1,14 +1,10 @@
 package com.learningos.workflow.service;
 
-import com.learningos.common.identity.CurrentUser;
-import com.learningos.common.identity.CurrentUserProvider;
 import com.learningos.common.web.ResourceNotFoundException;
 import com.learningos.workflow.api.TaskTemplateApi;
 import com.learningos.workflow.api.TaskTemplateView;
-import com.learningos.workflow.dto.CreateTaskTemplateRequest;
 import com.learningos.workflow.entity.TaskTemplateEntity;
 import com.learningos.workflow.mapper.TaskTemplateMapper;
-import com.learningos.workspace.api.WorkspaceAccessApi;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,46 +45,9 @@ public class TaskTemplateServiceImpl implements TaskTemplateApi {
     );
 
     private final TaskTemplateMapper taskTemplateMapper;
-    private final CurrentUserProvider currentUserProvider;
-    private final WorkspaceAccessApi workspaceAccessApi;
 
-    public TaskTemplateServiceImpl(
-            TaskTemplateMapper taskTemplateMapper,
-            CurrentUserProvider currentUserProvider,
-            WorkspaceAccessApi workspaceAccessApi
-    ) {
+    public TaskTemplateServiceImpl(TaskTemplateMapper taskTemplateMapper) {
         this.taskTemplateMapper = taskTemplateMapper;
-        this.currentUserProvider = currentUserProvider;
-        this.workspaceAccessApi = workspaceAccessApi;
-    }
-
-    public List<TaskTemplateView> listTemplatesForCurrentUser(UUID workspaceId) {
-        requireOwnedWorkspace(workspaceId);
-        return listByWorkspace(workspaceId);
-    }
-
-    @Transactional
-    public TaskTemplateView createTemplateForCurrentUser(UUID workspaceId, CreateTaskTemplateRequest request) {
-        requireOwnedWorkspace(workspaceId);
-        return createTemplate(
-                workspaceId,
-                request.name(),
-                request.descriptionTemplate(),
-                request.defaultPriority(),
-                request.subtaskTitles(),
-                request.sort()
-        );
-    }
-
-    @Transactional
-    public void deleteTemplateForCurrentUser(UUID workspaceId, UUID templateId) {
-        requireOwnedWorkspace(workspaceId);
-        deleteTemplate(workspaceId, templateId);
-    }
-
-    private void requireOwnedWorkspace(UUID workspaceId) {
-        CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
     }
 
     @Override

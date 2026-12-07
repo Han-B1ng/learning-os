@@ -1,14 +1,10 @@
 package com.learningos.workflow.service;
 
-import com.learningos.common.identity.CurrentUser;
-import com.learningos.common.identity.CurrentUserProvider;
 import com.learningos.common.web.ResourceNotFoundException;
 import com.learningos.workflow.api.WorkflowStatusApi;
 import com.learningos.workflow.api.WorkflowStatusView;
 import com.learningos.workflow.entity.WorkflowStatusEntity;
 import com.learningos.workflow.mapper.WorkflowStatusMapper;
-import com.learningos.workflow.vo.WorkflowStatusResponse;
-import com.learningos.workspace.api.WorkspaceAccessApi;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,26 +28,9 @@ public class WorkflowStatusServiceImpl implements WorkflowStatusApi {
     );
 
     private final WorkflowStatusMapper workflowStatusMapper;
-    private final CurrentUserProvider currentUserProvider;
-    private final WorkspaceAccessApi workspaceAccessApi;
 
-    public WorkflowStatusServiceImpl(
-            WorkflowStatusMapper workflowStatusMapper,
-            CurrentUserProvider currentUserProvider,
-            WorkspaceAccessApi workspaceAccessApi
-    ) {
+    public WorkflowStatusServiceImpl(WorkflowStatusMapper workflowStatusMapper) {
         this.workflowStatusMapper = workflowStatusMapper;
-        this.currentUserProvider = currentUserProvider;
-        this.workspaceAccessApi = workspaceAccessApi;
-    }
-
-    public List<WorkflowStatusResponse> listStatusesForCurrentUser(UUID workspaceId) {
-        CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
-        return listByWorkspaceId(workspaceId).stream()
-                .map(s -> new WorkflowStatusResponse(
-                        s.id(), s.name(), s.color(), s.category(), s.sort(), s.isDefault()))
-                .toList();
     }
 
     @Override

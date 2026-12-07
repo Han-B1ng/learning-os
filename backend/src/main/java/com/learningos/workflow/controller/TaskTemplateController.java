@@ -2,7 +2,7 @@ package com.learningos.workflow.controller;
 
 import com.learningos.workflow.api.TaskTemplateView;
 import com.learningos.workflow.dto.CreateTaskTemplateRequest;
-import com.learningos.workflow.service.TaskTemplateServiceImpl;
+import com.learningos.workflow.service.TaskTemplateApplicationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -24,9 +24,9 @@ import java.util.UUID;
 @RequestMapping("/api/v1/workspaces/{workspaceId}/templates")
 public class TaskTemplateController {
 
-    private final TaskTemplateServiceImpl taskTemplateService;
+    private final TaskTemplateApplicationService taskTemplateService;
 
-    public TaskTemplateController(TaskTemplateServiceImpl taskTemplateService) {
+    public TaskTemplateController(TaskTemplateApplicationService taskTemplateService) {
         this.taskTemplateService = taskTemplateService;
     }
 

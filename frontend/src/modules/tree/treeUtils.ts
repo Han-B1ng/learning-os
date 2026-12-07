@@ -1,12 +1,7 @@
 import type { KnowledgeTreeNodeResponse, UUID } from '@/api/types'
+import type { FlatTreeOption } from '@/shared/treeOption'
 
-export interface FlatTreeOption {
-  id: UUID
-  name: string
-  depth: number
-  pathLabel: string
-  node: KnowledgeTreeNodeResponse
-}
+export type { FlatTreeOption }
 
 export function flattenKnowledgeTree(
   nodes: KnowledgeTreeNodeResponse[],

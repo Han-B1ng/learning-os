@@ -1,6 +1,6 @@
 package com.learningos.workflow.controller;
 
-import com.learningos.workflow.service.WorkflowStatusServiceImpl;
+import com.learningos.workflow.service.WorkflowStatusApplicationService;
 import com.learningos.workflow.vo.WorkflowStatusResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -17,9 +17,9 @@ import java.util.UUID;
 @RequestMapping("/api/v1/workspaces/{workspaceId}/statuses")
 public class WorkflowStatusController {
 
-    private final WorkflowStatusServiceImpl workflowStatusService;
+    private final WorkflowStatusApplicationService workflowStatusService;
 
-    public WorkflowStatusController(WorkflowStatusServiceImpl workflowStatusService) {
+    public WorkflowStatusController(WorkflowStatusApplicationService workflowStatusService) {
         this.workflowStatusService = workflowStatusService;
     }
 
