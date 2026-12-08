@@ -12,6 +12,7 @@ import com.learningos.graph.vo.WorkspaceGraphResponse;
 import com.learningos.knowledge.dto.CreateKnowledgeLinkRequest;
 import com.learningos.knowledge.dto.CreateKnowledgeNodeRequest;
 import com.learningos.knowledge.dto.MoveKnowledgeNodeRequest;
+import com.learningos.knowledge.dto.NodeVersionRequest;
 import com.learningos.knowledge.dto.UpdateKnowledgeNodeRequest;
 import com.learningos.knowledge.service.KnowledgeLinkService;
 import com.learningos.knowledge.service.KnowledgeNodeService;
@@ -191,8 +192,9 @@ public class McpServerService {
             }
             case "get_knowledge_tree" -> {
                 UUID workspaceId = requireUuid(args, "workspaceId");
-                List<KnowledgeTreeNodeResponse> tree = knowledgeNodeService.getTree(workspaceId);
-                WorkspaceGraphResponse graph = graphService.getWorkspaceGraph(workspaceId);
+                boolean includeArchived = Boolean.TRUE.equals(optionalBoolean(args, "includeArchived"));
+                List<KnowledgeTreeNodeResponse> tree = knowledgeNodeService.getTree(workspaceId, includeArchived);
+                WorkspaceGraphResponse graph = graphService.getWorkspaceGraph(workspaceId, includeArchived);
                 Map<String, Object> combined = new LinkedHashMap<>();
                 combined.put("workspaceId", workspaceId);
                 combined.put("tree", tree);
@@ -305,6 +307,16 @@ public class McpServerService {
                             null, null, null,
                             requireLong(args, "version")
                     ))
+            );
+            case "archive_knowledge_node" -> knowledgeNodeService.archiveNode(
+                    requireUuid(args, "workspaceId"),
+                    requireUuid(args, "nodeId"),
+                    new NodeVersionRequest(requireLong(args, "version"))
+            );
+            case "unarchive_knowledge_node" -> knowledgeNodeService.unarchiveNode(
+                    requireUuid(args, "workspaceId"),
+                    requireUuid(args, "nodeId"),
+                    new NodeVersionRequest(requireLong(args, "version"))
             );
             case "create_knowledge_link" -> knowledgeLinkService.createLink(
                     requireUuid(args, "workspaceId"),

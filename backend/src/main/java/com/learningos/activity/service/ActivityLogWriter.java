@@ -4,8 +4,10 @@ import com.learningos.activity.api.ActivityLogApi;
 import com.learningos.activity.entity.ActivityLogEntity;
 import com.learningos.activity.mapper.ActivityLogMapper;
 import com.learningos.activity.vo.ActivityLogResponse;
+import com.learningos.common.event.WorkspaceChangedEvent;
 import com.learningos.common.identity.RequestActor;
 import com.learningos.common.identity.RequestActorContext;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,9 +24,14 @@ import java.util.UUID;
 public class ActivityLogWriter implements ActivityLogApi {
 
     private final ActivityLogMapper activityLogMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
-    public ActivityLogWriter(ActivityLogMapper activityLogMapper) {
+    public ActivityLogWriter(
+            ActivityLogMapper activityLogMapper,
+            ApplicationEventPublisher eventPublisher
+    ) {
         this.activityLogMapper = activityLogMapper;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -70,6 +77,14 @@ public class ActivityLogWriter implements ActivityLogApi {
         entity.setSummary(summary != null ? summary : Map.of());
         entity.setCreatedAt(Instant.now().truncatedTo(ChronoUnit.MICROS));
         activityLogMapper.insert(entity);
+        eventPublisher.publishEvent(new WorkspaceChangedEvent(
+                workspaceId,
+                entityType,
+                entityId,
+                action,
+                entity.getSource(),
+                entity.getCreatedAt()
+        ));
         return ActivityLogResponse.fromEntity(entity);
     }
 }

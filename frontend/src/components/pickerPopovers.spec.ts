@@ -25,7 +25,7 @@ function mount(component: Component, props: Record<string, unknown>) {
 
 function row(id: string, name: string, pathLabel: string): FlatTreeOption {
   return { id, name, pathLabel, depth: 1, node: { id, name, icon: null, parentId: 'root', workspaceId: 'space',
-    isFavorite: false, pinnedX: null, pinnedY: null, description: null, sort: 0, version: 1,
+    isFavorite: false, pinnedX: null, pinnedY: null, archivedAt: null, description: null, sort: 0, version: 1,
     createdAt: '', updatedAt: '', children: [] } }
 }
 

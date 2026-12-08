@@ -652,6 +652,10 @@
       "GraphNodeResponse" : {
         "description" : "Knowledge graph node with subtree-aggregated authoritative task statistics",
         "properties" : {
+          "archivedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
           "backlogCount" : {
             "format" : "int64",
             "type" : "integer"
@@ -824,6 +828,10 @@
       "KnowledgeNodeResponse" : {
         "description" : "Flat knowledge node representation",
         "properties" : {
+          "archivedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
           "createdAt" : {
             "format" : "date-time",
             "type" : "string"
@@ -878,6 +886,10 @@
       "KnowledgeTreeNodeResponse" : {
         "description" : "Recursive knowledge tree node representation",
         "properties" : {
+          "archivedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
           "children" : {
             "items" : {
               "description" : "Recursive knowledge tree node representation"
@@ -2135,6 +2147,34 @@
         "tags" : [ "Activity" ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/events" : {
+      "get" : {
+        "operationId" : "streamEvents",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/event-stream" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "SSE stream emitting connected, workspace_changed, and heartbeat events"
+          }
+        },
+        "summary" : "Subscribe to real-time workspace change events (SSE)",
+        "tags" : [ "Workspace Events" ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/graph" : {
       "get" : {
         "operationId" : "getWorkspaceGraph",
@@ -2145,6 +2185,14 @@
           "schema" : {
             "format" : "uuid",
             "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "includeArchived",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
           }
         } ],
         "responses" : {
@@ -2159,7 +2207,7 @@
             "description" : "OK"
           }
         },
-        "summary" : "Fetch all active knowledge nodes with subtree-aggregated task statistics and default color keys",
+        "summary" : "Fetch knowledge nodes with subtree-aggregated task statistics and default color keys (excludes archived nodes by default)",
         "tags" : [ "Knowledge Graph" ]
       }
     },
@@ -2422,6 +2470,52 @@
           }
         },
         "summary" : "Update a knowledge node's name, description, icon, or sibling sort with optimistic locking",
+        "tags" : [ "Knowledge Tree" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/nodes/{nodeId}/archive" : {
+      "post" : {
+        "operationId" : "archiveNode",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "nodeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NodeVersionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/KnowledgeNodeResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Archive a knowledge node and its non-deleted unarchived descendants",
         "tags" : [ "Knowledge Tree" ]
       }
     },
@@ -2726,6 +2820,52 @@
           }
         },
         "summary" : "Move a knowledge node subtree and all of its assigned tasks to Trash",
+        "tags" : [ "Knowledge Tree" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/nodes/{nodeId}/unarchive" : {
+      "post" : {
+        "operationId" : "unarchiveNode",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "nodeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NodeVersionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/KnowledgeNodeResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Unarchive a knowledge node and its archived descendants",
         "tags" : [ "Knowledge Tree" ]
       }
     },
@@ -3716,6 +3856,14 @@
             "format" : "uuid",
             "type" : "string"
           }
+        }, {
+          "in" : "query",
+          "name" : "includeArchived",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -3732,7 +3880,7 @@
             "description" : "OK"
           }
         },
-        "summary" : "Fetch the complete active knowledge tree for a workspace",
+        "summary" : "Fetch the knowledge tree for a workspace (excludes archived nodes by default)",
         "tags" : [ "Knowledge Tree" ]
       }
     },
@@ -3927,6 +4075,9 @@
   }, {
     "description" : "External learning links and notes attached to knowledge nodes or tasks",
     "name" : "External Resources"
+  }, {
+    "description" : "Real-time workspace change notifications via Server-Sent Events",
+    "name" : "Workspace Events"
   }, {
     "description" : "Service health endpoints",
     "name" : "System"

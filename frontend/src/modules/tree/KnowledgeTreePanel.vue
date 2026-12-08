@@ -3,12 +3,12 @@ import IconColorPicker from '@/components/IconColorPicker.vue'
 import { iconCatalog, parseIcon } from '@/modules/workbench/iconCatalog'
 import ChoiceMenu from '@/components/ChoiceMenu.vue'
 import { computed, ref } from 'vue'
-import { ChevronDown, Plus, Star } from 'lucide-vue-next'
+import { Archive, ChevronDown, Plus, Star } from 'lucide-vue-next'
 import { useRouter } from 'vue-router'
 import { normalizeApiError } from '@/api/client'
 import {
-  useCreateNodeMutation, useKnowledgeTreeQuery, useMoveNodeMutation,
-  useTrashNodeMutation, useUpdateNodeMutation, useWorkspaceGraphQuery,
+  useArchiveNodeMutation, useCreateNodeMutation, useKnowledgeTreeQuery, useMoveNodeMutation,
+  useTrashNodeMutation, useUnarchiveNodeMutation, useUpdateNodeMutation, useWorkspaceGraphQuery,
 } from '@/api/queries'
 import type { KnowledgeTreeNodeResponse, UUID } from '@/api/types'
 import BaseModal from '@/components/BaseModal.vue'
@@ -21,34 +21,42 @@ const props = defineProps<{ workspaceId: UUID }>()
 
 const router = useRouter()
 const store = useWorkbenchStore()
-const tree = useKnowledgeTreeQuery(() => props.workspaceId)
-const graph = useWorkspaceGraphQuery(() => props.workspaceId)
+const showArchived = ref(false)
+const tree = useKnowledgeTreeQuery(() => props.workspaceId, computed(() => ({ includeArchived: showArchived.value })))
+const graph = useWorkspaceGraphQuery(() => props.workspaceId, computed(() => ({ includeArchived: showArchived.value })))
 const create = useCreateNodeMutation()
 const update = useUpdateNodeMutation()
 const move = useMoveNodeMutation()
+const archive = useArchiveNodeMutation()
+const unarchive = useUnarchiveNodeMutation()
 const trash = useTrashNodeMutation()
 
 const treeOpen = ref(true)
 const favoritesOpen = ref(true)
-const mode = ref<Exclude<TreeAction, 'favorite'> | null>(null)
+const mode = ref<Exclude<TreeAction, 'favorite' | 'unarchive'> | null>(null)
 const targetId = ref<UUID | null>(null)
 const name = ref('')
 const icon = ref<string | null>(null)
 const parentId = ref('')
 const error = ref('')
-const busy = computed(() => create.isPending.value || update.isPending.value || move.isPending.value || trash.isPending.value)
+const busy = computed(() =>
+  create.isPending.value || update.isPending.value || move.isPending.value ||
+  archive.isPending.value || unarchive.isPending.value || trash.isPending.value,
+)
 const rows = computed(() => tree.data.value ?? [])
 const flat = computed(() => flattenKnowledgeTree(rows.value))
-const favorites = computed(() => favoriteTreeOptions(flat.value))
+const favorites = computed(() => favoriteTreeOptions(flat.value).filter((row) => !row.node.archivedAt))
 const colors = computed(() => new Map(graph.data.value?.nodes.map((node) => [node.id, node.defaultColorKey])))
 const target = computed(() => flat.value.find((row) => row.id === targetId.value)?.node)
 const moveOptions = computed(() => {
   if (!target.value) return []
   const excluded = collectDescendantIds(target.value)
   excluded.add(target.value.id)
-  return flat.value.filter((row) => !excluded.has(row.id))
+  return flat.value.filter((row) => !excluded.has(row.id) && !row.node.archivedAt)
 })
-const actionTitles = { create: '新建知识板块', rename: '编辑板块', move: '移动板块', trash: '移入回收站' }
+const actionTitles = {
+  create: '新建知识板块', rename: '编辑板块', move: '移动板块', archive: '归档知识板块', trash: '移入回收站',
+}
 const modalTitle = computed(() => mode.value ? actionTitles[mode.value] : '')
 
 async function favorite(node: KnowledgeTreeNodeResponse) {
@@ -64,13 +72,27 @@ async function favorite(node: KnowledgeTreeNodeResponse) {
   }
 }
 
+async function handleUnarchive(node: KnowledgeTreeNodeResponse) {
+  if (busy.value) return
+  try {
+    await unarchive.mutateAsync({ workspaceId: props.workspaceId, args: [node.id, { version: node.version }] })
+    store.pushToast(`已取消归档「${node.name}」`, 'success')
+  } catch (problem) {
+    store.pushToast(normalizeApiError(problem).message, 'error')
+  }
+}
+
 function choose(action: TreeAction, node: KnowledgeTreeNodeResponse | null = null) {
   if (busy.value) return
   if (action === 'favorite' && node) {
     void favorite(node)
     return
   }
-  if (action === 'favorite') return
+  if (action === 'unarchive' && node) {
+    void handleUnarchive(node)
+    return
+  }
+  if (action === 'favorite' || action === 'unarchive') return
   targetId.value = node?.id ?? null
   name.value = action === 'rename' ? node?.name ?? '' : ''
   icon.value = action === 'rename' ? node?.icon ?? null : null
@@ -107,6 +129,9 @@ async function submit() {
       }
       await move.mutateAsync({ workspaceId, nodeId: node.id, payload: { parentId: parentId.value || null, version: node.version } })
       if (parentId.value) store.setNodeExpanded(parentId.value, true)
+    } else if (node && mode.value === 'archive') {
+      await archive.mutateAsync({ workspaceId, args: [node.id, { version: node.version }] })
+      store.pushToast(`已归档「${node.name}」及其子板块`, 'success')
     } else if (node && mode.value === 'trash') {
       const removed = collectDescendantIds(node)
       removed.add(node.id)
@@ -149,7 +174,20 @@ defineExpose({ openCreate: () => choose('create') })
       <button type="button" class="wb-section-label" :aria-expanded="treeOpen" @click="treeOpen = !treeOpen">
         知识树 <ChevronDown class="size-3.5" :class="{ '-rotate-90': !treeOpen }" />
       </button>
-      <button type="button" class="wb-icon" aria-label="新建顶层知识板块" :disabled="busy" @click="choose('create')"><Plus class="size-4" /></button>
+      <div class="flex items-center gap-0.5">
+        <button
+          type="button"
+          class="wb-icon"
+          :class="{ 'text-[var(--accent)]': showArchived }"
+          :aria-pressed="showArchived"
+          :aria-label="showArchived ? '隐藏已归档板块' : '显示已归档板块'"
+          :title="showArchived ? '隐藏已归档板块' : '显示已归档板块'"
+          @click="showArchived = !showArchived"
+        >
+          <Archive class="size-3.5" />
+        </button>
+        <button type="button" class="wb-icon" aria-label="新建顶层知识板块" :disabled="busy" @click="choose('create')"><Plus class="size-4" /></button>
+      </div>
     </div>
     <template v-if="treeOpen">
       <p v-if="tree.isLoading.value" class="wb-nav-hint" role="status">加载中…</p>
@@ -175,6 +213,7 @@ defineExpose({ openCreate: () => choose('create') })
         「{{ target?.name }}」的目标位置
         <ChoiceMenu v-model="parentId" label="目标位置" :options="[{value:'',label:'顶层'},...moveOptions.map((row) => ({value:row.id,label:row.pathLabel}))]"  />
       </div>
+      <p v-else-if="mode === 'archive'">将「{{ target?.name }}」及其子板块归档？已完成任务的成果会保留在父板块统计中，归档后不可直接新建子板块或任务。</p>
       <p v-else-if="mode === 'trash'">将「{{ target?.name }}」及其子板块和任务移入回收站？</p>
       <p v-if="error" role="alert" class="wb-error">{{ error }}</p>
       <button type="submit" class="wb-button wb-primary justify-self-end" :disabled="busy">确认</button>

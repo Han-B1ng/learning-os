@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -66,10 +67,13 @@ public class KnowledgeNodeController {
         return knowledgeNodeService.createNode(workspaceId, request);
     }
 
-    @Operation(summary = "Fetch the complete active knowledge tree for a workspace")
+    @Operation(summary = "Fetch the knowledge tree for a workspace (excludes archived nodes by default)")
     @GetMapping("/tree")
-    public List<KnowledgeTreeNodeResponse> getTree(@PathVariable UUID workspaceId) {
-        return knowledgeNodeService.getTree(workspaceId);
+    public List<KnowledgeTreeNodeResponse> getTree(
+            @PathVariable UUID workspaceId,
+            @RequestParam(defaultValue = "false") boolean includeArchived
+    ) {
+        return knowledgeNodeService.getTree(workspaceId, includeArchived);
     }
 
     @Operation(summary = "Update a knowledge node's name, description, icon, or sibling sort with optimistic locking")
@@ -90,6 +94,26 @@ public class KnowledgeNodeController {
             @Valid @RequestBody MoveKnowledgeNodeRequest request
     ) {
         return knowledgeNodeService.moveNode(workspaceId, nodeId, request);
+    }
+
+    @Operation(summary = "Archive a knowledge node and its non-deleted unarchived descendants")
+    @PostMapping("/nodes/{nodeId}/archive")
+    public KnowledgeNodeResponse archiveNode(
+            @PathVariable UUID workspaceId,
+            @PathVariable UUID nodeId,
+            @Valid @RequestBody NodeVersionRequest request
+    ) {
+        return knowledgeNodeService.archiveNode(workspaceId, nodeId, request);
+    }
+
+    @Operation(summary = "Unarchive a knowledge node and its archived descendants")
+    @PostMapping("/nodes/{nodeId}/unarchive")
+    public KnowledgeNodeResponse unarchiveNode(
+            @PathVariable UUID workspaceId,
+            @PathVariable UUID nodeId,
+            @Valid @RequestBody NodeVersionRequest request
+    ) {
+        return knowledgeNodeService.unarchiveNode(workspaceId, nodeId, request);
     }
 
     @Operation(summary = "Move a knowledge node subtree and all of its assigned tasks to Trash")

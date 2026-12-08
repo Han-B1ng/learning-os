@@ -1,10 +1,12 @@
 package com.learningos.workflow.service;
 
+import com.learningos.common.event.WorkspaceChangedEvent;
 import com.learningos.common.web.ResourceNotFoundException;
 import com.learningos.workflow.api.TaskTemplateApi;
 import com.learningos.workflow.api.TaskTemplateView;
 import com.learningos.workflow.entity.TaskTemplateEntity;
 import com.learningos.workflow.mapper.TaskTemplateMapper;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,9 +47,14 @@ public class TaskTemplateServiceImpl implements TaskTemplateApi {
     );
 
     private final TaskTemplateMapper taskTemplateMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
-    public TaskTemplateServiceImpl(TaskTemplateMapper taskTemplateMapper) {
+    public TaskTemplateServiceImpl(
+            TaskTemplateMapper taskTemplateMapper,
+            ApplicationEventPublisher eventPublisher
+    ) {
         this.taskTemplateMapper = taskTemplateMapper;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -108,6 +115,8 @@ public class TaskTemplateServiceImpl implements TaskTemplateApi {
         entity.setSubtaskTitles(cleanedSubtasks);
         entity.setSort(sort != null ? sort : 0);
         taskTemplateMapper.insert(entity);
+        eventPublisher.publishEvent(WorkspaceChangedEvent.fromCurrentActor(
+                workspaceId, "task_template", entity.getId(), "task_template.created"));
         return toView(entity);
     }
 
@@ -118,6 +127,8 @@ public class TaskTemplateServiceImpl implements TaskTemplateApi {
         if (deleted == 0) {
             throw new ResourceNotFoundException("Task template not found");
         }
+        eventPublisher.publishEvent(WorkspaceChangedEvent.fromCurrentActor(
+                workspaceId, "task_template", templateId, "task_template.deleted"));
     }
 
     private TaskTemplateView toView(TaskTemplateEntity entity) {

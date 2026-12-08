@@ -5,7 +5,7 @@ import { collectDescendantIds, favoriteTreeOptions, flattenKnowledgeTree } from 
 function node(id: string, isFavorite: boolean, children: KnowledgeTreeNodeResponse[] = []): KnowledgeTreeNodeResponse {
   return {
     id, name: id, isFavorite, children, workspaceId: 'ws', version: 0, sort: 0,
-    parentId: null, description: null, icon: null, pinnedX: null, pinnedY: null,
+    parentId: null, description: null, icon: null, pinnedX: null, pinnedY: null, archivedAt: null,
     createdAt: '2026-11-30T00:00:00Z', updatedAt: '2026-11-30T00:00:00Z',
   }
 }

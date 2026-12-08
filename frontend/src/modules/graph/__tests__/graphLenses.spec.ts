@@ -16,6 +16,7 @@ function makeGraphNode(overrides: Partial<GraphNodeResponse>): GraphNodeResponse
     isFavorite: false,
     pinnedX: null,
     pinnedY: null,
+    archivedAt: null,
     sort: 0,
     effectiveTaskCount: 0,
     doneCount: 0,

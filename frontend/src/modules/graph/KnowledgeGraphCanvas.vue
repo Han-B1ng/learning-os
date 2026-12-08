@@ -29,6 +29,7 @@ const props = withDefaults(defineProps<{
   blockedNodeIds?: ReadonlySet<string>
   enablePin?: boolean
   pinBusy?: boolean
+  showArchivedToggle?: boolean
 }>(), {
   selectedNodeId: null,
   focusedNodeId: null,
@@ -36,7 +37,10 @@ const props = withDefaults(defineProps<{
   blockedNodeIds: () => new Set<string>(),
   enablePin: false,
   pinBusy: false,
+  showArchivedToggle: false,
 })
+
+const includeArchived = defineModel<boolean>('includeArchived', { default: false })
 
 const emit = defineEmits<{
   'select-node': [id: string]
@@ -729,8 +733,9 @@ onBeforeUnmount(() => {
         <RotateCcw v-if="focusedIds" :size="14" /><Crosshair v-else :size="14" />
         {{ focusedIds ? '退出聚焦' : '聚焦子树' }}
       </button>
-      <GraphControlPanel v-model="settings" v-model:search="search" :matches="matches.slice(0, 8)"
-        :match-count="matches.length" :enable-pin="enablePin" :island-count="lens.islandNodeIds.size"
+      <GraphControlPanel v-model="settings" v-model:search="search" v-model:include-archived="includeArchived"
+        :matches="matches.slice(0, 8)" :match-count="matches.length" :enable-pin="enablePin"
+        :show-archived-toggle="showArchivedToggle" :island-count="lens.islandNodeIds.size"
         :bottleneck-count="lens.bottleneckNodeIds.size" @locate="locate" @select="selectMatch" @evolve="evolve" />
     </div>
 

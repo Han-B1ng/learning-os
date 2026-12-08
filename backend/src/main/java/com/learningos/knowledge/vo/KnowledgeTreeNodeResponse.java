@@ -18,6 +18,8 @@ public record KnowledgeTreeNodeResponse(
         boolean isFavorite,
         Double pinnedX,
         Double pinnedY,
+        @Schema(nullable = true)
+        Instant archivedAt,
         Long version,
         Instant createdAt,
         Instant updatedAt,

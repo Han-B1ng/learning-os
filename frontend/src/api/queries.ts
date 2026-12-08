@@ -11,6 +11,7 @@ import { getWorkspaceGraph } from './graph'
 import { fetchHealth } from './health'
 import { captureToInbox, listInboxTasks } from './inbox'
 import {
+  archiveNode,
   createKnowledgeNode,
   getBacklinks,
   getLocalGraph,
@@ -18,6 +19,7 @@ import {
   permanentlyDeleteNode,
   restoreNode,
   trashNode,
+  unarchiveNode,
   type LocalGraphParams,
   getKnowledgeTree,
   moveKnowledgeNode,
@@ -71,8 +73,10 @@ import {
 export const queryKeys = {
   health: ['health'] as const,
   workspaces: ['workspaces'] as const,
-  tree: (workspaceId: UUID) => ['workspaces', workspaceId, 'tree'] as const,
-  graph: (workspaceId: UUID) => ['workspaces', workspaceId, 'graph'] as const,
+  tree: (workspaceId: UUID, includeArchived = false) =>
+    ['workspaces', workspaceId, 'tree', { includeArchived }] as const,
+  graph: (workspaceId: UUID, includeArchived = false) =>
+    ['workspaces', workspaceId, 'graph', { includeArchived }] as const,
   inboxRoot: (workspaceId: UUID) => ['workspaces', workspaceId, 'inbox'] as const,
   inbox: (workspaceId: UUID, params: ListInboxParams = {}) =>
     ['workspaces', workspaceId, 'inbox', params] as const,
@@ -120,22 +124,36 @@ export function useUpdateWorkspaceMutation() {
   })
 }
 
-export function useKnowledgeTreeQuery(workspaceId: MaybeRefOrGetter<UUID | null | undefined>) {
-  return useQuery({
-    queryKey: computed(() => queryKeys.tree(toValue(workspaceId) ?? '')),
-    queryFn: ({ queryKey }) => getKnowledgeTree(queryKey[1]),
-    enabled: computed(() => Boolean(toValue(workspaceId))),
-    staleTime: 10_000,
-  })
+export function useKnowledgeTreeQuery(
+  workspaceId: MaybeRefOrGetter<UUID | null | undefined>,
+  options: MaybeRefOrGetter<{ includeArchived?: boolean }> = {},
+) {
+  return useQuery(computed(() => {
+    const id = toValue(workspaceId) ?? ''
+    const includeArchived = Boolean(toValue(options)?.includeArchived)
+    return {
+      queryKey: queryKeys.tree(id, includeArchived),
+      queryFn: () => getKnowledgeTree(id, { includeArchived }),
+      enabled: Boolean(id),
+      staleTime: 10_000,
+    }
+  }))
 }
 
-export function useWorkspaceGraphQuery(workspaceId: MaybeRefOrGetter<UUID | null | undefined>) {
-  return useQuery({
-    queryKey: computed(() => queryKeys.graph(toValue(workspaceId) ?? '')),
-    queryFn: ({ queryKey }) => getWorkspaceGraph(queryKey[1]),
-    enabled: computed(() => Boolean(toValue(workspaceId))),
-    staleTime: 10_000,
-  })
+export function useWorkspaceGraphQuery(
+  workspaceId: MaybeRefOrGetter<UUID | null | undefined>,
+  options: MaybeRefOrGetter<{ includeArchived?: boolean }> = {},
+) {
+  return useQuery(computed(() => {
+    const id = toValue(workspaceId) ?? ''
+    const includeArchived = Boolean(toValue(options)?.includeArchived)
+    return {
+      queryKey: queryKeys.graph(id, includeArchived),
+      queryFn: () => getWorkspaceGraph(id, { includeArchived }),
+      enabled: Boolean(id),
+      staleTime: 10_000,
+    }
+  }))
 }
 
 export function useCreateNodeMutation() {
@@ -434,6 +452,8 @@ export function useLocalGraphQuery(
   )
 }
 
+export const useArchiveNodeMutation = () => useWorkspaceMutation(archiveNode, nodeResources)
+export const useUnarchiveNodeMutation = () => useWorkspaceMutation(unarchiveNode, nodeResources)
 export const useTrashNodeMutation = () => useWorkspaceMutation(trashNode, nodeResources)
 export const useRestoreNodeMutation = () => useWorkspaceMutation(restoreNode, nodeResources)
 export const usePermanentlyDeleteNodeMutation = () => useWorkspaceMutation(permanentlyDeleteNode, nodeResources)

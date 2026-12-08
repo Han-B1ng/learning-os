@@ -36,11 +36,36 @@ public interface KnowledgeNodeMapper extends BaseMapper<KnowledgeNodeEntity> {
             SELECT id, workspace_id, parent_id, name, description, icon, sort, is_favorite, pinned_x, pinned_y,
                    archived_at, deleted_at, version, created_at, updated_at
             FROM knowledge_nodes
+            WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND deleted_at IS NULL
+              AND archived_at IS NULL
+            ORDER BY sort ASC, created_at ASC, id ASC
+            """)
+    List<KnowledgeNodeEntity> findUnarchivedByWorkspaceOrdered(@Param("workspaceId") UUID workspaceId);
+
+    @Select("""
+            SELECT id, workspace_id, parent_id, name, description, icon, sort, is_favorite, pinned_x, pinned_y,
+                   archived_at, deleted_at, version, created_at, updated_at
+            FROM knowledge_nodes
             WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
               AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
               AND deleted_at IS NULL
             """)
     KnowledgeNodeEntity findActiveByIdAndWorkspace(
+            @Param("id") UUID id,
+            @Param("workspaceId") UUID workspaceId
+    );
+
+    @Select("""
+            SELECT id, workspace_id, parent_id, name, description, icon, sort, is_favorite, pinned_x, pinned_y,
+                   archived_at, deleted_at, version, created_at, updated_at
+            FROM knowledge_nodes
+            WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND deleted_at IS NULL
+              AND archived_at IS NULL
+            """)
+    KnowledgeNodeEntity findUnarchivedByIdAndWorkspace(
             @Param("id") UUID id,
             @Param("workspaceId") UUID workspaceId
     );
@@ -299,6 +324,91 @@ public interface KnowledgeNodeMapper extends BaseMapper<KnowledgeNodeEntity> {
     int clearParentForNodes(
             @Param("workspaceId") UUID workspaceId,
             @Param("nodeIds") List<UUID> nodeIds
+    );
+
+    @Select("""
+            WITH RECURSIVE subtree AS (
+                SELECT id, archived_at
+                FROM knowledge_nodes
+                WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+                  AND id = #{rootNodeId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+                  AND deleted_at IS NULL
+                UNION ALL
+                SELECT child.id, child.archived_at
+                FROM knowledge_nodes child
+                INNER JOIN subtree s ON child.parent_id = s.id
+                WHERE child.workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+                  AND child.deleted_at IS NULL
+            )
+            SELECT id FROM subtree WHERE archived_at IS NULL
+            """)
+    List<UUID> findUnarchivedSubtreeNodeIds(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("rootNodeId") UUID rootNodeId
+    );
+
+    @Select("""
+            WITH RECURSIVE subtree AS (
+                SELECT id, archived_at
+                FROM knowledge_nodes
+                WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+                  AND id = #{rootNodeId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+                  AND deleted_at IS NULL
+                  AND archived_at IS NOT NULL
+                UNION ALL
+                SELECT child.id, child.archived_at
+                FROM knowledge_nodes child
+                INNER JOIN subtree s ON child.parent_id = s.id
+                WHERE child.workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+                  AND child.deleted_at IS NULL
+            )
+            SELECT id FROM subtree WHERE archived_at IS NOT NULL
+            """)
+    List<UUID> findArchivedSubtreeNodeIds(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("rootNodeId") UUID rootNodeId
+    );
+
+    @Update("""
+            <script>
+            UPDATE knowledge_nodes
+            SET archived_at = #{archivedAt},
+                version = version + 1,
+                updated_at = #{archivedAt}
+            WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND deleted_at IS NULL
+              AND archived_at IS NULL
+              AND id IN
+              <foreach item="nid" collection="nodeIds" open="(" separator="," close=")">
+                  #{nid, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              </foreach>
+            </script>
+            """)
+    int archiveNodesByIds(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("nodeIds") List<UUID> nodeIds,
+            @Param("archivedAt") Instant archivedAt
+    );
+
+    @Update("""
+            <script>
+            UPDATE knowledge_nodes
+            SET archived_at = NULL,
+                version = version + 1,
+                updated_at = #{updatedAt}
+            WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND deleted_at IS NULL
+              AND archived_at IS NOT NULL
+              AND id IN
+              <foreach item="nid" collection="nodeIds" open="(" separator="," close=")">
+                  #{nid, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              </foreach>
+            </script>
+            """)
+    int unarchiveNodesByIds(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("nodeIds") List<UUID> nodeIds,
+            @Param("updatedAt") Instant updatedAt
     );
 
     @Delete("""
