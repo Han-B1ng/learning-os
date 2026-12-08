@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en" data-desktop-native-shell="true">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Learning OS — Desktop Launcher</title>
+    <link rel="stylesheet" href="./shared/styles.css" />
+  </head>
+  <body>
+    <div class="drag-strip" data-tauri-drag-region></div>
+    <main class="launcher-shell">
+      <section class="launcher-card">
+        <header class="launcher-header">
+          <div class="brand">
+            <div class="brand-mark">LO</div>
+            <div>
+              <h1 class="brand-title">Learning OS Desktop</h1>
+              <p class="brand-subtitle">Native launcher, tray companion &amp; Spotlight Quick Capture</p>
+            </div>
+          </div>
+          <div id="health-pill" class="status-pill">
+            <span class="dot"></span>
+            <span id="health-label">Checking...</span>
+          </div>
+        </header>
+
+        <div class="launcher-body">
+          <div class="field-group">
+            <label class="field-label" for="server-url">
+              <span>Server Instance URL</span>
+              <span class="kbd">Same-origin Webview</span>
+            </label>
+            <div class="field-row">
+              <input
+                id="server-url"
+                class="text-input"
+                type="url"
+                placeholder="http://localhost:8089"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <button id="probe-btn" class="btn" type="button">Check</button>
+            </div>
+            <div class="preset-row">
+              <button class="chip-btn" type="button" data-preset="http://localhost:8089">
+                Local Docker · localhost:8089
+              </button>
+              <button class="chip-btn" type="button" data-preset="http://127.0.0.1:8080">
+                Local Dev · 127.0.0.1:8080
+              </button>
+            </div>
+          </div>
+
+          <div id="auth-section" class="auth-banner hidden">
+            <div class="auth-banner-title" id="auth-title">Owner session locked</div>
+            <div class="field-row" id="unlock-row">
+              <input
+                id="passcode-input"
+                class="text-input"
+                type="password"
+                placeholder="Enter Owner Passcode to enable Quick Capture"
+                autocomplete="current-password"
+              />
+              <button id="unlock-btn" class="btn btn-primary" type="button">Unlock</button>
+            </div>
+          </div>
+
+          <div class="grid-two">
+            <div class="field-group">
+              <label class="field-label" for="workspace-select">
+                <span>Default Quick Capture Workspace</span>
+              </label>
+              <select id="workspace-select" class="select-input">
+                <option value="">Auto-select first workspace</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="shortcut-input">
+                <span>Global Quick Capture Shortcut</span>
+              </label>
+              <input
+                id="shortcut-input"
+                class="text-input"
+                type="text"
+                placeholder="CommandOrControl+Shift+Space"
+                spellcheck="false"
+              />
+            </div>
+          </div>
+
+          <label class="toggle-row">
+            <span>Automatically open Workbench on launch when server is healthy</span>
+            <input id="auto-open-checkbox" type="checkbox" />
+          </label>
+
+          <div id="feedback" class="feedback-line" role="status" aria-live="polite"></div>
+
+          <div class="actions-row">
+            <div class="field-row">
+              <button id="save-btn" class="btn" type="button">Save Settings</button>
+              <button id="quick-capture-btn" class="btn" type="button">Test Quick Capture</button>
+            </div>
+            <button id="open-workbench-btn" class="btn btn-primary" type="button">
+              Open Workbench →
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="./launcher.mjs"></script>
+  </body>
+</html>

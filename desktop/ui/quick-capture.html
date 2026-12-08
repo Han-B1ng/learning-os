@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en" data-desktop-native-shell="true">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Learning OS — Quick Capture</title>
+    <link rel="stylesheet" href="./shared/styles.css" />
+  </head>
+  <body class="qc-body">
+    <section class="qc-card">
+      <div class="qc-input-wrap">
+        <span class="qc-badge">Inbox</span>
+        <input
+          id="capture-input"
+          class="qc-input"
+          type="text"
+          placeholder="Capture a task... e.g. 推导 Raft 安全性证明 #分布式系统 !p1"
+          autocomplete="off"
+          autofocus
+        />
+      </div>
+
+      <div id="preview-bar" class="qc-meta">
+        <span class="pill">Syntax: <code>#section</code> <code>!p0</code>..<code>!p3</code></span>
+      </div>
+
+      <div id="qc-unlock-bar" class="qc-unlock-bar hidden">
+        <input
+          id="qc-passcode"
+          class="text-input"
+          type="password"
+          placeholder="Owner passcode required — enter to unlock"
+          autocomplete="current-password"
+        />
+        <button id="qc-unlock-btn" class="btn btn-primary" type="button">Unlock</button>
+      </div>
+
+      <footer class="qc-footer">
+        <span id="qc-status">Ready · sends directly to Inbox</span>
+        <div class="qc-hints">
+          <span><span class="kbd">Enter</span> Capture</span>
+          <span><span class="kbd">Esc</span> Hide</span>
+        </div>
+      </footer>
+    </section>
+
+    <script type="module" src="./quick-capture.mjs"></script>
+  </body>
+</html>

@@ -24,3 +24,9 @@ frontend/dist/
 frontend/.vite/
 npm-debug.log*
 pnpm-debug.log*
+
+# Desktop (Tauri v2 / Rust)
+desktop/node_modules/
+desktop/src-tauri/target/
+desktop/src-tauri/gen/
+
