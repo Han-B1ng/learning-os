@@ -19,6 +19,7 @@ export const router = createRouter({
         { path: 'my-tasks', name: 'my-tasks', component: () => import('@/views/MyTasksView.vue'), meta: { title: '我的任务' } },
         { path: 'activity', name: 'activity', component: activityTrashView, meta: { title: '活动' } },
         { path: 'dashboard', name: 'dashboard', component: () => import('@/views/DashboardView.vue'), meta: { title: '仪表盘' } },
+        { path: 'planning', alias: '/w/:workspaceId/planning', name: 'planning', component: () => import('@/views/PlanningView.vue'), meta: { title: '规划与复习' } },
         { path: 'nodes/:nodeId', name: 'node', component: () => import('@/views/NodeWorkspaceView.vue'), meta: { title: '知识板块' } },
         { path: 'views/:viewId', name: 'saved-view', component: () => import('@/views/SavedViewPage.vue'), meta: { title: '视图' } },
         { path: 'trash', name: 'trash', component: () => import('@/views/TrashView.vue'), meta: { title: '回收站' } },

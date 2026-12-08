@@ -55,9 +55,12 @@ describe('useWorkspaceRealtime', () => {
     expect(resourcesForEntityType('knowledge_node')).toContain('tree')
     expect(resourcesForEntityType('knowledge_link')).toContain('backlinks')
     expect(resourcesForEntityType('saved_view')).toEqual(['views'])
-    expect(resourcesForEntityType('workflow_status')).toEqual(['statuses', 'graph'])
+    expect(resourcesForEntityType('workflow_status')).toEqual(['statuses', 'graph', 'planning'])
     expect(resourcesForEntityType('task_template')).toEqual(['templates'])
     expect(resourcesForEntityType('external_resource')).toEqual(['resources'])
+    expect(resourcesForEntityType('learning_cycle')).toEqual(['planning', 'activities'])
+    expect(resourcesForEntityType('learning_milestone')).toEqual(['planning', 'activities'])
+    expect(resourcesForEntityType('review_record')).toEqual(['reviews', 'activities'])
   })
 
   it('invalidates targeted queries on workspace_changed and shows auto-fading MCP badge', async () => {

@@ -40,25 +40,32 @@ const ALL_CORE_RESOURCES = [
   'backlinks',
   'node-links',
   'trash',
+  'planning',
+  'reviews',
 ] as const
 
 export function resourcesForEntityType(entityType: string): readonly string[] {
   switch (entityType) {
     case 'task':
-      return ['tasks', 'task-detail', 'inbox', 'graph', 'local-graph', 'activities', 'backlinks', 'trash']
+      return ['tasks', 'task-detail', 'inbox', 'graph', 'local-graph', 'activities', 'backlinks', 'trash', 'planning']
     case 'knowledge_node':
     case 'knowledge_link':
       return ['tree', 'graph', 'local-graph', 'backlinks', 'node-links', 'tasks', 'activities', 'trash']
     case 'saved_view':
       return ['views']
     case 'workflow_status':
-      return ['statuses', 'graph']
+      return ['statuses', 'graph', 'planning']
     case 'task_template':
       return ['templates']
     case 'external_resource':
       return ['resources']
+    case 'learning_cycle':
+    case 'learning_milestone':
+      return ['planning', 'activities']
+    case 'review_record':
+      return ['reviews', 'activities']
     default:
-      return ['tree', 'graph', 'tasks', 'inbox', 'activities']
+      return ['tree', 'graph', 'tasks', 'inbox', 'activities', 'planning', 'reviews']
   }
 }
 

@@ -1,4 +1,4 @@
-import { Activity, Grid2X2, Inbox, ListChecks, Network, Settings, Trash2, Zap } from 'lucide-vue-next'
+import { Activity, CalendarRange, Grid2X2, Inbox, ListChecks, Network, Settings, Trash2, Zap } from 'lucide-vue-next'
 import type { InjectionKey } from 'vue'
 import type { ThemePreference } from '@/stores/workbench'
 
@@ -11,6 +11,7 @@ export const personalNavigation = [
 
 export const workspaceNavigation = {
   dashboard: { name: 'dashboard', to: '/dashboard', label: '仪表盘', icon: Grid2X2 },
+  planning: { name: 'planning', to: '/planning', label: '规划与复习', icon: CalendarRange },
   ai: { name: 'ai-connections', to: '/settings/ai-connections', label: 'AI 连接', icon: Zap },
   trash: { name: 'trash', to: '/trash', label: '回收站', icon: Trash2 },
   settings: { name: 'settings', to: '/settings', label: '设置', icon: Settings },

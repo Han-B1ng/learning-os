@@ -1,5 +1,7 @@
 package com.learningos.knowledge.api;
 
+import java.util.Collection;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -17,4 +19,9 @@ public interface KnowledgeNodeAccessApi {
      * Returns {@code true} if {@code nodeId} exists in {@code workspaceId} and is not deleted.
      */
     boolean isActiveNodeInWorkspace(UUID nodeId, UUID workspaceId);
+
+    /**
+     * Batch-loads active (non-deleted) knowledge node names in {@code workspaceId} keyed by node ID.
+     */
+    Map<UUID, String> findActiveNodeNamesByIds(UUID workspaceId, Collection<UUID> nodeIds);
 }

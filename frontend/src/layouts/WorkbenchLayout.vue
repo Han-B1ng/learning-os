@@ -69,7 +69,7 @@ const breadcrumbs = computed(() => {
   return path
 })
 
-const supportedTaskView = computed(() => ['my-tasks', 'dashboard', 'saved-view', 'node'].includes(String(route.name)))
+const supportedTaskView = computed(() => ['my-tasks', 'dashboard', 'saved-view', 'node', 'planning'].includes(String(route.name)))
 const routeTaskId = useTaskPanel()
 const shellTaskId = computed(() => supportedTaskView.value ? routeTaskId.value : null)
 const taskDetailQuery = useTaskDetailQuery(workspaceId, shellTaskId)
@@ -220,6 +220,9 @@ useHotkeys({
           <template v-if="workspaceOpen">
             <RouterLink class="wb-row" :to="workspaceNavigation.dashboard.to">
               <component :is="workspaceNavigation.dashboard.icon" class="size-4" /> 仪表盘
+            </RouterLink>
+            <RouterLink class="wb-row" :to="workspaceNavigation.planning.to">
+              <component :is="workspaceNavigation.planning.icon" class="size-4" /> 规划与复习
             </RouterLink>
             <div class="flex items-center justify-between">
               <button class="wb-row min-w-0 flex-1" type="button" :aria-expanded="viewsOpen" @click="viewsOpen = !viewsOpen">
