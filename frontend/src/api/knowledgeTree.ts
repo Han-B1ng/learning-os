@@ -94,6 +94,30 @@ export async function restoreNode(
   return data
 }
 
+export async function archiveNode(
+  workspaceId: UUID,
+  nodeId: UUID,
+  payload: NodeVersionRequest,
+): Promise<KnowledgeNodeResponse> {
+  const { data } = await apiClient.post<KnowledgeNodeResponse>(
+    `/api/v1/workspaces/${workspaceId}/nodes/${nodeId}/archive`,
+    payload,
+  )
+  return data
+}
+
+export async function unarchiveNode(
+  workspaceId: UUID,
+  nodeId: UUID,
+  payload: NodeVersionRequest,
+): Promise<KnowledgeNodeResponse> {
+  const { data } = await apiClient.post<KnowledgeNodeResponse>(
+    `/api/v1/workspaces/${workspaceId}/nodes/${nodeId}/unarchive`,
+    payload,
+  )
+  return data
+}
+
 export async function trashNode(
   workspaceId: UUID,
   nodeId: UUID,
@@ -106,9 +130,13 @@ export async function trashNode(
   return data
 }
 
-export async function getKnowledgeTree(workspaceId: UUID): Promise<KnowledgeTreeNodeResponse[]> {
+export async function getKnowledgeTree(
+  workspaceId: UUID,
+  options?: { includeArchived?: boolean },
+): Promise<KnowledgeTreeNodeResponse[]> {
   const { data } = await apiClient.get<KnowledgeTreeNodeResponse[]>(
     `/api/v1/workspaces/${workspaceId}/tree`,
+    { params: options?.includeArchived ? { includeArchived: true } : undefined },
   )
   return data
 }

@@ -36,7 +36,7 @@ vi.mock('@/api/queries', async () => {
 
 function makeNode(id: string, name: string, parentId: string | null, children: KnowledgeTreeNodeResponse[] = []): KnowledgeTreeNodeResponse {
   return { id, name, parentId, children, workspaceId: 'space', icon: null, description: null,
-    isFavorite: false, pinnedX: null, pinnedY: null, version: 7, sort: 0, createdAt: '', updatedAt: '' }
+    isFavorite: false, pinnedX: null, pinnedY: null, archivedAt: null, version: 7, sort: 0, createdAt: '', updatedAt: '' }
 }
 const current = makeNode('current', 'Indexes', 'parent', [makeNode('child', 'Index types', 'current')])
 const nodes = flattenKnowledgeTree([

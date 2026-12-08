@@ -24,10 +24,13 @@ public class GraphController {
         this.graphService = graphService;
     }
 
-    @Operation(summary = "Fetch all active knowledge nodes with subtree-aggregated task statistics and default color keys")
+    @Operation(summary = "Fetch knowledge nodes with subtree-aggregated task statistics and default color keys (excludes archived nodes by default)")
     @GetMapping("/graph")
-    public WorkspaceGraphResponse getWorkspaceGraph(@PathVariable UUID workspaceId) {
-        return graphService.getWorkspaceGraph(workspaceId);
+    public WorkspaceGraphResponse getWorkspaceGraph(
+            @PathVariable UUID workspaceId,
+            @RequestParam(defaultValue = "false") boolean includeArchived
+    ) {
+        return graphService.getWorkspaceGraph(workspaceId, includeArchived);
     }
 
     @Operation(summary = "Fetch a 1-hop or 2-hop local knowledge graph centered on a specific knowledge node")

@@ -27,8 +27,9 @@ const activeWorkspace = computed(() =>
 )
 
 const workspaceId = computed(() => activeWorkspace.value?.id ?? null)
-const graphQuery = useWorkspaceGraphQuery(workspaceId)
-const treeQuery = useKnowledgeTreeQuery(workspaceId)
+const includeArchived = ref(false)
+const graphQuery = useWorkspaceGraphQuery(workspaceId, computed(() => ({ includeArchived: includeArchived.value })))
+const treeQuery = useKnowledgeTreeQuery(workspaceId, computed(() => ({ includeArchived: includeArchived.value })))
 const tasksQuery = useTasksQuery(workspaceId, { includeInbox: false })
 const updateNode = useUpdateNodeMutation()
 
@@ -185,12 +186,14 @@ async function handleTogglePin() {
       <template v-else-if="graphModel">
         <KnowledgeGraphCanvas
           ref="canvasRef"
+          v-model:include-archived="includeArchived"
           :model="graphModel"
           :selected-node-id="store.selectedNodeId"
           :focused-node-id="store.focusedNodeId"
           :theme="store.resolvedTheme"
           :blocked-node-ids="blockedNodeIds"
           :enable-pin="true"
+          :show-archived-toggle="true"
           :pin-busy="Boolean(pendingPin)"
           @select-node="store.selectNode($event)"
           @focus-node="store.focusNode($event)"

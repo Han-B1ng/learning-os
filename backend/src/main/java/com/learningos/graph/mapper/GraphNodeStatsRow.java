@@ -1,5 +1,6 @@
 package com.learningos.graph.mapper;
 
+import java.time.Instant;
 import java.util.UUID;
 
 public class GraphNodeStatsRow {
@@ -12,6 +13,7 @@ public class GraphNodeStatsRow {
     private boolean isFavorite;
     private Double pinnedX;
     private Double pinnedY;
+    private Instant archivedAt;
     private long effectiveTaskCount;
     private long doneCount;
     private long inProgressCount;
@@ -81,6 +83,14 @@ public class GraphNodeStatsRow {
 
     public void setPinnedY(Double pinnedY) {
         this.pinnedY = pinnedY;
+    }
+
+    public Instant getArchivedAt() {
+        return archivedAt;
+    }
+
+    public void setArchivedAt(Instant archivedAt) {
+        this.archivedAt = archivedAt;
     }
 
     public long getEffectiveTaskCount() {

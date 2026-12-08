@@ -1,5 +1,6 @@
 package com.learningos.task.service;
 
+import com.learningos.common.event.WorkspaceChangedEvent;
 import com.learningos.common.identity.CurrentUser;
 import com.learningos.common.identity.CurrentUserProvider;
 import com.learningos.common.web.ResourceNotFoundException;
@@ -10,6 +11,7 @@ import com.learningos.task.mapper.ExternalResourceMapper;
 import com.learningos.task.mapper.TaskMapper;
 import com.learningos.task.vo.ExternalResourceResponse;
 import com.learningos.workspace.api.WorkspaceAccessApi;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,19 +31,22 @@ public class ExternalResourceService {
     private final KnowledgeNodeAccessApi knowledgeNodeAccessApi;
     private final TaskMapper taskMapper;
     private final ExternalResourceMapper externalResourceMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     public ExternalResourceService(
             CurrentUserProvider currentUserProvider,
             WorkspaceAccessApi workspaceAccessApi,
             KnowledgeNodeAccessApi knowledgeNodeAccessApi,
             TaskMapper taskMapper,
-            ExternalResourceMapper externalResourceMapper
+            ExternalResourceMapper externalResourceMapper,
+            ApplicationEventPublisher eventPublisher
     ) {
         this.currentUserProvider = currentUserProvider;
         this.workspaceAccessApi = workspaceAccessApi;
         this.knowledgeNodeAccessApi = knowledgeNodeAccessApi;
         this.taskMapper = taskMapper;
         this.externalResourceMapper = externalResourceMapper;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -76,6 +81,8 @@ public class ExternalResourceService {
         entity.setResourceType(resourceType);
         entity.setSort(request.sort() != null ? request.sort() : 0);
         externalResourceMapper.insert(entity);
+        eventPublisher.publishEvent(WorkspaceChangedEvent.fromCurrentActor(
+                workspaceId, "external_resource", entity.getId(), "external_resource.created"));
 
         return toResponse(entity);
     }
@@ -98,6 +105,8 @@ public class ExternalResourceService {
         if (deleted == 0) {
             throw new ResourceNotFoundException("External resource not found");
         }
+        eventPublisher.publishEvent(WorkspaceChangedEvent.fromCurrentActor(
+                workspaceId, "external_resource", resourceId, "external_resource.deleted"));
     }
 
     /**

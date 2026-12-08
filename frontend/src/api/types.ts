@@ -183,6 +183,7 @@ export interface GraphLinkResponse {
 }
 
 export interface GraphNodeResponse {
+  archivedAt: ISODateTime | null
   backlogCount: number
   completionRate: number | null
   defaultColorKey: GraphColorKey
@@ -216,6 +217,7 @@ export interface KnowledgeLinkResponse {
 }
 
 export interface KnowledgeNodeResponse {
+  archivedAt: ISODateTime | null
   createdAt: ISODateTime
   description: string | null
   icon: string | null

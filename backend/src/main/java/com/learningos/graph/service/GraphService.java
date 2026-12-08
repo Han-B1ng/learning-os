@@ -42,13 +42,17 @@ public class GraphService {
     }
 
     public WorkspaceGraphResponse getWorkspaceGraph(UUID workspaceId) {
+        return getWorkspaceGraph(workspaceId, false);
+    }
+
+    public WorkspaceGraphResponse getWorkspaceGraph(UUID workspaceId, boolean includeArchived) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
         workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
 
-        List<GraphNodeResponse> nodes = graphQueryMapper.queryWorkspaceGraphStats(workspaceId).stream()
+        List<GraphNodeResponse> nodes = graphQueryMapper.queryWorkspaceGraphStats(workspaceId, includeArchived).stream()
                 .map(this::toGraphNode)
                 .toList();
-        List<GraphLinkResponse> links = graphQueryMapper.queryWorkspaceGraphLinks(workspaceId).stream()
+        List<GraphLinkResponse> links = graphQueryMapper.queryWorkspaceGraphLinks(workspaceId, includeArchived).stream()
                 .map(this::toGraphLink)
                 .toList();
         return new WorkspaceGraphResponse(workspaceId, nodes, links);
@@ -61,18 +65,27 @@ public class GraphService {
         CurrentUser user = currentUserProvider.requireCurrentUser();
         workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
 
-        List<GraphNodeResponse> allNodes = graphQueryMapper.queryWorkspaceGraphStats(workspaceId).stream()
+        List<GraphNodeResponse> allNodes = graphQueryMapper.queryWorkspaceGraphStats(workspaceId, true).stream()
                 .map(this::toGraphNode)
                 .toList();
         Map<UUID, GraphNodeResponse> nodeById = new HashMap<>();
         for (GraphNodeResponse node : allNodes) {
             nodeById.put(node.id(), node);
         }
-        if (!nodeById.containsKey(centerNodeId)) {
+        GraphNodeResponse centerNode = nodeById.get(centerNodeId);
+        if (centerNode == null) {
             throw new ResourceNotFoundException("Knowledge node not found");
         }
+        boolean includeArchived = centerNode.archivedAt() != null;
+        if (!includeArchived) {
+            allNodes = allNodes.stream().filter(n -> n.archivedAt() == null).toList();
+            nodeById.clear();
+            for (GraphNodeResponse node : allNodes) {
+                nodeById.put(node.id(), node);
+            }
+        }
 
-        List<GraphLinkResponse> allLinks = graphQueryMapper.queryWorkspaceGraphLinks(workspaceId).stream()
+        List<GraphLinkResponse> allLinks = graphQueryMapper.queryWorkspaceGraphLinks(workspaceId, includeArchived).stream()
                 .map(this::toGraphLink)
                 .toList();
 
@@ -152,6 +165,7 @@ public class GraphService {
                 row.isFavorite(),
                 row.getPinnedX(),
                 row.getPinnedY(),
+                row.getArchivedAt(),
                 effective,
                 done,
                 inProgress,

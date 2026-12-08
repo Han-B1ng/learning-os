@@ -264,6 +264,7 @@ export function buildGraphModelFromTree(
         isFavorite: item.isFavorite,
         pinnedX: item.pinnedX,
         pinnedY: item.pinnedY,
+        archivedAt: item.archivedAt ?? null,
         sort: item.sort,
         effectiveTaskCount: 0,
         doneCount: 0,

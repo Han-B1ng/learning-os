@@ -1,5 +1,6 @@
 package com.learningos.workspace.service;
 
+import com.learningos.common.event.WorkspaceChangedEvent;
 import com.learningos.common.identity.CurrentUser;
 import com.learningos.common.identity.CurrentUserProvider;
 import com.learningos.common.web.ResourceNotFoundException;
@@ -9,6 +10,7 @@ import com.learningos.workspace.dto.UpdateSavedViewRequest;
 import com.learningos.workspace.entity.SavedViewEntity;
 import com.learningos.workspace.mapper.SavedViewMapper;
 import com.learningos.workspace.vo.SavedViewResponse;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,15 +24,18 @@ public class SavedViewService {
     private final CurrentUserProvider currentUserProvider;
     private final WorkspaceAccessApi workspaceAccessApi;
     private final SavedViewMapper savedViewMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     public SavedViewService(
             CurrentUserProvider currentUserProvider,
             WorkspaceAccessApi workspaceAccessApi,
-            SavedViewMapper savedViewMapper
+            SavedViewMapper savedViewMapper,
+            ApplicationEventPublisher eventPublisher
     ) {
         this.currentUserProvider = currentUserProvider;
         this.workspaceAccessApi = workspaceAccessApi;
         this.savedViewMapper = savedViewMapper;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -46,6 +51,8 @@ public class SavedViewService {
         entity.setDisplayConfig(request.displayConfig() != null ? request.displayConfig() : Map.of());
         entity.setSort(request.sort() != null ? request.sort() : 0);
         savedViewMapper.insert(entity);
+        eventPublisher.publishEvent(WorkspaceChangedEvent.fromCurrentActor(
+                workspaceId, "saved_view", entity.getId(), "saved_view.created"));
 
         return toResponse(entity);
     }
@@ -88,6 +95,8 @@ public class SavedViewService {
             existing.setSort(request.sort());
         }
         savedViewMapper.updateById(existing);
+        eventPublisher.publishEvent(WorkspaceChangedEvent.fromCurrentActor(
+                workspaceId, "saved_view", viewId, "saved_view.updated"));
 
         SavedViewEntity refreshed = savedViewMapper.findByIdAndWorkspace(viewId, workspaceId);
         return toResponse(refreshed != null ? refreshed : existing);
@@ -102,6 +111,8 @@ public class SavedViewService {
         if (deleted == 0) {
             throw new ResourceNotFoundException("Saved view not found");
         }
+        eventPublisher.publishEvent(WorkspaceChangedEvent.fromCurrentActor(
+                workspaceId, "saved_view", viewId, "saved_view.deleted"));
     }
 
     private SavedViewResponse toResponse(SavedViewEntity entity) {

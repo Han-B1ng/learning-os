@@ -27,9 +27,11 @@ defineProps<{
   enablePin: boolean
   islandCount: number
   bottleneckCount: number
+  showArchivedToggle?: boolean
 }>()
 const settings = defineModel<GraphPreferences>({ required: true })
 const search = defineModel<string>('search', { required: true })
+const includeArchived = defineModel<boolean>('includeArchived', { default: false })
 const emit = defineEmits<{ locate: [id: string]; select: [id: string]; evolve: [] }>()
 
 const expanded = ref(false)
@@ -80,6 +82,7 @@ function toggle(key: 'showLinks' | 'showRoot' | 'islands' | 'bottlenecks' | 'sho
         <label class="setting">孤岛节点 <small>{{ islandCount }}</small><input type="checkbox" :checked="settings.islands" @change="toggle('islands')" /></label>
         <label class="setting">阻塞瓶颈 <small>{{ bottleneckCount }}</small><input type="checkbox" :checked="settings.bottlenecks" @change="toggle('bottlenecks')" /></label>
         <label class="setting">空间虚拟根 <input type="checkbox" :checked="settings.showRoot" @change="toggle('showRoot')" /></label>
+        <label v-if="showArchivedToggle" class="setting">包含已归档板块 <input type="checkbox" :checked="includeArchived" @change="includeArchived = !includeArchived" /></label>
       </details>
 
       <details>

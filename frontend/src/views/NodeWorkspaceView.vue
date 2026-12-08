@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import {
+  Archive,
+  ArchiveRestore,
   ChevronDown,
   Columns3,
   List,
@@ -11,8 +13,10 @@ import {
 import { useRoute, useRouter } from 'vue-router'
 import { normalizeApiError } from '@/api/client'
 import {
+  useArchiveNodeMutation,
   useKnowledgeTreeQuery,
   useTasksQuery,
+  useUnarchiveNodeMutation,
   useUpdateTaskMutation,
   useWorkflowStatusesQuery,
   useWorkspaceGraphQuery,
@@ -48,9 +52,11 @@ const workspaceId = computed(() => store.activeWorkspaceId ?? '')
 const nodeId = computed(() => String(route.params.nodeId ?? ''))
 
 const workspacesQuery = useWorkspacesQuery()
-const treeQuery = useKnowledgeTreeQuery(workspaceId)
-const graphQuery = useWorkspaceGraphQuery(workspaceId)
+const treeQuery = useKnowledgeTreeQuery(workspaceId, { includeArchived: true })
+const graphQuery = useWorkspaceGraphQuery(workspaceId, { includeArchived: true })
 const statusesQuery = useWorkflowStatusesQuery(workspaceId)
+const archiveNodeMutation = useArchiveNodeMutation()
+const unarchiveNodeMutation = useUnarchiveNodeMutation()
 
 const activeWorkspace = computed(
   () => workspacesQuery.data.value?.find((w) => w.id === workspaceId.value) ?? null,
@@ -58,6 +64,30 @@ const activeWorkspace = computed(
 const flatNodes = computed(() => flattenKnowledgeTree(treeQuery.data.value ?? []))
 const currentFlatNode = computed(() => flatNodes.value.find((row) => row.id === nodeId.value) ?? null)
 const currentNode = computed(() => findTreeNodeById(treeQuery.data.value ?? [], nodeId.value))
+const isNodeArchived = computed(() => Boolean(currentNode.value?.archivedAt))
+const archiveBusy = computed(() => archiveNodeMutation.isPending.value || unarchiveNodeMutation.isPending.value)
+
+async function handleArchiveCurrentNode() {
+  const node = currentNode.value
+  if (!node || !workspaceId.value || archiveBusy.value) return
+  try {
+    await archiveNodeMutation.mutateAsync({ workspaceId: workspaceId.value, args: [node.id, { version: node.version }] })
+    store.pushToast(`已归档「${node.name}」及其子板块`, 'success')
+  } catch (err) {
+    store.pushToast(normalizeApiError(err).message, 'error')
+  }
+}
+
+async function handleUnarchiveCurrentNode() {
+  const node = currentNode.value
+  if (!node || !workspaceId.value || archiveBusy.value) return
+  try {
+    await unarchiveNodeMutation.mutateAsync({ workspaceId: workspaceId.value, args: [node.id, { version: node.version }] })
+    store.pushToast(`已取消归档「${node.name}」`, 'success')
+  } catch (err) {
+    store.pushToast(normalizeApiError(err).message, 'error')
+  }
+}
 const graphNodesMap = computed(() => new Map((graphQuery.data.value?.nodes ?? []).map((n) => [n.id, n])))
 const nodeColorMap = computed(() => new Map((graphQuery.data.value?.nodes ?? []).map((n) => [n.id, n.defaultColorKey])))
 const nodeNameMap = computed(() => new Map(flatNodes.value.map((n) => [n.id, n.name])))
@@ -298,13 +328,40 @@ const activeFilterCount = computed(() => {
               <SlidersHorizontal class="size-3.5" /> 筛选 {{ activeFilterCount || '' }}
             </button>
             <ChoiceMenu v-if="viewMode === 'list'" v-model="groupBy" label="分组方式" :options="groups" />
-            <button type="button" class="wb-icon" aria-label="新建任务" @click="openQuick()"><Plus class="size-4" /></button>
+            <button v-if="!isNodeArchived" type="button" class="wb-icon" aria-label="新建任务" @click="openQuick()"><Plus class="size-4" /></button>
           </template>
+          <button
+            v-if="!isNodeArchived"
+            type="button"
+            class="wb-button"
+            :disabled="archiveBusy"
+            @click="handleArchiveCurrentNode"
+          >
+            <Archive class="size-3.5" /> 归档板块
+          </button>
           <button type="button" class="wb-icon" aria-label="板块属性栏" :aria-pressed="store.inspectorOpen" @click="store.toggleInspector()">
             <PanelRight class="size-4" />
           </button>
         </div>
       </header>
+      <div
+        v-if="isNodeArchived"
+        class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2 text-xs text-[var(--text-secondary)]"
+        role="status"
+      >
+        <span class="inline-flex items-center gap-1.5">
+          <Archive class="size-3.5 shrink-0 text-[var(--text-muted)]" />
+          此知识板块已归档（只读状态，不可新建子板块或任务），已完成任务仍保留在父板块历史统计中。
+        </span>
+        <button
+          type="button"
+          class="wb-button wb-primary"
+          :disabled="archiveBusy"
+          @click="handleUnarchiveCurrentNode"
+        >
+          <ArchiveRestore class="size-3.5" /> 取消归档
+        </button>
+      </div>
       <div class="los-node-split" :class="{ 'has-inspector': store.inspectorOpen }">
         <div v-if="activeTab === 'overview'" ref="overviewScroll" class="los-node-scroll">
           <NodeOverviewTab mode="document" :workspace-id="workspaceId" :workspace="activeWorkspace"
@@ -384,7 +441,7 @@ const activeFilterCount = computed(() => {
                   <span class="font-medium text-[var(--text-primary)]">{{ group.label }}</span>
                   <span class="ml-1 font-mono text-xs tabular-nums text-[var(--text-muted)]">{{ group.count }}</span>
                 </button>
-                  <button v-if="group.statusId" type="button" class="wb-icon mr-2" :aria-label="'新建' + group.label + '任务'"
+                  <button v-if="group.statusId && !isNodeArchived" type="button" class="wb-icon mr-2" :aria-label="'新建' + group.label + '任务'"
                     @click="openQuick(group.key, group.statusId)"><Plus class="size-3.5" /></button>
                 </div>
                 <div v-if="!collapsedGroups[group.key]">

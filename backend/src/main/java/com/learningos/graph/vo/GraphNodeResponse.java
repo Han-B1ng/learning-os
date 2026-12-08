@@ -2,6 +2,7 @@ package com.learningos.graph.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @Schema(description = "Knowledge graph node with subtree-aggregated authoritative task statistics")
@@ -16,6 +17,8 @@ public record GraphNodeResponse(
         Double pinnedX,
         @Schema(nullable = true)
         Double pinnedY,
+        @Schema(nullable = true)
+        Instant archivedAt,
         long effectiveTaskCount,
         long doneCount,
         long inProgressCount,

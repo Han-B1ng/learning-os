@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { normalizeApiError } from '@/api/client'
 import { useHealthQuery, useInboxQuery, useKnowledgeTreeQuery, useTaskDetailQuery, useViewsQuery, useWorkspacesQuery } from '@/api/queries'
 import { useHotkeys } from '@/composables/useHotkeys'
+import { useWorkspaceRealtime } from '@/composables/useWorkspaceRealtime'
 import OwnerLockButton from '@/modules/auth/OwnerLockButton.vue'
 import QuickCapture from '@/modules/inbox/QuickCapture.vue'
 import KnowledgeTreePanel from '@/modules/tree/KnowledgeTreePanel.vue'
@@ -15,9 +16,11 @@ import { iconCatalog, iconColorValue, parseIcon } from '@/modules/workbench/icon
 import CommandPalette from '@/modules/workbench/CommandPalette.vue'
 import { openWorkspaceCreateKey, personalNavigation, themeOptions, workspaceNavigation } from '@/modules/workbench/navigation'
 import WorkspaceSwitcher from '@/modules/workspace/WorkspaceSwitcher.vue'
+import { useOwnerSessionStore } from '@/stores/ownerSession'
 import { clampSidebar, useWorkbenchStore } from '@/stores/workbench'
 
 const store = useWorkbenchStore()
+const ownerSession = useOwnerSessionStore()
 const route = useRoute()
 const router = useRouter()
 const theme = themeOptions
@@ -26,6 +29,9 @@ const health = useHealthQuery()
 const workspaceList = computed(() => workspaces.data.value ?? [])
 const activeWorkspace = computed(() => workspaceList.value.find((space) => space.id === store.activeWorkspaceId) ?? null)
 const workspaceId = computed(() => activeWorkspace.value?.id ?? null)
+const { mcpSyncVisible } = useWorkspaceRealtime(workspaceId, {
+  enabled: computed(() => ownerSession.phase === 'unlocked'),
+})
 const tree = useKnowledgeTreeQuery(workspaceId)
 const inbox = useInboxQuery(workspaceId)
 const views = useViewsQuery(workspaceId)
@@ -294,6 +300,15 @@ useHotkeys({
           </template>
         </nav>
         <span v-else class="min-w-0 flex-1 truncate font-medium">{{ title }}</span>
+        <span
+          v-if="mcpSyncVisible"
+          class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]"
+          role="status"
+          aria-live="polite"
+        >
+          <span class="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+          AI 已同步更新
+        </span>
         <div v-if="store.sidebarCollapsed" class="los-small-shell-actions flex shrink-0 items-center">
           <button class="wb-icon" type="button" aria-label="搜索命令" @click="overlay = 'commands'"><Search class="size-4" /></button>
           <button class="wb-icon" type="button" aria-label="快速新建" :disabled="!workspaceId" @click="openCapture"><SquarePen class="size-4" /></button>

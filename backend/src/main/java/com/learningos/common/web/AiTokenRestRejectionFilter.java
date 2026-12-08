@@ -20,7 +20,8 @@ import java.io.IOException;
 @Component
 public class AiTokenRestRejectionFilter extends OncePerRequestFilter {
 
-    private static final String AI_TOKEN_BEARER_PREFIX = "Bearer los_mcp_";
+    private static final String AI_MCP_TOKEN_BEARER_PREFIX = "Bearer los_mcp_";
+    private static final String AI_LEGACY_TOKEN_BEARER_PREFIX = "Bearer los_ai_";
 
     private final ObjectMapper objectMapper;
 
@@ -38,7 +39,9 @@ public class AiTokenRestRejectionFilter extends OncePerRequestFilter {
         String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
 
         if (uri != null && uri.startsWith("/api/v1/")
-                && authHeader != null && authHeader.startsWith(AI_TOKEN_BEARER_PREFIX)) {
+                && authHeader != null
+                && (authHeader.startsWith(AI_MCP_TOKEN_BEARER_PREFIX)
+                || authHeader.startsWith(AI_LEGACY_TOKEN_BEARER_PREFIX))) {
             response.setStatus(HttpStatus.UNAUTHORIZED.value());
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
             ApiErrorResponse error = ApiErrorResponse.of(

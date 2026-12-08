@@ -50,7 +50,13 @@ public final class McpToolRegistry {
                     "get_knowledge_tree",
                     "Get the knowledge tree, subtree task statistics, links, and workflow statuses.",
                     Set.of("read"),
-                    schema(Map.of("workspaceId", uuidProp("Authorized workspace UUID")), List.of("workspaceId"))
+                    schema(
+                            orderedMap(
+                                    "workspaceId", uuidProp("Authorized workspace UUID"),
+                                    "includeArchived", Map.of("type", "boolean", "description", "Include archived knowledge nodes (default false)")
+                            ),
+                            List.of("workspaceId")
+                    )
             ),
             new ToolDefinition(
                     "list_workflow_statuses",
@@ -233,6 +239,32 @@ public final class McpToolRegistry {
                                     "icon", Map.of("type", "string", "maxLength", 64),
                                     "sort", Map.of("type", "integer"),
                                     "isFavorite", Map.of("type", "boolean")
+                            ),
+                            List.of("workspaceId", "nodeId", "version")
+                    )
+            ),
+            new ToolDefinition(
+                    "archive_knowledge_node",
+                    "Archive a knowledge node and its unarchived descendants (version required).",
+                    Set.of("organize"),
+                    schema(
+                            orderedMap(
+                                    "workspaceId", uuidProp("Authorized workspace UUID"),
+                                    "nodeId", uuidProp("Knowledge node UUID"),
+                                    "version", Map.of("type", "integer", "description", "Current optimistic lock version")
+                            ),
+                            List.of("workspaceId", "nodeId", "version")
+                    )
+            ),
+            new ToolDefinition(
+                    "unarchive_knowledge_node",
+                    "Unarchive a knowledge node and its archived descendants (version required).",
+                    Set.of("organize"),
+                    schema(
+                            orderedMap(
+                                    "workspaceId", uuidProp("Authorized workspace UUID"),
+                                    "nodeId", uuidProp("Knowledge node UUID"),
+                                    "version", Map.of("type", "integer", "description", "Current optimistic lock version")
                             ),
                             List.of("workspaceId", "nodeId", "version")
                     )

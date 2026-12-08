@@ -1,10 +1,12 @@
 package com.learningos.workflow.service;
 
+import com.learningos.common.event.WorkspaceChangedEvent;
 import com.learningos.common.web.ResourceNotFoundException;
 import com.learningos.workflow.api.WorkflowStatusApi;
 import com.learningos.workflow.api.WorkflowStatusView;
 import com.learningos.workflow.entity.WorkflowStatusEntity;
 import com.learningos.workflow.mapper.WorkflowStatusMapper;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,9 +30,14 @@ public class WorkflowStatusServiceImpl implements WorkflowStatusApi {
     );
 
     private final WorkflowStatusMapper workflowStatusMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
-    public WorkflowStatusServiceImpl(WorkflowStatusMapper workflowStatusMapper) {
+    public WorkflowStatusServiceImpl(
+            WorkflowStatusMapper workflowStatusMapper,
+            ApplicationEventPublisher eventPublisher
+    ) {
         this.workflowStatusMapper = workflowStatusMapper;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -48,6 +55,8 @@ public class WorkflowStatusServiceImpl implements WorkflowStatusApi {
             workflowStatusMapper.insert(entity);
             created.add(toView(entity));
         }
+        eventPublisher.publishEvent(WorkspaceChangedEvent.fromCurrentActor(
+                workspaceId, "workflow_status", null, "workflow_status.seeded"));
         return created;
     }
 

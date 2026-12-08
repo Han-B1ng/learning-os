@@ -63,6 +63,9 @@ public class KnowledgeNodeService implements KnowledgeNodeAccessApi {
             if (parent == null) {
                 throw new ResourceNotFoundException("Parent knowledge node not found in workspace");
             }
+            if (parent.getArchivedAt() != null) {
+                throw new ConflictException("Cannot create a child node under an archived knowledge node");
+            }
         }
 
         KnowledgeNodeEntity entity = new KnowledgeNodeEntity();
@@ -88,10 +91,16 @@ public class KnowledgeNodeService implements KnowledgeNodeAccessApi {
     }
 
     public List<KnowledgeTreeNodeResponse> getTree(UUID workspaceId) {
+        return getTree(workspaceId, false);
+    }
+
+    public List<KnowledgeTreeNodeResponse> getTree(UUID workspaceId, boolean includeArchived) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
         workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
 
-        List<KnowledgeNodeEntity> nodes = knowledgeNodeMapper.findActiveByWorkspaceOrdered(workspaceId);
+        List<KnowledgeNodeEntity> nodes = includeArchived
+                ? knowledgeNodeMapper.findActiveByWorkspaceOrdered(workspaceId)
+                : knowledgeNodeMapper.findUnarchivedByWorkspaceOrdered(workspaceId);
         Map<UUID, List<KnowledgeNodeEntity>> childrenByParent = new LinkedHashMap<>();
         List<KnowledgeNodeEntity> roots = new ArrayList<>();
 
@@ -199,6 +208,9 @@ public class KnowledgeNodeService implements KnowledgeNodeAccessApi {
             if (targetParent == null) {
                 throw new ResourceNotFoundException("Target parent knowledge node not found in workspace");
             }
+            if (targetParent.getArchivedAt() != null) {
+                throw new ConflictException("Cannot move a node under an archived knowledge node");
+            }
             if (knowledgeNodeMapper.isDescendantOrSelf(workspaceId, nodeId, targetParentId)) {
                 throw new ConflictException("Cannot move a node into itself or its descendant");
             }
@@ -225,6 +237,89 @@ public class KnowledgeNodeService implements KnowledgeNodeAccessApi {
 
         KnowledgeNodeEntity refreshed = knowledgeNodeMapper.findActiveByIdAndWorkspace(nodeId, workspaceId);
         return toNodeResponse(refreshed);
+    }
+
+    @Transactional
+    public KnowledgeNodeResponse archiveNode(UUID workspaceId, UUID nodeId, NodeVersionRequest request) {
+        CurrentUser user = currentUserProvider.requireCurrentUser();
+        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+
+        knowledgeNodeMapper.acquireWorkspaceMoveLock(computeWorkspaceLockKey(workspaceId));
+
+        KnowledgeNodeEntity existing = knowledgeNodeMapper.findActiveByIdAndWorkspace(nodeId, workspaceId);
+        if (existing == null) {
+            throw new ResourceNotFoundException("Knowledge node not found");
+        }
+        if (!Objects.equals(existing.getVersion(), request.version())) {
+            throw new ConflictException("Knowledge node version conflict; please reload and retry");
+        }
+        if (existing.getArchivedAt() != null) {
+            return toNodeResponse(existing);
+        }
+
+        List<UUID> subtreeNodeIds = knowledgeNodeMapper.findUnarchivedSubtreeNodeIds(workspaceId, nodeId);
+        Instant now = Instant.now();
+        int archivedNodes = subtreeNodeIds.isEmpty()
+                ? 0
+                : knowledgeNodeMapper.archiveNodesByIds(workspaceId, subtreeNodeIds, now);
+
+        activityLogApi.recordUserRestActivity(
+                workspaceId,
+                user.id(),
+                "knowledge_node.archived",
+                "knowledge_node",
+                nodeId,
+                Map.of("name", existing.getName(), "archivedNodes", archivedNodes)
+        );
+
+        KnowledgeNodeEntity archived = knowledgeNodeMapper.findActiveByIdAndWorkspace(nodeId, workspaceId);
+        return toNodeResponse(archived != null ? archived : existing);
+    }
+
+    @Transactional
+    public KnowledgeNodeResponse unarchiveNode(UUID workspaceId, UUID nodeId, NodeVersionRequest request) {
+        CurrentUser user = currentUserProvider.requireCurrentUser();
+        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+
+        knowledgeNodeMapper.acquireWorkspaceMoveLock(computeWorkspaceLockKey(workspaceId));
+
+        KnowledgeNodeEntity existing = knowledgeNodeMapper.findActiveByIdAndWorkspace(nodeId, workspaceId);
+        if (existing == null) {
+            throw new ResourceNotFoundException("Knowledge node not found");
+        }
+        if (!Objects.equals(existing.getVersion(), request.version())) {
+            throw new ConflictException("Knowledge node version conflict; please reload and retry");
+        }
+        if (existing.getArchivedAt() == null) {
+            return toNodeResponse(existing);
+        }
+
+        if (existing.getParentId() != null) {
+            KnowledgeNodeEntity parent = knowledgeNodeMapper.findAnyByIdAndWorkspace(existing.getParentId(), workspaceId);
+            if (parent == null || parent.getDeletedAt() != null || parent.getArchivedAt() != null) {
+                throw new ConflictException(
+                        "Parent knowledge node is archived or in trash; unarchive/restore the parent first or move this node to root"
+                );
+            }
+        }
+
+        List<UUID> subtreeNodeIds = knowledgeNodeMapper.findArchivedSubtreeNodeIds(workspaceId, nodeId);
+        Instant now = Instant.now();
+        int unarchivedNodes = subtreeNodeIds.isEmpty()
+                ? 0
+                : knowledgeNodeMapper.unarchiveNodesByIds(workspaceId, subtreeNodeIds, now);
+
+        activityLogApi.recordUserRestActivity(
+                workspaceId,
+                user.id(),
+                "knowledge_node.unarchived",
+                "knowledge_node",
+                nodeId,
+                Map.of("name", existing.getName(), "unarchivedNodes", unarchivedNodes)
+        );
+
+        KnowledgeNodeEntity restored = knowledgeNodeMapper.findActiveByIdAndWorkspace(nodeId, workspaceId);
+        return toNodeResponse(restored != null ? restored : existing);
     }
 
     @Transactional
@@ -364,7 +459,7 @@ public class KnowledgeNodeService implements KnowledgeNodeAccessApi {
 
     @Override
     public boolean isActiveNodeInWorkspace(UUID nodeId, UUID workspaceId) {
-        return knowledgeNodeMapper.findActiveByIdAndWorkspace(nodeId, workspaceId) != null;
+        return knowledgeNodeMapper.findUnarchivedByIdAndWorkspace(nodeId, workspaceId) != null;
     }
 
     static long computeWorkspaceLockKey(UUID workspaceId) {
@@ -390,6 +485,7 @@ public class KnowledgeNodeService implements KnowledgeNodeAccessApi {
                 Boolean.TRUE.equals(node.getIsFavorite()),
                 node.getPinnedX(),
                 node.getPinnedY(),
+                node.getArchivedAt(),
                 node.getVersion(),
                 node.getCreatedAt(),
                 node.getUpdatedAt(),
@@ -409,6 +505,7 @@ public class KnowledgeNodeService implements KnowledgeNodeAccessApi {
                 Boolean.TRUE.equals(entity.getIsFavorite()),
                 entity.getPinnedX(),
                 entity.getPinnedY(),
+                entity.getArchivedAt(),
                 entity.getVersion(),
                 entity.getCreatedAt(),
                 entity.getUpdatedAt()
