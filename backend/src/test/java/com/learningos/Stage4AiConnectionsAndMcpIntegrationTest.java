@@ -160,7 +160,7 @@ class Stage4AiConnectionsAndMcpIntegrationTest extends AbstractPostgresIntegrati
         }
         assertThat(toolNames).containsExactlyInAnyOrder(
                 "list_workspaces", "get_knowledge_tree", "get_local_graph", "search_tasks", "get_task_detail",
-                "list_workflow_statuses", "list_activities");
+                "list_workflow_statuses", "list_activities", "list_planning_horizon");
 
         // Forced tools/call for capture_inbox is rejected with -32003 and writes nothing to DB
         mockMvc.perform(post("/mcp")

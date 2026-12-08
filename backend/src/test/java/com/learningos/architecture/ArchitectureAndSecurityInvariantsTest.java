@@ -45,10 +45,10 @@ class ArchitectureAndSecurityInvariantsTest {
 
     private static final String BASE_PKG = "com.learningos";
     private static final Set<String> DOMAIN_MODULES = Set.of(
-            "activity", "graph", "identity", "knowledge", "task", "workflow", "workspace"
+            "activity", "graph", "identity", "knowledge", "planning", "task", "workflow", "workspace"
     );
     private static final Set<String> ALL_BUSINESS_MODULES = Set.of(
-            "activity", "graph", "identity", "knowledge", "mcp", "task", "workflow", "workspace"
+            "activity", "graph", "identity", "knowledge", "mcp", "planning", "task", "workflow", "workspace"
     );
     private static final Set<String> FORBIDDEN_CROSS_DOMAIN_SUBPACKAGES = Set.of(
             "mapper", "entity", "service", "controller"

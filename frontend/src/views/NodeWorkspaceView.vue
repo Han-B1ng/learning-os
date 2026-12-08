@@ -25,6 +25,7 @@ import {
 import type { TaskResponse, UUID, WorkflowStatusCategory } from '@/api/types'
 import { useTaskHotkeys, type TaskShortcut } from '@/composables/useHotkeys'
 import NodeOverviewTab from '@/modules/nodes/NodeOverviewTab.vue'
+import ReviewSection from '@/modules/planning/ReviewSection.vue'
 import NodeTaskBoard from '@/modules/nodes/NodeTaskBoard.vue'
 import TaskDetailDrawer from '@/modules/tasks/TaskDetailDrawer.vue'
 import ChoiceMenu from '@/components/ChoiceMenu.vue'
@@ -368,6 +369,9 @@ const activeFilterCount = computed(() => {
             :node="currentNode" :graph-node="currentGraphNode" :graph-nodes-map="graphNodesMap"
             :flat-nodes="flatNodes" :statuses="statuses" :node-path="currentFlatNode?.pathLabel ?? currentNode.name"
             :target-activity-id="targetActivityId" @open-task="(id) => { drawerTaskId = id; selectedTaskId = id }" />
+          <div class="mx-auto max-w-[760px] px-6 pb-8">
+            <ReviewSection :workspace-id="workspaceId" :node-id="currentNode.id" />
+          </div>
         </div>
         <div v-else class="node-tasks-pane">
           <!-- Filter Bar -->

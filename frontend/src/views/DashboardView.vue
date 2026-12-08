@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Activity, AlertTriangle, ArrowUpRight, Check, CircleDot, Clock3, Layers, ListChecks } from 'lucide-vue-next'
+import { Activity, AlertTriangle, ArrowUpRight, BookOpenCheck, CalendarRange, Check, CircleDot, Clock3, Layers, ListChecks } from 'lucide-vue-next'
 import { normalizeApiError } from '@/api/client'
 import {
   useKnowledgeTreeQuery, useTasksQuery, useUpdateTaskMutation, useWorkflowStatusesQuery, useWorkspaceGraphQuery,
@@ -8,6 +8,8 @@ import {
 import type { TaskResponse, UUID } from '@/api/types'
 import NodeGlyph from '@/modules/nodes/NodeGlyph.vue'
 import NodeProgressBar from '@/modules/nodes/NodeProgressBar.vue'
+import { useCyclesQuery, useReviewsQuery } from '@/modules/planning/queries'
+import { todayIsoDate } from '@/modules/planning/timelineUtils'
 import { totalNodeProgress } from '@/modules/nodes/nodeProgress'
 import { formatDueDate, graphColorVar, isTaskUnblocked, PRIORITY_ORDER } from '@/modules/tasks/taskGrouping'
 import TaskDetailDrawer from '@/modules/tasks/TaskDetailDrawer.vue'
@@ -21,6 +23,12 @@ const tasks = useTasksQuery(workspaceId, { includeInbox: false })
 const statusQuery = useWorkflowStatusesQuery(workspaceId)
 const tree = useKnowledgeTreeQuery(workspaceId)
 const graph = useWorkspaceGraphQuery(workspaceId)
+const cyclesQuery = useCyclesQuery(workspaceId)
+const dueReviewsQuery = useReviewsQuery(workspaceId, { dueBefore: todayIsoDate(), limit: 50 })
+const activeCycle = computed(() =>
+  (cyclesQuery.data.value ?? []).find((c) => c.status === 'active') ?? (cyclesQuery.data.value ?? [])[0] ?? null,
+)
+const dueReviewCount = computed(() => (dueReviewsQuery.data.value ?? []).length)
 const update = useUpdateTaskMutation()
 const drawerTaskId = useTaskPanel()
 const completing = ref<UUID[]>([])
@@ -130,6 +138,33 @@ async function finish(task: TaskResponse) {
             </div>
           </section>
         </div>
+
+        <section class="bento-card section-card">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-4">
+              <div class="flex items-center gap-2 text-[13px]">
+                <CalendarRange class="size-4 text-[var(--accent)]" />
+                <template v-if="activeCycle">
+                  <strong class="font-medium text-[var(--text-primary)]">{{ activeCycle.name }}</strong>
+                  <span class="font-mono text-[11px] text-[var(--text-muted)]">
+                    {{ activeCycle.startDate }} ~ {{ activeCycle.endDate }}
+                  </span>
+                  <span class="rounded bg-[var(--surface-elevated)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
+                    {{ activeCycle.doneTaskCount }} / {{ activeCycle.totalTaskCount }}
+                  </span>
+                </template>
+                <span v-else class="text-[var(--text-muted)]">当前暂无活跃周期</span>
+              </div>
+              <div class="flex items-center gap-1.5 text-[12px] text-[var(--text-secondary)]">
+                <BookOpenCheck class="size-3.5 text-[var(--text-muted)]" />
+                <span>今日到期可温习：<strong class="font-mono text-[var(--text-primary)]">{{ dueReviewCount }}</strong> 项</span>
+              </div>
+            </div>
+            <RouterLink to="/planning" class="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--accent)] hover:underline">
+              进入规划与复习 <ArrowUpRight class="size-3.5" />
+            </RouterLink>
+          </div>
+        </section>
 
         <section class="bento-card section-card">
           <header class="card-title"><Layers class="size-4" /><h2>学科进度</h2><span>{{ rootAreas.length }} 个顶层板块</span></header>

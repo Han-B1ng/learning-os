@@ -18,6 +18,16 @@ import com.learningos.knowledge.service.KnowledgeLinkService;
 import com.learningos.knowledge.service.KnowledgeNodeService;
 import com.learningos.knowledge.vo.KnowledgeTreeNodeResponse;
 import com.learningos.mcp.protocol.McpToolRegistry;
+import com.learningos.planning.dto.AttachTasksRequest;
+import com.learningos.planning.dto.CreateCycleRequest;
+import com.learningos.planning.dto.CreateMilestoneRequest;
+import com.learningos.planning.dto.CreateReviewRecordRequest;
+import com.learningos.planning.dto.RolloverCycleRequest;
+import com.learningos.planning.dto.UpdateCycleRequest;
+import com.learningos.planning.dto.UpdateMilestoneRequest;
+import com.learningos.planning.service.CycleService;
+import com.learningos.planning.service.MilestoneService;
+import com.learningos.planning.service.ReviewRecordService;
 import com.learningos.task.dto.AddTaskDependencyRequest;
 import com.learningos.task.dto.CreateExternalResourceRequest;
 import com.learningos.task.dto.CreateInboxTaskRequest;
@@ -65,6 +75,9 @@ public class McpServerService {
     private final ActivityService activityService;
     private final KnowledgeLinkService knowledgeLinkService;
     private final ExternalResourceService externalResourceService;
+    private final CycleService cycleService;
+    private final MilestoneService milestoneService;
+    private final ReviewRecordService reviewRecordService;
     private final Validator validator;
 
     public McpServerService(
@@ -79,6 +92,9 @@ public class McpServerService {
             ActivityService activityService,
             KnowledgeLinkService knowledgeLinkService,
             ExternalResourceService externalResourceService,
+            CycleService cycleService,
+            MilestoneService milestoneService,
+            ReviewRecordService reviewRecordService,
             Validator validator
     ) {
         this.objectMapper = objectMapper;
@@ -92,6 +108,9 @@ public class McpServerService {
         this.activityService = activityService;
         this.knowledgeLinkService = knowledgeLinkService;
         this.externalResourceService = externalResourceService;
+        this.cycleService = cycleService;
+        this.milestoneService = milestoneService;
+        this.reviewRecordService = reviewRecordService;
         this.validator = validator;
     }
 
@@ -358,8 +377,125 @@ public class McpServerService {
                         ? taskService.addComment(workspaceId, taskId, body)
                         : knowledgeNodeService.addComment(workspaceId, nodeId, body);
             }
+            case "list_planning_horizon" -> {
+                UUID workspaceId = requireUuid(args, "workspaceId");
+                LocalDate dueBefore = optionalLocalDate(args, "dueBefore");
+                Integer reviewLimit = optionalInt(args, "reviewLimit");
+                int effectiveLimit = reviewLimit == null ? 20 : Math.max(1, Math.min(50, reviewLimit));
+                Map<String, Object> horizon = new LinkedHashMap<>();
+                horizon.put("workspaceId", workspaceId);
+                horizon.put("cycles", cycleService.listCycles(workspaceId));
+                horizon.put("milestones", milestoneService.listMilestones(workspaceId));
+                horizon.put("reviews", reviewRecordService.listReviews(workspaceId, null, null, dueBefore, effectiveLimit));
+                yield horizon;
+            }
+            case "manage_planning_item" -> handleManagePlanningItem(args);
+            case "record_learning_review" -> reviewRecordService.createReview(
+                    requireUuid(args, "workspaceId"),
+                    validated(new CreateReviewRecordRequest(
+                            optionalUuid(args, "nodeId"),
+                            optionalUuid(args, "taskId"),
+                            optionalText(args, "outcome"),
+                            optionalText(args, "note"),
+                            optionalLocalDate(args, "nextReviewDate")
+                    ))
+            );
             default -> throw new IllegalArgumentException("Unsupported tool: " + toolName);
         };
+    }
+
+    private Object handleManagePlanningItem(JsonNode args) {
+        UUID workspaceId = requireUuid(args, "workspaceId");
+        String targetType = requireNonBlank(args, "targetType");
+        String action = requireNonBlank(args, "action");
+
+        if ("cycle".equals(targetType)) {
+            return switch (action) {
+                case "create" -> cycleService.createCycle(
+                        workspaceId,
+                        validated(new CreateCycleRequest(
+                                requireNonBlank(args, "name"),
+                                optionalText(args, "goal"),
+                                requireLocalDate(args, "startDate"),
+                                requireLocalDate(args, "endDate"),
+                                optionalText(args, "status")
+                        ))
+                );
+                case "update" -> cycleService.updateCycle(
+                        workspaceId,
+                        requireUuid(args, "itemId"),
+                        validated(new UpdateCycleRequest(
+                                optionalLong(args, "version"),
+                                optionalText(args, "name"),
+                                optionalText(args, "goal"),
+                                optionalLocalDate(args, "startDate"),
+                                optionalLocalDate(args, "endDate"),
+                                optionalText(args, "status")
+                        ))
+                );
+                case "attach_tasks" -> cycleService.attachTasks(
+                        workspaceId,
+                        requireUuid(args, "itemId"),
+                        validated(new AttachTasksRequest(requireUuidList(args, "taskIds")))
+                );
+                case "detach_task" -> {
+                    UUID cycleId = requireUuid(args, "itemId");
+                    UUID taskId = requireUuid(args, "taskId");
+                    cycleService.detachTask(workspaceId, cycleId, taskId);
+                    yield Map.of("detached", true, "cycleId", cycleId, "taskId", taskId);
+                }
+                case "rollover" -> cycleService.rolloverCycle(
+                        workspaceId,
+                        requireUuid(args, "itemId"),
+                        validated(new RolloverCycleRequest(
+                                requireUuid(args, "targetCycleId"),
+                                optionalBoolean(args, "markSourceCompleted")
+                        ))
+                );
+                default -> throw new IllegalArgumentException("Unsupported cycle action: " + action);
+            };
+        }
+
+        if ("milestone".equals(targetType)) {
+            return switch (action) {
+                case "create" -> milestoneService.createMilestone(
+                        workspaceId,
+                        validated(new CreateMilestoneRequest(
+                                requireNonBlank(args, "name"),
+                                optionalText(args, "goal"),
+                                optionalLocalDate(args, "targetDate"),
+                                optionalInt(args, "sort")
+                        ))
+                );
+                case "update" -> milestoneService.updateMilestone(
+                        workspaceId,
+                        requireUuid(args, "itemId"),
+                        validated(new UpdateMilestoneRequest(
+                                optionalLong(args, "version"),
+                                optionalText(args, "name"),
+                                optionalText(args, "goal"),
+                                optionalLocalDate(args, "targetDate"),
+                                null,
+                                optionalInt(args, "sort"),
+                                optionalBoolean(args, "completed")
+                        ))
+                );
+                case "attach_tasks" -> milestoneService.attachTasks(
+                        workspaceId,
+                        requireUuid(args, "itemId"),
+                        validated(new AttachTasksRequest(requireUuidList(args, "taskIds")))
+                );
+                case "detach_task" -> {
+                    UUID milestoneId = requireUuid(args, "itemId");
+                    UUID taskId = requireUuid(args, "taskId");
+                    milestoneService.detachTask(workspaceId, milestoneId, taskId);
+                    yield Map.of("detached", true, "milestoneId", milestoneId, "taskId", taskId);
+                }
+                default -> throw new IllegalArgumentException("Unsupported milestone action: " + action);
+            };
+        }
+
+        throw new IllegalArgumentException("targetType must be cycle or milestone");
     }
 
     private <T> T validated(T input) {
@@ -516,5 +652,45 @@ public class McpServerService {
             throw new IllegalArgumentException(field + " must be an integer");
         }
         return value.longValue();
+    }
+
+    private static Long optionalLong(JsonNode args, String field) {
+        if (args == null || !args.hasNonNull(field)) {
+            return null;
+        }
+        JsonNode value = args.get(field);
+        if (!value.isIntegralNumber() || !value.canConvertToLong()) {
+            throw new IllegalArgumentException(field + " must be an integer");
+        }
+        return value.longValue();
+    }
+
+    private static LocalDate requireLocalDate(JsonNode args, String field) {
+        LocalDate parsed = optionalLocalDate(args, field);
+        if (parsed == null) {
+            throw new IllegalArgumentException(field + " is required");
+        }
+        return parsed;
+    }
+
+    private static List<UUID> requireUuidList(JsonNode args, String field) {
+        if (args == null || !args.hasNonNull(field) || !args.get(field).isArray()) {
+            throw new IllegalArgumentException(field + " must be a non-empty array of UUIDs");
+        }
+        java.util.ArrayList<UUID> result = new java.util.ArrayList<>();
+        for (JsonNode item : args.get(field)) {
+            if (item == null || !item.isTextual()) {
+                throw new IllegalArgumentException(field + " items must be valid UUID strings");
+            }
+            try {
+                result.add(UUID.fromString(item.asText()));
+            } catch (IllegalArgumentException ex) {
+                throw new IllegalArgumentException(field + " contains invalid UUID: " + item.asText());
+            }
+        }
+        if (result.isEmpty()) {
+            throw new IllegalArgumentException(field + " must not be empty");
+        }
+        return result;
     }
 }

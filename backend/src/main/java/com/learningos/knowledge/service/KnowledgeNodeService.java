@@ -24,10 +24,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -460,6 +463,21 @@ public class KnowledgeNodeService implements KnowledgeNodeAccessApi {
     @Override
     public boolean isActiveNodeInWorkspace(UUID nodeId, UUID workspaceId) {
         return knowledgeNodeMapper.findUnarchivedByIdAndWorkspace(nodeId, workspaceId) != null;
+    }
+
+    @Override
+    public Map<UUID, String> findActiveNodeNamesByIds(UUID workspaceId, Collection<UUID> nodeIds) {
+        if (nodeIds == null || nodeIds.isEmpty()) {
+            return Map.of();
+        }
+        Set<UUID> targetIds = new HashSet<>(nodeIds);
+        Map<UUID, String> result = new LinkedHashMap<>();
+        for (KnowledgeNodeEntity node : knowledgeNodeMapper.findActiveByWorkspaceOrdered(workspaceId)) {
+            if (targetIds.contains(node.getId())) {
+                result.put(node.getId(), node.getName());
+            }
+        }
+        return result;
     }
 
     static long computeWorkspaceLockKey(UUID workspaceId) {

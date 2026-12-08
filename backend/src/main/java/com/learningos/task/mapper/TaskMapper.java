@@ -9,6 +9,7 @@ import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -445,5 +446,164 @@ public interface TaskMapper extends BaseMapper<TaskEntity> {
     int deleteTasksInNodesPermanent(
             @Param("workspaceId") UUID workspaceId,
             @Param("nodeIds") List<UUID> nodeIds
+    );
+
+    class TaskPlanningRow {
+        private UUID id;
+        private String issuePrefix;
+        private long taskNumber;
+        private String title;
+        private UUID nodeId;
+        private String nodeName;
+        private String statusCategory;
+        private String statusName;
+        private String priority;
+        private LocalDate startDate;
+        private LocalDate dueDate;
+        private Instant updatedAt;
+        private Instant deletedAt;
+
+        public UUID getId() {
+            return id;
+        }
+
+        public void setId(UUID id) {
+            this.id = id;
+        }
+
+        public String getIssuePrefix() {
+            return issuePrefix;
+        }
+
+        public void setIssuePrefix(String issuePrefix) {
+            this.issuePrefix = issuePrefix;
+        }
+
+        public long getTaskNumber() {
+            return taskNumber;
+        }
+
+        public void setTaskNumber(long taskNumber) {
+            this.taskNumber = taskNumber;
+        }
+
+        public String getTitle() {
+            return title;
+        }
+
+        public void setTitle(String title) {
+            this.title = title;
+        }
+
+        public UUID getNodeId() {
+            return nodeId;
+        }
+
+        public void setNodeId(UUID nodeId) {
+            this.nodeId = nodeId;
+        }
+
+        public String getNodeName() {
+            return nodeName;
+        }
+
+        public void setNodeName(String nodeName) {
+            this.nodeName = nodeName;
+        }
+
+        public String getStatusCategory() {
+            return statusCategory;
+        }
+
+        public void setStatusCategory(String statusCategory) {
+            this.statusCategory = statusCategory;
+        }
+
+        public String getStatusName() {
+            return statusName;
+        }
+
+        public void setStatusName(String statusName) {
+            this.statusName = statusName;
+        }
+
+        public String getPriority() {
+            return priority;
+        }
+
+        public void setPriority(String priority) {
+            this.priority = priority;
+        }
+
+        public LocalDate getStartDate() {
+            return startDate;
+        }
+
+        public void setStartDate(LocalDate startDate) {
+            this.startDate = startDate;
+        }
+
+        public LocalDate getDueDate() {
+            return dueDate;
+        }
+
+        public void setDueDate(LocalDate dueDate) {
+            this.dueDate = dueDate;
+        }
+
+        public Instant getUpdatedAt() {
+            return updatedAt;
+        }
+
+        public void setUpdatedAt(Instant updatedAt) {
+            this.updatedAt = updatedAt;
+        }
+
+        public Instant getDeletedAt() {
+            return deletedAt;
+        }
+
+        public void setDeletedAt(Instant deletedAt) {
+            this.deletedAt = deletedAt;
+        }
+    }
+
+    @Select("""
+            SELECT t.id, w.issue_prefix, t.task_number, t.title,
+                   t.node_id, kn.name AS node_name,
+                   ws.category AS status_category, ws.name AS status_name,
+                   t.priority, t.start_date, t.due_date, t.updated_at, t.deleted_at
+            FROM tasks t
+            INNER JOIN workspaces w ON w.id = t.workspace_id
+            INNER JOIN workflow_statuses ws ON ws.workspace_id = t.workspace_id AND ws.id = t.status_id
+            LEFT JOIN knowledge_nodes kn ON kn.workspace_id = t.workspace_id AND kn.id = t.node_id
+            WHERE t.workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND t.id = #{taskId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND t.deleted_at IS NULL
+            """)
+    TaskPlanningRow findActivePlanningRowById(@Param("workspaceId") UUID workspaceId, @Param("taskId") UUID taskId);
+
+    @Select("""
+            <script>
+            SELECT t.id, w.issue_prefix, t.task_number, t.title,
+                   t.node_id, kn.name AS node_name,
+                   ws.category AS status_category, ws.name AS status_name,
+                   t.priority, t.start_date, t.due_date, t.updated_at, t.deleted_at
+            FROM tasks t
+            INNER JOIN workspaces w ON w.id = t.workspace_id
+            INNER JOIN workflow_statuses ws ON ws.workspace_id = t.workspace_id AND ws.id = t.status_id
+            LEFT JOIN knowledge_nodes kn ON kn.workspace_id = t.workspace_id AND kn.id = t.node_id
+            WHERE t.workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND t.deleted_at IS NULL
+              AND t.id IN
+              <foreach item="tid" collection="taskIds" open="(" separator="," close=")">
+                  #{tid, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              </foreach>
+            ORDER BY t.sort ASC, t.created_at ASC, t.id ASC
+            </script>
+            """)
+    List<TaskPlanningRow> findActivePlanningRowsByIds(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("taskIds") List<UUID> taskIds
     );
 }

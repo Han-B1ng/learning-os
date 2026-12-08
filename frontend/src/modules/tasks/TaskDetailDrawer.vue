@@ -57,6 +57,7 @@ import NodePickerPopover from '@/components/NodePickerPopover.vue'
 import QuickResourcePopover from '@/components/QuickResourcePopover.vue'
 import type { ResourceDraft } from '@/components/resourceUrl'
 import EntityActivity from '@/modules/audit/EntityActivity.vue'
+import ReviewSection from '@/modules/planning/ReviewSection.vue'
 import WikilinkTextarea from './WikilinkTextarea.vue'
 
 const props = defineProps<{
@@ -715,6 +716,10 @@ async function handleTrash() {
           </form>
         </section>
 
+
+        <section class="drawer-section">
+          <ReviewSection :workspace-id="workspaceId" :task-id="detail.id" compact />
+        </section>
 
             <EntityActivity mode="stream" entity-type="task" :workspace-id="workspaceId" :entity-id="detail.id" :nodes="nodes" :statuses="statuses"
               @open-task="emit('selectTask', $event)" />

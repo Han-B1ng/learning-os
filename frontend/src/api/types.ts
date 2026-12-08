@@ -490,3 +490,137 @@ export interface ListResourcesParams {
   nodeId?: UUID
   taskId?: UUID
 }
+
+// ---- V2 Wave 2: Planning (Cycles, Milestones) & Reviews ----
+
+export type CycleStatus = 'upcoming' | 'active' | 'completed'
+
+export type ReviewOutcome = 'solid' | 'fuzzy' | 'revisit'
+
+export interface AttachTasksRequest {
+  taskIds: UUID[]
+}
+
+export interface CreateCycleRequest {
+  endDate: ISODate
+  goal?: string | null
+  name: string
+  startDate: ISODate
+  status?: CycleStatus
+}
+
+export interface UpdateCycleRequest {
+  endDate?: ISODate
+  goal?: string | null
+  name?: string
+  startDate?: ISODate
+  status?: CycleStatus
+  version?: number
+}
+
+export interface RolloverCycleRequest {
+  markSourceCompleted?: boolean
+  targetCycleId: UUID
+}
+
+export interface CycleRolloverResponse {
+  rolledOverCount: number
+  sourceCycleId: UUID
+  sourceStatus: CycleStatus
+  targetCycleId: UUID
+}
+
+export interface PlanningTaskSummaryResponse {
+  completedAt: ISODateTime | null
+  dueDate: ISODate | null
+  id: UUID
+  issueKey: string
+  nodeId: UUID | null
+  nodeName: string | null
+  priority: TaskPriority
+  startDate: ISODate | null
+  statusCategory: WorkflowStatusCategory
+  statusName: string
+  title: string
+}
+
+export interface LearningCycleResponse {
+  createdAt: ISODateTime
+  doneTaskCount: number
+  endDate: ISODate
+  goal: string | null
+  id: UUID
+  name: string
+  startDate: ISODate
+  status: CycleStatus
+  tasks: PlanningTaskSummaryResponse[]
+  totalTaskCount: number
+  updatedAt: ISODateTime
+  version: number
+  workspaceId: UUID
+}
+
+export interface CreateMilestoneRequest {
+  description?: string | null
+  name: string
+  sort?: number
+  targetDate?: ISODate | null
+}
+
+export interface UpdateMilestoneRequest {
+  clearTargetDate?: boolean
+  completed?: boolean
+  description?: string | null
+  name?: string
+  sort?: number
+  targetDate?: ISODate | null
+  version?: number
+}
+
+export interface LearningMilestoneResponse {
+  completed: boolean
+  completedAt: ISODateTime | null
+  createdAt: ISODateTime
+  description: string | null
+  doneTaskCount: number
+  id: UUID
+  name: string
+  sort: number
+  targetDate: ISODate | null
+  tasks: PlanningTaskSummaryResponse[]
+  totalTaskCount: number
+  updatedAt: ISODateTime
+  version: number
+  workspaceId: UUID
+}
+
+export interface CreateReviewRecordRequest {
+  nextReviewDate?: ISODate | null
+  nodeId?: UUID | null
+  note?: string | null
+  outcome?: ReviewOutcome
+  taskId?: UUID | null
+}
+
+export interface ReviewRecordResponse {
+  createdAt: ISODateTime
+  id: UUID
+  nextReviewDate: ISODate | null
+  nodeId: UUID | null
+  nodeName: string | null
+  note: string | null
+  outcome: ReviewOutcome
+  reviewedAt: ISODateTime
+  taskId: UUID | null
+  taskIssueKey: string | null
+  taskTitle: string | null
+  updatedAt: ISODateTime
+  workspaceId: UUID
+}
+
+export interface ListReviewsParams {
+  nodeId?: UUID
+  taskId?: UUID
+  dueBefore?: ISODate
+  limit?: number
+}

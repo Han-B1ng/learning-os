@@ -331,6 +331,62 @@ public final class McpToolRegistry {
                     "Record a Markdown progress comment on exactly one active task or knowledge node.",
                     Set.of("capture", "write"),
                     progressCommentSchema()
+            ),
+            new ToolDefinition(
+                    "list_planning_horizon",
+                    "List cycles, milestones, and optional dueBefore review records in an authorized workspace.",
+                    Set.of("read"),
+                    schema(
+                            orderedMap(
+                                    "workspaceId", uuidProp("Authorized workspace UUID"),
+                                    "dueBefore", Map.of("type", "string", "format", "date", "description", "Optional YYYY-MM-DD filter for due reviews"),
+                                    "reviewLimit", Map.of("type", "integer", "minimum", 1, "maximum", 50, "default", 20)
+                            ),
+                            List.of("workspaceId")
+                    )
+            ),
+            new ToolDefinition(
+                    "manage_planning_item",
+                    "Create/update cycles or milestones, attach/detach tasks, or rollover unfinished cycle tasks.",
+                    Set.of("organize"),
+                    schema(
+                            orderedMap(
+                                    "workspaceId", uuidProp("Authorized workspace UUID"),
+                                    "targetType", Map.of("type", "string", "enum", List.of("cycle", "milestone")),
+                                    "action", Map.of("type", "string", "enum", List.of("create", "update", "attach_tasks", "detach_task", "rollover")),
+                                    "itemId", uuidProp("Cycle or milestone UUID"),
+                                    "targetCycleId", uuidProp("Target cycle UUID for rollover"),
+                                    "taskId", uuidProp("Task UUID for detach_task"),
+                                    "taskIds", Map.of("type", "array", "items", Map.of("type", "string", "format", "uuid")),
+                                    "name", Map.of("type", "string", "maxLength", 120),
+                                    "goal", Map.of("type", "string", "description", "Cycle goal or milestone description"),
+                                    "startDate", Map.of("type", "string", "format", "date"),
+                                    "endDate", Map.of("type", "string", "format", "date"),
+                                    "targetDate", Map.of("type", "string", "format", "date"),
+                                    "status", Map.of("type", "string", "enum", List.of("upcoming", "active", "completed")),
+                                    "completed", Map.of("type", "boolean"),
+                                    "markSourceCompleted", Map.of("type", "boolean"),
+                                    "sort", Map.of("type", "integer"),
+                                    "version", Map.of("type", "integer")
+                            ),
+                            List.of("workspaceId", "targetType", "action")
+                    )
+            ),
+            new ToolDefinition(
+                    "record_learning_review",
+                    "Record an independent learning review and Feynman note on a node or task without changing task status.",
+                    Set.of("write"),
+                    schema(
+                            orderedMap(
+                                    "workspaceId", uuidProp("Authorized workspace UUID"),
+                                    "nodeId", uuidProp("Knowledge node UUID (exactly one of nodeId or taskId)"),
+                                    "taskId", uuidProp("Task UUID (exactly one of nodeId or taskId)"),
+                                    "outcome", Map.of("type", "string", "enum", List.of("solid", "fuzzy", "revisit"), "default", "solid"),
+                                    "note", Map.of("type", "string", "maxLength", 10000),
+                                    "nextReviewDate", Map.of("type", "string", "format", "date")
+                            ),
+                            List.of("workspaceId")
+                    )
             )
     );
 
