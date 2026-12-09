@@ -35,6 +35,10 @@ class FlywayAndMcpContractTest {
                 "a911d3378391a4c9be3eaa2907241ef0456af296728f5722b63867ee1764c3bc");
         put("V005__add_v1_linear_obsidian_enhancements.sql",
                 "c146dfafac527cd933f7bc3f3f847a15b048e7d3d6fe229d03df7ca846fcc2a1");
+        put("V006__add_cycles_milestones_and_reviews.sql",
+                "268fd3f6e8e333d9adbba454e0a573519fe6eec2a06b3f6e2b1aa3ceb83ef44c");
+        put("V007__add_scoped_workflows_and_integrations.sql",
+                "3dd448af008d68bdcb33bb69c10f547ce9cc154fead9b42cd806706f75c517b7");
     }};
 
     private static final Pattern MIGRATION_NAME_PATTERN = Pattern.compile("^V(\\d{3})__[a-z0-9_]+\\.sql$");

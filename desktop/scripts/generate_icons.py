@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Generates valid RGBA PNG and Windows ICO application icons for Tauri v2
+Generates valid RGBA PNG, Windows ICO, and macOS ICNS application icons for Tauri v2
 using only the Python standard library (zero external dependencies).
 """
 
@@ -143,12 +143,25 @@ def encode_ico(entries: list[tuple[int, bytes]]) -> bytes:
     return header + bytes(dir_entries) + bytes(payload)
 
 
+def encode_icns(entries: list[tuple[bytes, bytes]]) -> bytes:
+    """Encodes a standard PNG-backed Apple ICNS container for macOS Tauri v2 bundles."""
+    body = bytearray()
+    for ostype, png_bytes in entries:
+        if len(ostype) != 4:
+            raise ValueError(f"ICNS chunk type must be 4 bytes, got {ostype!r}")
+        body.extend(ostype)
+        body.extend(struct.pack(">I", 8 + len(png_bytes)))
+        body.extend(png_bytes)
+    total_size = 8 + len(body)
+    return b"icns" + struct.pack(">I", total_size) + bytes(body)
+
+
 def main() -> None:
     icons_dir = Path(__file__).resolve().parent.parent / "src-tauri" / "icons"
     icons_dir.mkdir(parents=True, exist_ok=True)
 
     rendered: dict[int, bytes] = {}
-    for size in (32, 128, 256):
+    for size in (32, 128, 256, 512):
         rendered[size] = encode_rgba_png(size, size, render_icon_rgba(size))
 
     targets = {
@@ -157,6 +170,14 @@ def main() -> None:
         "128x128@2x.png": rendered[256],
         "icon.png": rendered[256],
         "icon.ico": encode_ico([(32, rendered[32]), (256, rendered[256])]),
+        "icon.icns": encode_icns(
+            [
+                (b"icp5", rendered[32]),
+                (b"ic07", rendered[128]),
+                (b"ic08", rendered[256]),
+                (b"ic09", rendered[512]),
+            ]
+        ),
     }
 
     for filename, content in targets.items():

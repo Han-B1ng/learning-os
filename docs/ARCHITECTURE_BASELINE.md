@@ -1,10 +1,10 @@
-# V1 架构基线
+# V2 架构基线
 
-本文整合 Learning OS V1 当前实际生效的后端、数据、认证安全、MCP 协议与前端架构决策。
+本文整合 Learning OS V2 当前实际生效的后端、数据、认证安全、MCP 协议、实时同步、外部集成、前端与轻量桌面端架构决策。
 
 ## 一、后端模块化单体（Spring Boot 3.4 / Java 21）
 
-后端按业务域划分为严格隔离的模块包：`activity`、`graph`、`identity`、`knowledge`、`mcp`、`task`、`workflow`、`workspace`，以及基础设施包 `common`。
+后端按业务域划分为严格隔离的模块包：`activity`、`graph`、`identity`、`integration`、`knowledge`、`mcp`、`planning`、`task`、`workflow`、`workspace`，以及基础设施包 `common`。
 
 - **单向依赖与接口隔离**：
   - `com.learningos.common..` 仅承载 ID 生成、身份上下文、MyBatis-Plus 配置与通用 Web 异常，严禁依赖任何业务模块。
@@ -17,27 +17,29 @@
 
 - **UUID v7 主键**：应用侧通过 `UuidV7IdentifierGenerator` 生成时间有序 UUID v7，实体标注 `@TableId(type = IdType.INPUT)` 并由 `LearningOsMetaObjectHandler` 自动填充 `id`、`createdAt`、`updatedAt`。
 - **树结构并发防环与乐观锁**：知识树采用邻接表 + PostgreSQL 递归 CTE 查询；节点移动等结构变更在事务内获取 `pg_advisory_xact_lock`（事务级锁，兼容连接池事务模式）防止并发成环；核心可变实体（Workspace、KnowledgeNode、Task）统一使用 `version` 乐观锁防并发覆盖。
-- **不可变迁移与安全 SQL**：Flyway 管理 `V001..V005` 迁移脚本，历史脚本 SHA-256 锁定不可篡改，严禁触碰 `auth.`/`storage.`/`realtime.` 等平台 schema；MyBatis Mapper 全面参数化绑定，零容忍 `${` 拼接。
+- **不可变迁移与安全 SQL**：Flyway 管理 `V001..V007` 迁移脚本，历史脚本 SHA-256 锁定不可篡改，严禁触碰 `auth.`/`storage.`/`realtime.` 等平台 schema；MyBatis Mapper 全面参数化绑定，零容忍 `${` 拼接。
 - **Supabase 双连接边界**：
   - Flyway 迁移走直连或 **Session Pooler（5432）**，以支持会话级锁与事务 DDL；
   - 应用运行时可走 **Transaction Pooler（6543）** 并启用 `prepareThreshold=0` 禁用服务端预处理语句缓存。
   - 生产库角色权限与 RLS 加固见 `deploy/supabase/00_init_roles_and_hardening.sql`。
 
-## 三、身份认证与安全边界
+## 三、身份认证与外部集成安全边界
 
 - **生产口令会话（`prod`）**：启用 `OwnerSessionCurrentUserProvider`，通过 HMAC-SHA256 签名会话 Cookie（`HttpOnly`、`Secure`、`SameSite=Lax`、`Path=/api`）维护单人所有者会话；`/api/v1/auth/unlock` 按客户端 IP 实施内存滑动窗口限流；写请求强制校验可信 `Origin`/`Referer`。
 - **开发测试身份隔离（`dev` / `test`）**：`FixedTestCurrentUserProvider` 严格限定 `@Profile("(dev | test) & !prod")`，生产环境绝不装配。
 - **REST 与 MCP 通道隔离**：`AiTokenRestRejectionFilter` 拒绝携带 `los_ai_` 令牌访问常规 REST 接口；MCP 端点拒绝浏览器会话 Cookie。
+- **外部集成加密与防 SSRF**：`integration` 模块使用 `INTEGRATION_ENCRYPTION_KEY` 派生密钥，以 `AES-256-GCM` + 随机 IV 将外部凭据（如 Notion Token）加密落库；出站 HTTP 客户端强制限定官方 API 域名并禁用自动重定向，杜绝 SSRF 与凭据泄露。
 
-## 四、自研轻量 MCP 适配层
+## 四、自研轻量 MCP 适配层与多入口 SSE 实时同步
 
-- **协议形态**：在 `/mcp` 上自研轻量 Streamable HTTP JSON-RPC 2.0 端点，不引入重型外部 AI 框架依赖。
+- **MCP 协议形态**：在 `/mcp` 上自研轻量 Streamable HTTP JSON-RPC 2.0 端点，不引入重型外部 AI 框架依赖。
 - **最小授权模型**：AI 连接（`ai_connections`）签发前缀为 `los_ai_` 的一次性明文令牌（库内仅存 SHA-256 摘要），绑定显式 `workspaceIds` 与细粒度权限集合（`read`、`capture`、`write`、`organize`）。
 - **工具安全契约**：`McpToolRegistry` 集中定义精选工具与 OpenAI 兼容 JSON Schema（总序列化体积受限以控制上下文开销）；除 `list_workspaces` 外全部强制校验 `workspaceId`；严禁向 AI 暴露永久删除或授权变更能力。
+- **多入口 SSE 实时同步**：写操作在数据库事务提交后通过 `@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)` 向工作区订阅者广播轻量变更事件，服务端每 25 秒发送注释心跳保活；前端通过 `EventSource` 接收事件并按域触发 TanStack Vue Query 缓存失效，统一覆盖 Web 多标签页、桌面端 Quick Capture 与外部 MCP 写入。
 
-## 五、前端架构（Vue 3 + TypeScript + Vite）
+## 五、前端与 Tauri v2 轻量桌面壳架构
 
-- **状态分层**：
+- **状态分层（Vue 3 + TypeScript + Vite）**：
   - **TanStack Vue Query**（`src/api/queries.ts`）是唯一服务端数据缓存源，统一管理失效刷新与乐观更新；
   - **Pinia**（`src/stores/`）仅保存纯客户端 UI 状态与会话壳状态，禁止直接导入业务实体 API 请求模块。
 - **契约与模块边界**：
@@ -45,3 +47,6 @@
   - `src/api/types.ts` 与 `backend/openapi.json` 保持字段级同步（由单测强制校验）；
   - `src/components/` 为无业务依赖的共享 UI 组件层，仅可引用 `src/shared/` 与 `src/api/types`，禁止反向引用 `src/modules/` 或 `src/views/`；
   - `@antv/g6` 严格封装在 `src/modules/graph/` 适配层内，业务逻辑通过引擎无关的图谱语义模型交互。
+- **Tauri v2 轻量桌面壳（`desktop/`）**：
+  - 仅承担全局快捷键悬浮 Quick Capture、系统托盘与同源主工作台 Webview 容器；
+  - Rust 侧维护与服务端同源的会话桥接以完成极速捕获，所有业务状态仍以远端/本地后端为唯一数据源，零本地离线库。
