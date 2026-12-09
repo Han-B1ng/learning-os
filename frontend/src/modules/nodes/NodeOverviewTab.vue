@@ -60,6 +60,9 @@ import QuickResourcePopover from '@/components/QuickResourcePopover.vue'
 import RemovableChip from '@/components/RemovableChip.vue'
 import type { ResourceDraft } from '@/components/resourceUrl'
 import EntityActivity from '@/modules/audit/EntityActivity.vue'
+import NotionPreviewModal from '@/modules/integration/NotionPreviewModal.vue'
+import NotionSearchModal from '@/modules/integration/NotionSearchModal.vue'
+import { isNotionResourceUrl } from '@/modules/integration/notionUtils'
 import WikilinkTextarea from '@/modules/tasks/WikilinkTextarea.vue'
 import type { FlatTreeOption } from '@/modules/tree/treeUtils'
 import { useWorkbenchStore } from '@/stores/workbench'
@@ -106,6 +109,8 @@ const appearanceOpen = ref(false)
 const linkPicker = ref<InstanceType<typeof NodePickerPopover>>()
 const resourcePicker = ref<InstanceType<typeof QuickResourcePopover>>()
 const createChildOpen = ref(false)
+const notionSearchOpen = ref(false)
+const previewResourceId = ref<UUID | null>(null)
 const childName = ref('')
 const childInput = ref<HTMLInputElement>()
 const childAction = ref<{ kind: 'rename' | 'trash'; id: UUID }>()
@@ -438,11 +443,35 @@ async function handleDeleteResource(resourceId: UUID) {
               <component :is="item.resourceType === 'note' ? FileText : Globe" class="size-3 shrink-0" aria-hidden="true" />
               <span class="truncate">{{ item.title }}</span>
             </a>
+            <button
+              v-if="isNotionResourceUrl(item.url)"
+              type="button"
+              class="ml-1 rounded px-1 text-[10px] text-[var(--accent)] hover:underline"
+              title="按需预览 Notion 页面大纲"
+              @click.stop="previewResourceId = item.id"
+            >
+              预览大纲
+            </button>
           </RemovableChip>
           <QuickResourcePopover :key="node.id" trigger-class="wb-button"
             :disabled="createResource.isPending.value" :save="submitResource">
             <Plus class="size-3.5 shrink-0" aria-hidden="true" /> 添加资料
           </QuickResourcePopover>
+          <button type="button" class="wb-button" @click="notionSearchOpen = true">
+            从 Notion 搜索
+          </button>
+          <NotionSearchModal
+            :open="notionSearchOpen"
+            :workspace-id="workspaceId"
+            :node-id="node.id"
+            @close="notionSearchOpen = false"
+          />
+          <NotionPreviewModal
+            :open="Boolean(previewResourceId)"
+            :workspace-id="workspaceId"
+            :resource-id="previewResourceId"
+            @close="previewResourceId = null"
+          />
         </dd></div>
     </dl>
     <details class="los-doc-section" open>

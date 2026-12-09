@@ -18,7 +18,7 @@ import java.util.UUID;
 public interface TaskTemplateMapper extends BaseMapper<TaskTemplateEntity> {
 
     @Select("""
-            SELECT id, workspace_id, name, description_template, default_priority, subtask_titles, sort, created_at, updated_at
+            SELECT id, workspace_id, node_id, name, description_template, default_priority, subtask_titles, sort, created_at, updated_at
             FROM task_templates
             WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
             ORDER BY sort ASC, created_at ASC, id ASC
@@ -26,12 +26,41 @@ public interface TaskTemplateMapper extends BaseMapper<TaskTemplateEntity> {
     @Results({
             @Result(column = "id", property = "id", typeHandler = UuidTypeHandler.class),
             @Result(column = "workspace_id", property = "workspaceId", typeHandler = UuidTypeHandler.class),
+            @Result(column = "node_id", property = "nodeId", typeHandler = UuidTypeHandler.class),
             @Result(column = "subtask_titles", property = "subtaskTitles", typeHandler = JsonbStringListTypeHandler.class)
     })
     List<TaskTemplateEntity> findByWorkspaceOrdered(@Param("workspaceId") UUID workspaceId);
 
     @Select("""
-            SELECT id, workspace_id, name, description_template, default_priority, subtask_titles, sort, created_at, updated_at
+            <script>
+            SELECT id, workspace_id, node_id, name, description_template, default_priority, subtask_titles, sort, created_at, updated_at
+            FROM task_templates
+            WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND (
+                  node_id IS NULL
+                  <if test="ancestorNodeIds != null and !ancestorNodeIds.isEmpty()">
+                      OR node_id IN
+                      <foreach item="nid" collection="ancestorNodeIds" open="(" separator="," close=")">
+                          #{nid, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+                      </foreach>
+                  </if>
+              )
+            ORDER BY sort ASC, created_at ASC, id ASC
+            </script>
+            """)
+    @Results({
+            @Result(column = "id", property = "id", typeHandler = UuidTypeHandler.class),
+            @Result(column = "workspace_id", property = "workspaceId", typeHandler = UuidTypeHandler.class),
+            @Result(column = "node_id", property = "nodeId", typeHandler = UuidTypeHandler.class),
+            @Result(column = "subtask_titles", property = "subtaskTitles", typeHandler = JsonbStringListTypeHandler.class)
+    })
+    List<TaskTemplateEntity> findByWorkspaceAndAncestorsOrGlobal(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("ancestorNodeIds") List<UUID> ancestorNodeIds
+    );
+
+    @Select("""
+            SELECT id, workspace_id, node_id, name, description_template, default_priority, subtask_titles, sort, created_at, updated_at
             FROM task_templates
             WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
               AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
@@ -39,6 +68,7 @@ public interface TaskTemplateMapper extends BaseMapper<TaskTemplateEntity> {
     @Results({
             @Result(column = "id", property = "id", typeHandler = UuidTypeHandler.class),
             @Result(column = "workspace_id", property = "workspaceId", typeHandler = UuidTypeHandler.class),
+            @Result(column = "node_id", property = "nodeId", typeHandler = UuidTypeHandler.class),
             @Result(column = "subtask_titles", property = "subtaskTitles", typeHandler = JsonbStringListTypeHandler.class)
     })
     TaskTemplateEntity findByIdAndWorkspace(@Param("id") UUID id, @Param("workspaceId") UUID workspaceId);

@@ -87,4 +87,14 @@ public class ActivityLogWriter implements ActivityLogApi {
         ));
         return ActivityLogResponse.fromEntity(entity);
     }
+
+    @Override
+    public java.util.List<ActivityLogResponse> listRecentTaskComments(UUID workspaceId, UUID taskId, int limit) {
+        int clamped = Math.max(1, Math.min(limit, 50));
+        return activityLogMapper.findPageByWorkspace(workspaceId, "task", taskId, null, null, clamped * 3).stream()
+                .filter(e -> "task.commented".equals(e.getAction()))
+                .limit(clamped)
+                .map(ActivityLogResponse::fromEntity)
+                .toList();
+    }
 }

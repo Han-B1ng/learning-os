@@ -131,6 +131,18 @@
         },
         "type" : "object"
       },
+      "ArchiveTaskToNotionRequest" : {
+        "description" : "Optional target Notion parent page ID or URL when archiving a task",
+        "properties" : {
+          "parentPageId" : {
+            "description" : "Optional parent Notion page ID or URL; falls back to defaultParentPageId",
+            "maxLength" : 512,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "AttachTasksRequest" : {
         "properties" : {
           "taskIds" : {
@@ -444,6 +456,19 @@
         "required" : [ "name" ],
         "type" : "object"
       },
+      "CreateNodeWorkflowOverrideRequest" : {
+        "description" : "Optional custom 6-category statuses when enabling a node-scoped workflow override",
+        "properties" : {
+          "statuses" : {
+            "description" : "Optional list of custom statuses covering all 6 required categories",
+            "items" : {
+              "$ref" : "#/components/schemas/WorkflowStatusSeedItem"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
       "CreateReviewRecordRequest" : {
         "properties" : {
           "nextReviewDate" : {
@@ -592,7 +617,7 @@
         "type" : "object"
       },
       "CreateTaskTemplateRequest" : {
-        "description" : "Request payload for creating a workspace learning task template",
+        "description" : "Request payload for creating a workspace or node-scoped learning task template",
         "properties" : {
           "defaultPriority" : {
             "description" : "Default priority (urgent, high, medium, low, none)",
@@ -608,6 +633,11 @@
             "example" : "论文精读",
             "maxLength" : 120,
             "minLength" : 0,
+            "type" : "string"
+          },
+          "nodeId" : {
+            "description" : "Optional knowledge node UUID (null for workspace global template)",
+            "format" : "uuid",
             "type" : "string"
           },
           "sort" : {
@@ -686,6 +716,32 @@
           "targetCycleId" : {
             "format" : "uuid",
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "EffectiveWorkflowResponse" : {
+        "description" : "Effective workflow resolved for a knowledge node via nearest-ancestor inheritance",
+        "properties" : {
+          "effectiveScopeNodeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "effectiveScopeNodeName" : {
+            "type" : "string"
+          },
+          "hasDirectOverride" : {
+            "type" : "boolean"
+          },
+          "nodeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "statuses" : {
+            "items" : {
+              "$ref" : "#/components/schemas/WorkflowStatusResponse"
+            },
+            "type" : "array"
           }
         },
         "type" : "object"
@@ -1305,6 +1361,123 @@
         "required" : [ "version" ],
         "type" : "object"
       },
+      "NotionArchiveResultResponse" : {
+        "description" : "Result of one-way archiving a Learning OS task summary to Notion",
+        "properties" : {
+          "createdResourceId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "pageId" : {
+            "type" : "string"
+          },
+          "pageUrl" : {
+            "type" : "string"
+          },
+          "taskId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "NotionIntegrationStatusResponse" : {
+        "description" : "Notion integration connection status for a workspace (never exposes plaintext credentials)",
+        "properties" : {
+          "authMode" : {
+            "type" : "string"
+          },
+          "connected" : {
+            "type" : "boolean"
+          },
+          "defaultParentPageId" : {
+            "type" : "string"
+          },
+          "encryptionAvailable" : {
+            "type" : "boolean"
+          },
+          "externalWorkspaceName" : {
+            "type" : "string"
+          },
+          "maskedHint" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "NotionPagePreviewResponse" : {
+        "description" : "On-demand Markdown outline preview fetched from a linked Notion resource",
+        "properties" : {
+          "markdownSummary" : {
+            "type" : "string"
+          },
+          "pageId" : {
+            "type" : "string"
+          },
+          "resourceId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "syncedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "truncated" : {
+            "type" : "boolean"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "NotionPageSummaryResponse" : {
+        "description" : "Summary of a Notion page returned by on-demand search",
+        "properties" : {
+          "lastEditedTime" : {
+            "type" : "string"
+          },
+          "pageId" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "NotionSearchRequest" : {
+        "description" : "Search query for listing accessible Notion pages",
+        "properties" : {
+          "pageSize" : {
+            "description" : "Maximum pages to return (1..50, default 20)",
+            "format" : "int32",
+            "maximum" : 50,
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "query" : {
+            "description" : "Optional search keyword",
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "OrganizeTaskRequest" : {
         "description" : "Request payload for organizing task placement: assigning an Inbox task to a node, moving a parent task across nodes (cascading subtasks), or updating parentTaskId",
         "properties" : {
@@ -1786,6 +1959,10 @@
           "name" : {
             "type" : "string"
           },
+          "nodeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
           "sort" : {
             "format" : "int32",
             "type" : "integer"
@@ -2096,6 +2273,32 @@
         "required" : [ "version" ],
         "type" : "object"
       },
+      "UpdateWorkflowStatusRequest" : {
+        "description" : "Request payload to update a workflow status's name, color, or sort (category is immutable)",
+        "properties" : {
+          "color" : {
+            "description" : "Updated hex color",
+            "example" : "#2563eb",
+            "maxLength" : 32,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "name" : {
+            "description" : "Updated display name",
+            "example" : "精读中",
+            "maxLength" : 80,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "sort" : {
+            "description" : "Updated sort order",
+            "example" : 2,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "UpdateWorkspaceRequest" : {
         "description" : "Request payload for updating a workspace",
         "properties" : {
@@ -2123,8 +2326,102 @@
         "required" : [ "version" ],
         "type" : "object"
       },
+      "UpsertNotionIntegrationRequest" : {
+        "description" : "Request payload for connecting or updating a workspace Notion integration",
+        "properties" : {
+          "defaultParentPageId" : {
+            "description" : "Optional default parent Notion page ID or URL for task archiving",
+            "maxLength" : 512,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "externalWorkspaceName" : {
+            "description" : "Optional display name of the external Notion workspace",
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "token" : {
+            "description" : "Notion internal integration token (encrypted at rest, never returned)",
+            "maxLength" : 512,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "verifyConnection" : {
+            "description" : "Whether to verify connectivity against Notion API before saving (default true)",
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "token" ],
+        "type" : "object"
+      },
+      "WorkflowMigrationMappingItem" : {
+        "description" : "Per-category status mapping row for workflow migration preview",
+        "properties" : {
+          "category" : {
+            "type" : "string"
+          },
+          "fromStatusId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "fromStatusName" : {
+            "type" : "string"
+          },
+          "taskCount" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "toStatusId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "toStatusName" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "WorkflowMigrationPreviewRequest" : {
+        "description" : "Optional target node ID to preview workflow status migration; omit to preview removing the node override",
+        "properties" : {
+          "targetNodeId" : {
+            "description" : "Optional target node ID",
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "WorkflowMigrationPreviewResponse" : {
+        "description" : "Preview of task status migration when removing a node workflow override or moving tasks to another scope",
+        "properties" : {
+          "affectedTaskCount" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "mappings" : {
+            "items" : {
+              "$ref" : "#/components/schemas/WorkflowMigrationMappingItem"
+            },
+            "type" : "array"
+          },
+          "sourceScopeNodeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "targetScopeNodeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "targetScopeNodeName" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "WorkflowStatusResponse" : {
-        "description" : "Workflow status representation for a workspace",
+        "description" : "Workflow status representation for a workspace or scoped knowledge node",
         "properties" : {
           "category" : {
             "type" : "string"
@@ -2142,11 +2439,51 @@
           "name" : {
             "type" : "string"
           },
+          "scopeNodeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
           "sort" : {
             "format" : "int32",
             "type" : "integer"
           }
         },
+        "type" : "object"
+      },
+      "WorkflowStatusSeedItem" : {
+        "description" : "Definition of one workflow status when creating a node-scoped workflow override",
+        "properties" : {
+          "category" : {
+            "description" : "Fixed status category (backlog, todo, in_progress, review, done, canceled)",
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "color" : {
+            "description" : "Hex color string",
+            "example" : "#3b82f6",
+            "maxLength" : 32,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "isDefault" : {
+            "description" : "Whether this status is the default for the node scope",
+            "type" : "boolean"
+          },
+          "name" : {
+            "description" : "Display name",
+            "example" : "待精读",
+            "maxLength" : 80,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "sort" : {
+            "description" : "Optional sort order",
+            "example" : 0,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "category", "color", "name" ],
         "type" : "object"
       },
       "WorkspaceGraphResponse" : {
@@ -2946,6 +3283,129 @@
         "tags" : [ "Inbox" ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/integrations/notion" : {
+      "delete" : {
+        "operationId" : "disconnectNotion",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Disconnect and remove stored Notion integration credentials",
+        "tags" : [ "Integrations" ]
+      },
+      "get" : {
+        "operationId" : "getNotionStatus",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NotionIntegrationStatusResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Get Notion integration connection status for a workspace",
+        "tags" : [ "Integrations" ]
+      },
+      "put" : {
+        "operationId" : "upsertNotionIntegration",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpsertNotionIntegrationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NotionIntegrationStatusResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Connect or update the workspace Notion integration token (encrypted at rest)",
+        "tags" : [ "Integrations" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/integrations/notion/search" : {
+      "post" : {
+        "operationId" : "searchNotionPages",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NotionSearchRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/NotionPageSummaryResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Search accessible Notion pages on demand",
+        "tags" : [ "Integrations" ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/links" : {
       "post" : {
         "operationId" : "createLink",
@@ -3469,6 +3929,42 @@
         "tags" : [ "Knowledge Tree" ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/nodes/{nodeId}/effective-workflow" : {
+      "get" : {
+        "operationId" : "getEffectiveWorkflow",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "nodeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EffectiveWorkflowResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Resolve the effective workflow for a knowledge node via nearest-ancestor inheritance",
+        "tags" : [ "Workflow Statuses" ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/nodes/{nodeId}/links" : {
       "get" : {
         "operationId" : "listNodeLinks",
@@ -3737,6 +4233,130 @@
         "tags" : [ "Knowledge Tree" ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/nodes/{nodeId}/workflow-migration-preview" : {
+      "post" : {
+        "operationId" : "previewWorkflowMigration",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "nodeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/WorkflowMigrationPreviewRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WorkflowMigrationPreviewResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Preview category-based task status migration before removing a node workflow override or changing scope",
+        "tags" : [ "Workflow Statuses" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/nodes/{nodeId}/workflow-override" : {
+      "delete" : {
+        "operationId" : "deleteNodeWorkflowOverride",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "nodeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EffectiveWorkflowResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Remove a node workflow override and migrate governed tasks back to the inherited workflow",
+        "tags" : [ "Workflow Statuses" ]
+      },
+      "post" : {
+        "operationId" : "createNodeWorkflowOverride",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "nodeId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateNodeWorkflowOverrideRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EffectiveWorkflowResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Enable a direct 6-category workflow override on a knowledge node and migrate governed tasks",
+        "tags" : [ "Workflow Statuses" ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/resources" : {
       "get" : {
         "operationId" : "listResources",
@@ -3849,6 +4469,42 @@
         },
         "summary" : "Delete an external learning resource",
         "tags" : [ "External Resources" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/resources/{resourceId}/notion-preview" : {
+      "get" : {
+        "operationId" : "previewNotionResource",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "resourceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NotionPagePreviewResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Fetch an on-demand Markdown outline preview of a linked Notion resource",
+        "tags" : [ "Integrations" ]
       }
     },
     "/api/v1/workspaces/{workspaceId}/reviews" : {
@@ -3987,6 +4643,14 @@
             "format" : "uuid",
             "type" : "string"
           }
+        }, {
+          "in" : "query",
+          "name" : "includeAllScopes",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -4003,8 +4667,112 @@
             "description" : "OK"
           }
         },
-        "summary" : "List workflow statuses for a workspace ordered by sort ASC",
+        "summary" : "List workflow statuses for a workspace (legacy alias)",
         "tags" : [ "Workflow Statuses" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/task-templates" : {
+      "get" : {
+        "operationId" : "listTaskTemplates",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "nodeId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/TaskTemplateView"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "List task templates in a workspace or inherited by a knowledge node (Wave 3 alias)",
+        "tags" : [ "Task Templates" ]
+      },
+      "post" : {
+        "operationId" : "createTaskTemplate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateTaskTemplateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TaskTemplateView"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Create a learning task template (Wave 3 alias)",
+        "tags" : [ "Task Templates" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/task-templates/{templateId}" : {
+      "delete" : {
+        "operationId" : "deleteTaskTemplate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "templateId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Delete a learning task template (Wave 3 alias)",
+        "tags" : [ "Task Templates" ]
       }
     },
     "/api/v1/workspaces/{workspaceId}/tasks" : {
@@ -4316,6 +5084,51 @@
         },
         "summary" : "Archive a task (archived done tasks continue to count in graph stats; incomplete archived tasks are excluded)",
         "tags" : [ "Tasks" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/tasks/{taskId}/archive-to-notion" : {
+      "post" : {
+        "operationId" : "archiveTaskToNotion",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "taskId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ArchiveTaskToNotionRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NotionArchiveResultResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Archive a task summary, comments, and learning reviews to a Notion page",
+        "tags" : [ "Integrations" ]
       }
     },
     "/api/v1/workspaces/{workspaceId}/tasks/{taskId}/comments" : {
@@ -4725,6 +5538,14 @@
             "format" : "uuid",
             "type" : "string"
           }
+        }, {
+          "in" : "query",
+          "name" : "nodeId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -4741,7 +5562,7 @@
             "description" : "OK"
           }
         },
-        "summary" : "List task templates in a workspace",
+        "summary" : "List task templates in a workspace or inherited by a knowledge node",
         "tags" : [ "Task Templates" ]
       },
       "post" : {
@@ -4777,7 +5598,7 @@
             "description" : "Created"
           }
         },
-        "summary" : "Create a learning task template",
+        "summary" : "Create a learning task template (workspace global or node-scoped)",
         "tags" : [ "Task Templates" ]
       }
     },
@@ -5017,6 +5838,91 @@
         "tags" : [ "Saved Views" ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/workflow-statuses" : {
+      "get" : {
+        "operationId" : "listWorkflowStatuses",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "includeAllScopes",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/WorkflowStatusResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "List workflow statuses for a workspace (default scope or all scopes)",
+        "tags" : [ "Workflow Statuses" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/workflow-statuses/{statusId}" : {
+      "patch" : {
+        "operationId" : "updateWorkflowStatus",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "statusId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateWorkflowStatusRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WorkflowStatusResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Update a workflow status name, color, or sort order (category is immutable)",
+        "tags" : [ "Workflow Statuses" ]
+      }
+    },
     "/mcp" : {
       "post" : {
         "operationId" : "handleMcpRequest",
@@ -5060,9 +5966,6 @@
     "url" : "http://localhost"
   } ],
   "tags" : [ {
-    "description" : "Workspace workflow status queries",
-    "name" : "Workflow Statuses"
-  }, {
     "description" : "Knowledge node hierarchy and safe subtree move",
     "name" : "Knowledge Tree"
   }, {
@@ -5087,6 +5990,9 @@
     "description" : "Tasks, subtasks, dependencies, templates, secondary links, and lifecycle",
     "name" : "Tasks"
   }, {
+    "description" : "Workspace and node-scoped workflow status management",
+    "name" : "Workflow Statuses"
+  }, {
     "description" : "MCP Streamable HTTP (JSON-RPC 2.0) endpoint for external AI connections",
     "name" : "MCP"
   }, {
@@ -5099,13 +6005,16 @@
     "description" : "Workspace activity history",
     "name" : "Activity"
   }, {
-    "description" : "Reusable workspace learning task templates",
-    "name" : "Task Templates"
+    "description" : "One-way on-demand Notion read and task archiving adapter",
+    "name" : "Integrations"
   }, {
     "description" : "Intra-workspace reference links between knowledge nodes",
     "name" : "Knowledge Links"
   }, {
     "description" : "User-managed independent revocable AI connections for MCP",
     "name" : "AI Connections"
+  }, {
+    "description" : "Reusable workspace and node-scoped learning task templates",
+    "name" : "Task Templates"
   } ]
 }

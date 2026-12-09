@@ -13,18 +13,20 @@ import {
 import { useRoute, useRouter } from 'vue-router'
 import { normalizeApiError } from '@/api/client'
 import {
+  useAllWorkflowStatusesQuery,
   useArchiveNodeMutation,
+  useEffectiveNodeWorkflowQuery,
   useKnowledgeTreeQuery,
   useTasksQuery,
   useUnarchiveNodeMutation,
   useUpdateTaskMutation,
-  useWorkflowStatusesQuery,
   useWorkspaceGraphQuery,
   useWorkspacesQuery,
 } from '@/api/queries'
 import type { TaskResponse, UUID, WorkflowStatusCategory } from '@/api/types'
 import { useTaskHotkeys, type TaskShortcut } from '@/composables/useHotkeys'
 import NodeOverviewTab from '@/modules/nodes/NodeOverviewTab.vue'
+import NodeWorkflowPanel from '@/modules/integration/NodeWorkflowPanel.vue'
 import ReviewSection from '@/modules/planning/ReviewSection.vue'
 import NodeTaskBoard from '@/modules/nodes/NodeTaskBoard.vue'
 import TaskDetailDrawer from '@/modules/tasks/TaskDetailDrawer.vue'
@@ -55,7 +57,8 @@ const nodeId = computed(() => String(route.params.nodeId ?? ''))
 const workspacesQuery = useWorkspacesQuery()
 const treeQuery = useKnowledgeTreeQuery(workspaceId, { includeArchived: true })
 const graphQuery = useWorkspaceGraphQuery(workspaceId, { includeArchived: true })
-const statusesQuery = useWorkflowStatusesQuery(workspaceId)
+const allStatusesQuery = useAllWorkflowStatusesQuery(workspaceId)
+const effectiveWorkflowQuery = useEffectiveNodeWorkflowQuery(workspaceId, nodeId)
 const archiveNodeMutation = useArchiveNodeMutation()
 const unarchiveNodeMutation = useUnarchiveNodeMutation()
 
@@ -93,8 +96,11 @@ const graphNodesMap = computed(() => new Map((graphQuery.data.value?.nodes ?? []
 const nodeColorMap = computed(() => new Map((graphQuery.data.value?.nodes ?? []).map((n) => [n.id, n.defaultColorKey])))
 const nodeNameMap = computed(() => new Map(flatNodes.value.map((n) => [n.id, n.name])))
 const currentGraphNode = computed(() => graphNodesMap.value.get(nodeId.value) ?? null)
-const statuses = computed(() => statusesQuery.data.value ?? [])
-const statusMap = computed(() => new Map(statuses.value.map((s) => [s.id, s])))
+const allStatuses = computed(() => allStatusesQuery.data.value ?? [])
+const statuses = computed(
+  () => effectiveWorkflowQuery.data.value?.statuses ?? allStatuses.value.filter((s) => s.scopeNodeId === null),
+)
+const statusMap = computed(() => new Map(allStatuses.value.map((s) => [s.id, s])))
 
 // Tab state synced with ?tab=
 const activeTab = computed<'overview' | 'tasks'>({
@@ -320,6 +326,12 @@ const activeFilterCount = computed(() => {
             :aria-current="activeTab === tab.value ? 'page' : undefined" @click="activeTab = tab.value">{{ tab.label }}</button>
         </nav>
         <div class="los-node-actions">
+          <NodeWorkflowPanel
+            v-if="workspaceId && currentNode"
+            :workspace-id="workspaceId"
+            :node-id="currentNode.id"
+            :node-name="currentNode.name"
+          />
           <template v-if="activeTab === 'tasks'">
             <div class="segmented-toggle" role="group" aria-label="任务展示模式">
               <button type="button" aria-label="列表" :aria-pressed="viewMode === 'list'" @click="viewMode = 'list'"><List class="size-4" /></button>

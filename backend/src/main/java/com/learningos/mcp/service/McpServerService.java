@@ -9,6 +9,8 @@ import com.learningos.common.web.ConflictException;
 import com.learningos.common.web.ResourceNotFoundException;
 import com.learningos.graph.service.GraphService;
 import com.learningos.graph.vo.WorkspaceGraphResponse;
+import com.learningos.integration.dto.ArchiveTaskToNotionRequest;
+import com.learningos.integration.service.NotionIntegrationService;
 import com.learningos.knowledge.dto.CreateKnowledgeLinkRequest;
 import com.learningos.knowledge.dto.CreateKnowledgeNodeRequest;
 import com.learningos.knowledge.dto.MoveKnowledgeNodeRequest;
@@ -39,6 +41,7 @@ import com.learningos.task.service.ExternalResourceService;
 import com.learningos.task.service.InboxService;
 import com.learningos.task.service.TaskService;
 import com.learningos.task.vo.TaskResponse;
+import com.learningos.workflow.api.TaskTemplateApi;
 import com.learningos.workflow.api.WorkflowStatusApi;
 import com.learningos.workspace.api.WorkspaceAccessApi;
 import com.learningos.workspace.service.WorkspaceService;
@@ -72,6 +75,8 @@ public class McpServerService {
     private final TaskService taskService;
     private final WorkspaceAccessApi workspaceAccessApi;
     private final WorkflowStatusApi workflowStatusApi;
+    private final TaskTemplateApi taskTemplateApi;
+    private final NotionIntegrationService notionIntegrationService;
     private final ActivityService activityService;
     private final KnowledgeLinkService knowledgeLinkService;
     private final ExternalResourceService externalResourceService;
@@ -89,6 +94,8 @@ public class McpServerService {
             TaskService taskService,
             WorkspaceAccessApi workspaceAccessApi,
             WorkflowStatusApi workflowStatusApi,
+            TaskTemplateApi taskTemplateApi,
+            NotionIntegrationService notionIntegrationService,
             ActivityService activityService,
             KnowledgeLinkService knowledgeLinkService,
             ExternalResourceService externalResourceService,
@@ -105,6 +112,8 @@ public class McpServerService {
         this.taskService = taskService;
         this.workspaceAccessApi = workspaceAccessApi;
         this.workflowStatusApi = workflowStatusApi;
+        this.taskTemplateApi = taskTemplateApi;
+        this.notionIntegrationService = notionIntegrationService;
         this.activityService = activityService;
         this.knowledgeLinkService = knowledgeLinkService;
         this.externalResourceService = externalResourceService;
@@ -399,6 +408,20 @@ public class McpServerService {
                             optionalText(args, "note"),
                             optionalLocalDate(args, "nextReviewDate")
                     ))
+            );
+            case "get_effective_node_workflow" -> {
+                UUID workspaceId = requireUuid(args, "workspaceId");
+                UUID nodeId = requireUuid(args, "nodeId");
+                workspaceAccessApi.requireOwnedWorkspace(workspaceId, actor.user().id());
+                Map<String, Object> result = new LinkedHashMap<>();
+                result.put("workflow", workflowStatusApi.resolveEffectiveWorkflow(workspaceId, nodeId));
+                result.put("templates", taskTemplateApi.listEffectiveForNode(workspaceId, nodeId));
+                yield result;
+            }
+            case "archive_task_to_notion" -> notionIntegrationService.archiveTaskToNotion(
+                    requireUuid(args, "workspaceId"),
+                    requireUuid(args, "taskId"),
+                    validated(new ArchiveTaskToNotionRequest(optionalText(args, "parentPageId")))
             );
             default -> throw new IllegalArgumentException("Unsupported tool: " + toolName);
         };

@@ -44,6 +44,8 @@ public class TaskNodeCascadeServiceImpl implements TaskNodeCascadeApi {
         }
         int deletedSubtasks = taskMapper.deleteSubtasksInNodesPermanent(workspaceId, nodeIds);
         int deletedTasks = taskMapper.deleteTasksInNodesPermanent(workspaceId, nodeIds);
+        // Safeguard: remap any remaining task in workspace still referencing a workflow status scoped to these deleted nodes
+        taskMapper.remapStrayTasksFromDeletedScopes(workspaceId, nodeIds, Instant.now());
         return deletedSubtasks + deletedTasks;
     }
 }

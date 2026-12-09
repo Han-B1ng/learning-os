@@ -10,7 +10,7 @@ import {
   useKnowledgeTreeQuery,
   useTasksQuery,
   useUpdateTaskMutation,
-  useWorkflowStatusesQuery,
+  useAllWorkflowStatusesQuery,
   useWorkspaceGraphQuery,
 } from '@/api/queries'
 import type { TaskResponse, UUID } from '@/api/types'
@@ -39,7 +39,7 @@ const store = useWorkbenchStore()
 const workspaceId = computed(() => store.activeWorkspaceId ?? '')
 
 const tasksQuery = useTasksQuery(workspaceId, { includeInbox: false })
-const statusesQuery = useWorkflowStatusesQuery(workspaceId)
+const statusesQuery = useAllWorkflowStatusesQuery(workspaceId)
 const treeQuery = useKnowledgeTreeQuery(workspaceId)
 const graphQuery = useWorkspaceGraphQuery(workspaceId)
 

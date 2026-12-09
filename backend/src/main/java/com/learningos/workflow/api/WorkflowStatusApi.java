@@ -1,10 +1,12 @@
 package com.learningos.workflow.api;
 
+import com.learningos.workflow.vo.EffectiveWorkflowResponse;
+
 import java.util.List;
 import java.util.UUID;
 
 /**
- * Public interface of the workflow module for status seeding, lookup, and validation.
+ * Public interface of the workflow module for status seeding, lookup, scoped resolution, and validation.
  */
 public interface WorkflowStatusApi {
 
@@ -21,10 +23,21 @@ public interface WorkflowStatusApi {
     UUID resolveInboxStatusId(UUID workspaceId);
 
     /**
-     * Resolves the default status ID for a newly created task assigned to a knowledge node:
-     * prefers the first {@code todo} status by sort order, falling back to the workspace default status.
+     * Resolves the default status ID for a newly created task assigned to a knowledge node using workspace defaults.
      */
     UUID resolveAssignedTaskDefaultStatusId(UUID workspaceId);
+
+    /**
+     * Resolves the default status ID for a newly created task assigned to {@code nodeId} using nearest-ancestor
+     * effective workflow resolution (prefers {@code todo}, falling back to {@code backlog} / scope default).
+     */
+    UUID resolveAssignedTaskDefaultStatusId(UUID workspaceId, UUID nodeId);
+
+    /**
+     * Verifies {@code statusId} belongs to {@code workspaceId} and aligns it by {@code category} to the effective
+     * workflow of {@code targetNodeId} (or workspace defaults when {@code targetNodeId} is null).
+     */
+    UUID alignStatusIdToNodeScope(UUID workspaceId, UUID statusId, UUID targetNodeId);
 
     /**
      * Verifies that {@code statusId} belongs to {@code workspaceId}; throws
@@ -32,5 +45,24 @@ public interface WorkflowStatusApi {
      */
     void requireStatusInWorkspace(UUID statusId, UUID workspaceId);
 
+    /**
+     * Returns a workflow status view by ID within a workspace, or {@code null} if not found.
+     */
+    WorkflowStatusView findStatusById(UUID workspaceId, UUID statusId);
+
+    /**
+     * Lists workspace default workflow statuses ({@code scope_node_id IS NULL}).
+     */
     List<WorkflowStatusView> listByWorkspaceId(UUID workspaceId);
+
+    /**
+     * Lists workflow statuses in a workspace; when {@code includeAllScopes} is {@code true}, returns both
+     * workspace default and all node-scoped statuses.
+     */
+    List<WorkflowStatusView> listByWorkspaceId(UUID workspaceId, boolean includeAllScopes);
+
+    /**
+     * Resolves the effective workflow for {@code nodeId} via nearest-ancestor inheritance.
+     */
+    EffectiveWorkflowResponse resolveEffectiveWorkflow(UUID workspaceId, UUID nodeId);
 }

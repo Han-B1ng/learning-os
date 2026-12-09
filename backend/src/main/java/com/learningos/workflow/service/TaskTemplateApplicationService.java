@@ -29,8 +29,11 @@ public class TaskTemplateApplicationService {
         this.taskTemplateApi = taskTemplateApi;
     }
 
-    public List<TaskTemplateView> listTemplatesForCurrentUser(UUID workspaceId) {
+    public List<TaskTemplateView> listTemplatesForCurrentUser(UUID workspaceId, UUID nodeId) {
         requireOwnedWorkspace(workspaceId);
+        if (nodeId != null) {
+            return taskTemplateApi.listEffectiveForNode(workspaceId, nodeId);
+        }
         return taskTemplateApi.listByWorkspace(workspaceId);
     }
 
@@ -39,6 +42,7 @@ public class TaskTemplateApplicationService {
         requireOwnedWorkspace(workspaceId);
         return taskTemplateApi.createTemplate(
                 workspaceId,
+                request.nodeId(),
                 request.name(),
                 request.descriptionTemplate(),
                 request.defaultPriority(),

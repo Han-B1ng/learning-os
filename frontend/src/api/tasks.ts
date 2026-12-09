@@ -1,8 +1,10 @@
 import { apiClient } from './client'
 import type {
   AddTaskDependencyRequest,
+  CreateNodeWorkflowOverrideRequest,
   CreateTaskFromTemplateRequest,
   CreateTaskRequest,
+  EffectiveWorkflowResponse,
   LinkTaskNodeRequest,
   ListTasksParams,
   OrganizeTaskRequest,
@@ -13,12 +15,75 @@ import type {
   TaskVersionRequest,
   UUID,
   UpdateTaskRequest,
+  UpdateWorkflowStatusRequest,
+  WorkflowMigrationPreviewRequest,
+  WorkflowMigrationPreviewResponse,
   WorkflowStatusResponse,
 } from './types'
 
-export async function listWorkflowStatuses(workspaceId: UUID): Promise<WorkflowStatusResponse[]> {
+export async function listWorkflowStatuses(
+  workspaceId: UUID,
+  includeAllScopes = false,
+): Promise<WorkflowStatusResponse[]> {
   const { data } = await apiClient.get<WorkflowStatusResponse[]>(
-    `/api/v1/workspaces/${workspaceId}/statuses`,
+    `/api/v1/workspaces/${workspaceId}/workflow-statuses`,
+    { params: includeAllScopes ? { includeAllScopes: true } : undefined },
+  )
+  return data
+}
+
+export async function getEffectiveNodeWorkflow(
+  workspaceId: UUID,
+  nodeId: UUID,
+): Promise<EffectiveWorkflowResponse> {
+  const { data } = await apiClient.get<EffectiveWorkflowResponse>(
+    `/api/v1/workspaces/${workspaceId}/nodes/${nodeId}/effective-workflow`,
+  )
+  return data
+}
+
+export async function createNodeWorkflowOverride(
+  workspaceId: UUID,
+  nodeId: UUID,
+  payload?: CreateNodeWorkflowOverrideRequest,
+): Promise<EffectiveWorkflowResponse> {
+  const { data } = await apiClient.post<EffectiveWorkflowResponse>(
+    `/api/v1/workspaces/${workspaceId}/nodes/${nodeId}/workflow-override`,
+    payload ?? {},
+  )
+  return data
+}
+
+export async function updateWorkflowStatus(
+  workspaceId: UUID,
+  statusId: UUID,
+  payload: UpdateWorkflowStatusRequest,
+): Promise<WorkflowStatusResponse> {
+  const { data } = await apiClient.patch<WorkflowStatusResponse>(
+    `/api/v1/workspaces/${workspaceId}/workflow-statuses/${statusId}`,
+    payload,
+  )
+  return data
+}
+
+export async function previewWorkflowMigration(
+  workspaceId: UUID,
+  nodeId: UUID,
+  payload?: WorkflowMigrationPreviewRequest,
+): Promise<WorkflowMigrationPreviewResponse> {
+  const { data } = await apiClient.post<WorkflowMigrationPreviewResponse>(
+    `/api/v1/workspaces/${workspaceId}/nodes/${nodeId}/workflow-migration-preview`,
+    payload ?? {},
+  )
+  return data
+}
+
+export async function deleteNodeWorkflowOverride(
+  workspaceId: UUID,
+  nodeId: UUID,
+): Promise<EffectiveWorkflowResponse> {
+  const { data } = await apiClient.delete<EffectiveWorkflowResponse>(
+    `/api/v1/workspaces/${workspaceId}/nodes/${nodeId}/workflow-override`,
   )
   return data
 }

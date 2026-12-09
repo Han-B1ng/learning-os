@@ -387,6 +387,31 @@ public final class McpToolRegistry {
                             ),
                             List.of("workspaceId")
                     )
+            ),
+            new ToolDefinition(
+                    "get_effective_node_workflow",
+                    "Get effective workflow statuses and nearest-inherited task templates for a knowledge node.",
+                    Set.of("read"),
+                    schema(
+                            orderedMap(
+                                    "workspaceId", uuidProp("Authorized workspace UUID"),
+                                    "nodeId", uuidProp("Knowledge node UUID")
+                            ),
+                            List.of("workspaceId", "nodeId")
+                    )
+            ),
+            new ToolDefinition(
+                    "archive_task_to_notion",
+                    "Archive a task summary, comments, and reviews to a Notion page and attach it as an external note.",
+                    Set.of("write"),
+                    schema(
+                            orderedMap(
+                                    "workspaceId", uuidProp("Authorized workspace UUID"),
+                                    "taskId", uuidProp("Task UUID"),
+                                    "parentPageId", Map.of("type", "string", "description", "Optional parent Notion page ID or URL")
+                            ),
+                            List.of("workspaceId", "taskId")
+                    )
             )
     );
 
