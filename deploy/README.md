@@ -15,7 +15,7 @@ PR 检查运行前后端测试和镜像构建。合入 `main` 后，CI 发布两
    ORDER BY id;
    ```
 
-4. 在服务器创建 `/opt/learning-os`，按 [.env.example](.env.example) 创建部署账号所有、权限为 `0600` 的 `.env`。用独立随机值生成口令和会话签名密钥，例如分别使用 `openssl rand -hex 18` 和 `openssl rand -hex 32`。把口令交给主人并留存在密码管理器里。稳定保管签名密钥，修改它会使既有会话失效。服务器仅保存 `learning_os_app.<project_ref>` 的 Transaction Pooler 凭据，端口 `6543`，JDBC 参数 `sslmode=require&prepareThreshold=0`。数据库 schema 就绪后再部署，迁移在服务器外由单独授权的连接执行。
+4. 在服务器创建 `/opt/learning-os`，按 [.env.example](.env.example) 创建部署账号所有、权限为 `0600` 的 `.env`。用独立随机值生成口令和会话签名密钥，例如分别使用 `openssl rand -hex 18` 和 `openssl rand -hex 32`。把口令交给主人并留存在密码管理器里。稳定保管签名密钥，修改它会使既有会话失效。如需启用 Notion 等外部集成的 `AES-256-GCM` 凭据加密，可额外配置 `INTEGRATION_ENCRYPTION_KEY`（例如 `openssl rand -base64 32`，留空不影响基础启动，更换会导致既有加密凭据需重新绑定）。服务器仅保存 `learning_os_app.<project_ref>` 的 Transaction Pooler 凭据，端口 `6543`，JDBC 参数 `sslmode=require&prepareThreshold=0`。数据库 schema 就绪后再部署，迁移在服务器外由单独授权的连接执行。
 5. 使用现有入口代理接新的 HTTPS 域名。Nginx 可按 [host-site.conf.example](nginx/host-site.conf.example) 增加独立站点，先配置证书，再运行 `nginx -t` 并 reload。Caddy 可在现有 Caddyfile 添加独立域名块，`reverse_proxy 127.0.0.1:8089`，在代理块内将 `X-Real-IP` 显式覆写为 `{remote_host}` 并删除 `Forwarded`，用 `caddy validate` 检查后 reload。若入口前另有代理，先按实际拓扑配置可信代理后再使用客户端 IP。保持应用发布端口仅监听回环地址。
 6. 在 GitHub 配置 `production` Environment，仅授权从 `main` 部署。套餐支持时加 Required reviewers `Han-B1ng` 并允许唯一审批人审批自己触发的发布。使用 `gh secret set --env production` 标准输入安全写入 `PRODUCTION_SSH_HOST`、`PRODUCTION_SSH_USER`、`PRODUCTION_SSH_KEY` 和 `PRODUCTION_SSH_KNOWN_HOSTS`，非默认端口另设置 `PRODUCTION_SSH_PORT`。从受信渠道取得 SSH 主机公钥并本地核对指纹。以 root 安装 `scripts/ssh-command.sh` 到 `/opt/learning-os/scripts/ssh-command.sh`，权限 `0700`，给部署专用公钥设置 `restrict,command="/opt/learning-os/scripts/ssh-command.sh"`。该密钥只能运行发布命令及传输经过审批的发布产物。服务器需有 Docker Compose、curl、python3、timeout、flock 和 tar。
 
