@@ -31,6 +31,7 @@ import {
   useAddTaskDependencyMutation,
   useAddTaskLinkedNodeMutation,
   useArchiveTaskMutation,
+  useArchiveTaskToNotionMutation,
   useCreateResourceMutation,
   useCreateTaskMutation,
   useDeleteResourceMutation,
@@ -57,6 +58,9 @@ import NodePickerPopover from '@/components/NodePickerPopover.vue'
 import QuickResourcePopover from '@/components/QuickResourcePopover.vue'
 import type { ResourceDraft } from '@/components/resourceUrl'
 import EntityActivity from '@/modules/audit/EntityActivity.vue'
+import NotionPreviewModal from '@/modules/integration/NotionPreviewModal.vue'
+import NotionSearchModal from '@/modules/integration/NotionSearchModal.vue'
+import { isNotionResourceUrl } from '@/modules/integration/notionUtils'
 import ReviewSection from '@/modules/planning/ReviewSection.vue'
 import WikilinkTextarea from './WikilinkTextarea.vue'
 
@@ -101,8 +105,25 @@ const removeLinkedNode = useRemoveTaskLinkedNodeMutation()
 const createResource = useCreateResourceMutation()
 const deleteResource = useDeleteResourceMutation()
 const archiveTask = useArchiveTaskMutation()
+const archiveTaskToNotionMutation = useArchiveTaskToNotionMutation()
 const unarchiveTask = useUnarchiveTaskMutation()
 const trashTask = useTrashTaskMutation()
+const notionSearchOpen = ref(false)
+const previewResourceId = ref<UUID | null>(null)
+
+async function handleArchiveToNotion() {
+  const current = detail.value
+  if (!current || archiveTaskToNotionMutation.isPending.value) return
+  try {
+    const result = await archiveTaskToNotionMutation.mutateAsync({
+      workspaceId: props.workspaceId,
+      taskId: current.id,
+    })
+    store.pushToast(`已归档到 Notion：${result.title}`, 'success')
+  } catch (err) {
+    store.pushToast(normalizeApiError(err).message, 'error')
+  }
+}
 
 const detail = computed(() => detailQuery.data.value ?? null)
 const resources = computed(() => resourcesQuery.data.value ?? [])
@@ -875,10 +896,19 @@ async function handleTrash() {
         <section class="drawer-section">
           <div class="drawer-section-head">
             <h3>学习资料 / 笔记</h3>
-            <QuickResourcePopover :key="detail.id" label="添加学习资料" trigger-class="wb-icon size-6!"
-              :disabled="createResource.isPending.value" :save="submitResource">
-              <Plus class="size-3.5" aria-hidden="true" />
-            </QuickResourcePopover>
+            <div class="flex items-center gap-1">
+              <button
+                type="button"
+                class="wb-button px-2 py-0.5 text-[11px]"
+                @click="notionSearchOpen = true"
+              >
+                Notion
+              </button>
+              <QuickResourcePopover :key="detail.id" label="添加学习资料" trigger-class="wb-icon size-6!"
+                :disabled="createResource.isPending.value" :save="submitResource">
+                <Plus class="size-3.5" aria-hidden="true" />
+              </QuickResourcePopover>
+            </div>
           </div>
 
           <ul v-if="resources.length" class="mt-2 grid gap-1">
@@ -901,6 +931,14 @@ async function handleTrash() {
                 <ArrowUpRight class="size-3 shrink-0 text-[var(--text-muted)]" />
               </a>
               <button
+                v-if="isNotionResourceUrl(res.url)"
+                type="button"
+                class="rounded px-1.5 py-0.5 text-[11px] text-[var(--accent)] hover:underline"
+                @click="previewResourceId = res.id"
+              >
+                预览大纲
+              </button>
+              <button
                 type="button"
                 class="wb-icon size-5! los-hover-action"
                 :aria-label="`删除资料 ${res.title}`"
@@ -913,6 +951,15 @@ async function handleTrash() {
           <p v-else class="mt-1.5 text-xs text-[var(--text-muted)]">暂无学习资料</p>
         </section>
       <footer class="los-task-lifecycle">
+        <button
+          type="button"
+          class="wb-button"
+          :disabled="archiveTaskToNotionMutation.isPending.value"
+          @click="handleArchiveToNotion"
+        >
+          <FileText class="size-3.5" />
+          {{ archiveTaskToNotionMutation.isPending.value ? '归档中…' : '归档到 Notion' }}
+        </button>
         <button type="button" class="wb-button" @click="handleToggleArchive">
           <ArchiveRestore v-if="detail.archivedAt" class="size-3.5" />
           <Archive v-else class="size-3.5" />
@@ -923,6 +970,19 @@ async function handleTrash() {
           移入回收站
         </button>
       </footer>
+
+      <NotionSearchModal
+        :open="notionSearchOpen"
+        :workspace-id="workspaceId"
+        :task-id="detail.id"
+        @close="notionSearchOpen = false"
+      />
+      <NotionPreviewModal
+        :open="Boolean(previewResourceId)"
+        :workspace-id="workspaceId"
+        :resource-id="previewResourceId"
+        @close="previewResourceId = null"
+      />
 
         </aside>
       </div>

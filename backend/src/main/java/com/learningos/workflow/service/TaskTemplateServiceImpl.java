@@ -2,6 +2,7 @@ package com.learningos.workflow.service;
 
 import com.learningos.common.event.WorkspaceChangedEvent;
 import com.learningos.common.web.ResourceNotFoundException;
+import com.learningos.knowledge.api.KnowledgeNodeAccessApi;
 import com.learningos.workflow.api.TaskTemplateApi;
 import com.learningos.workflow.api.TaskTemplateView;
 import com.learningos.workflow.entity.TaskTemplateEntity;
@@ -10,7 +11,10 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -47,13 +51,16 @@ public class TaskTemplateServiceImpl implements TaskTemplateApi {
     );
 
     private final TaskTemplateMapper taskTemplateMapper;
+    private final KnowledgeNodeAccessApi knowledgeNodeAccessApi;
     private final ApplicationEventPublisher eventPublisher;
 
     public TaskTemplateServiceImpl(
             TaskTemplateMapper taskTemplateMapper,
+            KnowledgeNodeAccessApi knowledgeNodeAccessApi,
             ApplicationEventPublisher eventPublisher
     ) {
         this.taskTemplateMapper = taskTemplateMapper;
+        this.knowledgeNodeAccessApi = knowledgeNodeAccessApi;
         this.eventPublisher = eventPublisher;
     }
 
@@ -63,6 +70,7 @@ public class TaskTemplateServiceImpl implements TaskTemplateApi {
         for (SeedTemplate seed : DEFAULT_TEMPLATES) {
             TaskTemplateEntity entity = new TaskTemplateEntity();
             entity.setWorkspaceId(workspaceId);
+            entity.setNodeId(null);
             entity.setName(seed.name());
             entity.setDescriptionTemplate(seed.description());
             entity.setDefaultPriority(seed.priority());
@@ -80,6 +88,31 @@ public class TaskTemplateServiceImpl implements TaskTemplateApi {
     }
 
     @Override
+    public List<TaskTemplateView> listEffectiveForNode(UUID workspaceId, UUID nodeId) {
+        List<KnowledgeNodeAccessApi.NodeAncestor> chain = knowledgeNodeAccessApi.findAncestorChain(workspaceId, nodeId);
+        Map<UUID, Integer> distanceByNodeId = new LinkedHashMap<>();
+        List<UUID> ancestorIds = new java.util.ArrayList<>(chain.size());
+        for (int i = 0; i < chain.size(); i++) {
+            UUID id = chain.get(i).id();
+            distanceByNodeId.put(id, i);
+            ancestorIds.add(id);
+        }
+
+        List<TaskTemplateEntity> entities = taskTemplateMapper.findByWorkspaceAndAncestorsOrGlobal(
+                workspaceId, ancestorIds);
+        return entities.stream()
+                .sorted(Comparator
+                        .comparingInt((TaskTemplateEntity e) -> e.getNodeId() == null
+                                ? Integer.MAX_VALUE
+                                : distanceByNodeId.getOrDefault(e.getNodeId(), Integer.MAX_VALUE - 1))
+                        .thenComparingInt(e -> e.getSort() != null ? e.getSort() : 0)
+                        .thenComparing(TaskTemplateEntity::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(TaskTemplateEntity::getId))
+                .map(this::toView)
+                .toList();
+    }
+
+    @Override
     public TaskTemplateView requireTemplateInWorkspace(UUID workspaceId, UUID templateId) {
         TaskTemplateEntity entity = taskTemplateMapper.findByIdAndWorkspace(templateId, workspaceId);
         if (entity == null) {
@@ -92,12 +125,16 @@ public class TaskTemplateServiceImpl implements TaskTemplateApi {
     @Transactional
     public TaskTemplateView createTemplate(
             UUID workspaceId,
+            UUID nodeId,
             String name,
             String descriptionTemplate,
             String defaultPriority,
             List<String> subtaskTitles,
             Integer sort
     ) {
+        if (nodeId != null) {
+            knowledgeNodeAccessApi.requireActiveNodeInWorkspace(nodeId, workspaceId);
+        }
         String priority = defaultPriority == null || defaultPriority.isBlank() ? "none" : defaultPriority.trim();
         if (!ALLOWED_PRIORITIES.contains(priority)) {
             throw new IllegalArgumentException("Invalid priority value");
@@ -109,6 +146,7 @@ public class TaskTemplateServiceImpl implements TaskTemplateApi {
 
         TaskTemplateEntity entity = new TaskTemplateEntity();
         entity.setWorkspaceId(workspaceId);
+        entity.setNodeId(nodeId);
         entity.setName(name.trim());
         entity.setDescriptionTemplate(descriptionTemplate);
         entity.setDefaultPriority(priority);
@@ -135,6 +173,7 @@ public class TaskTemplateServiceImpl implements TaskTemplateApi {
         return new TaskTemplateView(
                 entity.getId(),
                 entity.getWorkspaceId(),
+                entity.getNodeId(),
                 entity.getName(),
                 entity.getDescriptionTemplate(),
                 entity.getDefaultPriority(),

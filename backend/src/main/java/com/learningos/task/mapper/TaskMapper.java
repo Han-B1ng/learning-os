@@ -606,4 +606,113 @@ public interface TaskMapper extends BaseMapper<TaskEntity> {
             @Param("workspaceId") UUID workspaceId,
             @Param("taskIds") List<UUID> taskIds
     );
+
+    class StatusCountRow {
+        private UUID statusId;
+        private long taskCount;
+
+        public UUID getStatusId() {
+            return statusId;
+        }
+
+        public void setStatusId(UUID statusId) {
+            this.statusId = statusId;
+        }
+
+        public long getTaskCount() {
+            return taskCount;
+        }
+
+        public void setTaskCount(long taskCount) {
+            this.taskCount = taskCount;
+        }
+    }
+
+    @Select("""
+            <script>
+            SELECT status_id, COUNT(*) AS task_count
+            FROM tasks
+            WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND node_id IN
+              <foreach item="nid" collection="nodeIds" open="(" separator="," close=")">
+                  #{nid, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              </foreach>
+            GROUP BY status_id
+            </script>
+            """)
+    List<StatusCountRow> countTasksByStatusIdInNodes(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("nodeIds") List<UUID> nodeIds
+    );
+
+    @Update("""
+            <script>
+            UPDATE tasks
+            SET status_id = #{toStatusId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler},
+                updated_at = #{updatedAt}
+            WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND status_id = #{fromStatusId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND node_id IN
+              <foreach item="nid" collection="nodeIds" open="(" separator="," close=")">
+                  #{nid, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              </foreach>
+            </script>
+            """)
+    int migrateTaskStatusInNodes(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("nodeIds") List<UUID> nodeIds,
+            @Param("fromStatusId") UUID fromStatusId,
+            @Param("toStatusId") UUID toStatusId,
+            @Param("updatedAt") Instant updatedAt
+    );
+
+    @Update("""
+            <script>
+            UPDATE tasks t
+            SET status_id = COALESCE(
+                    (SELECT ws_def.id
+                     FROM workflow_statuses ws_def
+                     WHERE ws_def.workspace_id = t.workspace_id
+                       AND ws_def.scope_node_id IS NULL
+                       AND ws_def.category = ws_old.category
+                     ORDER BY ws_def.sort ASC, ws_def.id ASC
+                     LIMIT 1),
+                    (SELECT ws_fb.id
+                     FROM workflow_statuses ws_fb
+                     WHERE ws_fb.workspace_id = t.workspace_id
+                       AND ws_fb.scope_node_id IS NULL
+                     ORDER BY ws_fb.is_default DESC, ws_fb.sort ASC, ws_fb.id ASC
+                     LIMIT 1)
+                ),
+                updated_at = #{updatedAt}
+            FROM workflow_statuses ws_old
+            WHERE t.workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND ws_old.workspace_id = t.workspace_id
+              AND ws_old.id = t.status_id
+              AND ws_old.scope_node_id IN
+              <foreach item="nid" collection="deletedScopeNodeIds" open="(" separator="," close=")">
+                  #{nid, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              </foreach>
+            </script>
+            """)
+    int remapStrayTasksFromDeletedScopes(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("deletedScopeNodeIds") List<UUID> deletedScopeNodeIds,
+            @Param("updatedAt") Instant updatedAt
+    );
+
+    @Update("""
+            UPDATE tasks
+            SET status_id = #{statusId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler},
+                version = version + 1,
+                updated_at = #{updatedAt}
+            WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+            """)
+    int updateTaskStatusOnly(
+            @Param("id") UUID id,
+            @Param("workspaceId") UUID workspaceId,
+            @Param("statusId") UUID statusId,
+            @Param("updatedAt") Instant updatedAt
+    );
 }

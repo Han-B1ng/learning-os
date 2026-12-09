@@ -10,7 +10,7 @@ import {
   useUpdateTaskMutation,
   useUpdateViewMutation,
   useViewsQuery,
-  useWorkflowStatusesQuery,
+  useAllWorkflowStatusesQuery,
   useWorkspaceGraphQuery,
 } from '@/api/queries'
 import type { TaskResponse, UUID } from '@/api/types'
@@ -43,7 +43,7 @@ const viewId = computed(() => String(route.params.viewId ?? ''))
 
 const viewsQuery = useViewsQuery(workspaceId)
 const tasksQuery = useTasksQuery(workspaceId, { includeInbox: false })
-const statusesQuery = useWorkflowStatusesQuery(workspaceId)
+const statusesQuery = useAllWorkflowStatusesQuery(workspaceId)
 const treeQuery = useKnowledgeTreeQuery(workspaceId)
 const graphQuery = useWorkspaceGraphQuery(workspaceId)
 

@@ -27,6 +27,15 @@ public interface KnowledgeNodeMapper extends BaseMapper<KnowledgeNodeEntity> {
                    archived_at, deleted_at, version, created_at, updated_at
             FROM knowledge_nodes
             WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+            ORDER BY sort ASC, created_at ASC, id ASC
+            """)
+    List<KnowledgeNodeEntity> findAllByWorkspaceOrdered(@Param("workspaceId") UUID workspaceId);
+
+    @Select("""
+            SELECT id, workspace_id, parent_id, name, description, icon, sort, is_favorite, pinned_x, pinned_y,
+                   archived_at, deleted_at, version, created_at, updated_at
+            FROM knowledge_nodes
+            WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
               AND deleted_at IS NULL
             ORDER BY sort ASC, created_at ASC, id ASC
             """)

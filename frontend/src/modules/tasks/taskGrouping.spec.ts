@@ -10,11 +10,11 @@ import {
 } from './taskGrouping'
 
 const statuses: WorkflowStatusResponse[] = [
-  { id: 'st-backlog', name: '待整理', category: 'backlog', color: null, isDefault: true, sort: 0 },
-  { id: 'st-todo', name: '待办', category: 'todo', color: null, isDefault: false, sort: 1 },
-  { id: 'st-progress', name: '进行中', category: 'in_progress', color: null, isDefault: false, sort: 2 },
-  { id: 'st-review', name: '待验收', category: 'review', color: null, isDefault: false, sort: 3 },
-  { id: 'st-done', name: '已完成', category: 'done', color: null, isDefault: false, sort: 4 },
+  { id: 'st-backlog', scopeNodeId: null, name: '待整理', category: 'backlog', color: null, isDefault: true, sort: 0 },
+  { id: 'st-todo', scopeNodeId: null, name: '待办', category: 'todo', color: null, isDefault: false, sort: 1 },
+  { id: 'st-progress', scopeNodeId: null, name: '进行中', category: 'in_progress', color: null, isDefault: false, sort: 2 },
+  { id: 'st-review', scopeNodeId: null, name: '待验收', category: 'review', color: null, isDefault: false, sort: 3 },
+  { id: 'st-done', scopeNodeId: null, name: '已完成', category: 'done', color: null, isDefault: false, sort: 4 },
 ]
 
 function makeTask(overrides: Partial<TaskResponse>): TaskResponse {

@@ -4,3 +4,5 @@ learningos:
     user-id: ${DEV_IDENTITY_USER_ID:01900000-0000-7000-8000-000000000001}
     email: ${DEV_IDENTITY_EMAIL:dev@learningos.local}
     display-name: ${DEV_IDENTITY_DISPLAY_NAME:Dev User}
+  integration:
+    encryption-key: ${INTEGRATION_ENCRYPTION_KEY:dev-only-local-learningos-integration-key-32bytes}

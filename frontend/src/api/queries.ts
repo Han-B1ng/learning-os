@@ -29,8 +29,11 @@ import {
   addDependency,
   addLinkedNode,
   archiveTask,
+  createNodeWorkflowOverride,
   createTask,
   createTaskFromTemplate,
+  deleteNodeWorkflowOverride,
+  getEffectiveNodeWorkflow,
   getTaskDetail,
   permanentlyDeleteTask,
   removeDependency,
@@ -42,12 +45,21 @@ import {
   listWorkflowStatuses,
   organizeTask,
   updateTask,
+  updateWorkflowStatus,
 } from './tasks'
+import {
+  archiveTaskToNotion,
+  disconnectNotionIntegration,
+  getNotionIntegrationStatus,
+  upsertNotionIntegration,
+} from './integrations'
 import type {
   ActivityLogResponse,
   ActivityPageResponse,
+  ArchiveTaskToNotionRequest,
   CreateInboxTaskRequest,
   CreateKnowledgeNodeRequest,
+  CreateNodeWorkflowOverrideRequest,
   CreateTaskRequest,
   CreateWorkspaceRequest,
   InboxTaskResponse,
@@ -59,7 +71,9 @@ import type {
   OrganizeTaskRequest,
   UpdateKnowledgeNodeRequest,
   UpdateTaskRequest,
+  UpdateWorkflowStatusRequest,
   UpdateWorkspaceRequest,
+  UpsertNotionIntegrationRequest,
   UUID,
 } from './types'
 import { createWorkspace, listWorkspaces, updateWorkspace } from './workspaces'
@@ -232,12 +246,170 @@ export function useCaptureInboxMutation() {
   })
 }
 
-export function useWorkflowStatusesQuery(workspaceId: MaybeRefOrGetter<UUID | null | undefined>) {
+export function useWorkflowStatusesQuery(
+  workspaceId: MaybeRefOrGetter<UUID | null | undefined>,
+  includeAllScopes = false,
+) {
   return useQuery({
-    queryKey: computed(() => queryKeys.statuses(toValue(workspaceId) ?? '')),
-    queryFn: ({ queryKey }) => listWorkflowStatuses(queryKey[1]),
+    queryKey: computed(() =>
+      includeAllScopes
+        ? ([...queryKeys.statuses(toValue(workspaceId) ?? ''), 'all'] as const)
+        : queryKeys.statuses(toValue(workspaceId) ?? ''),
+    ),
+    queryFn: () => listWorkflowStatuses(toValue(workspaceId) ?? '', includeAllScopes),
     enabled: computed(() => Boolean(toValue(workspaceId))),
     staleTime: 60_000,
+  })
+}
+
+export function useAllWorkflowStatusesQuery(workspaceId: MaybeRefOrGetter<UUID | null | undefined>) {
+  return useWorkflowStatusesQuery(workspaceId, true)
+}
+
+export function useEffectiveNodeWorkflowQuery(
+  workspaceId: MaybeRefOrGetter<UUID | null | undefined>,
+  nodeId: MaybeRefOrGetter<UUID | null | undefined>,
+) {
+  return useQuery(computed(() => {
+    const ws = toValue(workspaceId) ?? ''
+    const node = toValue(nodeId) ?? ''
+    return {
+      queryKey: ['workspaces', ws, 'effective-workflow', node] as const,
+      queryFn: () => getEffectiveNodeWorkflow(ws, node),
+      enabled: Boolean(ws && node),
+      staleTime: 30_000,
+    }
+  }))
+}
+
+export function useCreateNodeWorkflowOverrideMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      workspaceId,
+      nodeId,
+      payload,
+    }: {
+      workspaceId: UUID
+      nodeId: UUID
+      payload?: CreateNodeWorkflowOverrideRequest
+    }) => createNodeWorkflowOverride(workspaceId, nodeId, payload),
+    onSettled: (_, __, { workspaceId }) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'statuses'] }),
+        queryClient.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'effective-workflow'] }),
+        queryClient.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'tasks'] }),
+        queryClient.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'task-detail'] }),
+        queryClient.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'graph'] }),
+      ]),
+  })
+}
+
+export function useUpdateWorkflowStatusMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      workspaceId,
+      statusId,
+      payload,
+    }: {
+      workspaceId: UUID
+      statusId: UUID
+      payload: UpdateWorkflowStatusRequest
+    }) => updateWorkflowStatus(workspaceId, statusId, payload),
+    onSettled: (_, __, { workspaceId }) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'statuses'] }),
+        queryClient.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'effective-workflow'] }),
+      ]),
+  })
+}
+
+export function useDeleteNodeWorkflowOverrideMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ workspaceId, nodeId }: { workspaceId: UUID; nodeId: UUID }) =>
+      deleteNodeWorkflowOverride(workspaceId, nodeId),
+    onSettled: (_, __, { workspaceId }) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'statuses'] }),
+        queryClient.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'effective-workflow'] }),
+        queryClient.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'tasks'] }),
+        queryClient.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'task-detail'] }),
+        queryClient.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'graph'] }),
+      ]),
+  })
+}
+
+export function useNodeTemplatesQuery(
+  workspaceId: MaybeRefOrGetter<UUID | null | undefined>,
+  nodeId: MaybeRefOrGetter<UUID | null | undefined>,
+) {
+  return useQuery(computed(() => {
+    const ws = toValue(workspaceId) ?? ''
+    const node = toValue(nodeId) ?? null
+    return {
+      queryKey: ['workspaces', ws, 'templates', { nodeId: node }] as const,
+      queryFn: () => listTemplates(ws, node),
+      enabled: Boolean(ws),
+      staleTime: 30_000,
+    }
+  }))
+}
+
+export function useNotionIntegrationStatusQuery(workspaceId: MaybeRefOrGetter<UUID | null | undefined>) {
+  return useQuery(computed(() => {
+    const ws = toValue(workspaceId) ?? ''
+    return {
+      queryKey: ['workspaces', ws, 'integrations', 'notion'] as const,
+      queryFn: () => getNotionIntegrationStatus(ws),
+      enabled: Boolean(ws),
+      staleTime: 30_000,
+    }
+  }))
+}
+
+export function useUpsertNotionIntegrationMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      workspaceId,
+      payload,
+    }: {
+      workspaceId: UUID
+      payload: UpsertNotionIntegrationRequest
+    }) => upsertNotionIntegration(workspaceId, payload),
+    onSettled: (_, __, { workspaceId }) =>
+      queryClient.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'integrations', 'notion'] }),
+  })
+}
+
+export function useDisconnectNotionIntegrationMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (workspaceId: UUID) => disconnectNotionIntegration(workspaceId),
+    onSettled: (_, __, workspaceId) =>
+      queryClient.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'integrations', 'notion'] }),
+  })
+}
+
+export function useArchiveTaskToNotionMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      workspaceId,
+      taskId,
+      payload,
+    }: {
+      workspaceId: UUID
+      taskId: UUID
+      payload?: ArchiveTaskToNotionRequest
+    }) => archiveTaskToNotion(workspaceId, taskId, payload),
+    onSettled: (_, __, { workspaceId }) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'resources'] }),
+        queryClient.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'activities'] }),
+      ]),
   })
 }
 

@@ -8,6 +8,7 @@ import OwnerLockButton from '@/modules/auth/OwnerLockButton.vue'
 import ChoiceMenu from '@/components/ChoiceMenu.vue'
 import { openWorkspaceCreateKey, themeOptions } from '@/modules/workbench/navigation'
 import WorkflowSettings from '@/modules/workspace/WorkflowSettings.vue'
+import NotionSettingsCard from '@/modules/integration/NotionSettingsCard.vue'
 import { accentColors, useWorkbenchStore, type DefaultHome } from '@/stores/workbench'
 import AiConnectionsView from './AiConnectionsView.vue'
 
@@ -117,24 +118,27 @@ async function saveWorkspace() {
           </section>
         </template>
 
-        <section v-else-if="section.id === 'workspace'" class="los-setting-card">
-          <header class="flex flex-wrap justify-between gap-2">
-            <h2>空间资料</h2>
-            <button v-if="createWorkspace" type="button" class="wb-button wb-outlined" @click="createWorkspace">新建空间</button>
-          </header>
-          <form v-if="workspace" class="grid gap-3" @submit.prevent="saveWorkspace">
-            <label class="los-field">空间名称<input v-model="workspaceName" class="wb-field" required maxlength="120" /></label>
-            <label class="los-field">空间描述<textarea class="wb-field" rows="2" disabled placeholder="当前服务版本未提供空间描述" /></label>
-            <label class="los-field">任务编号前缀<input class="wb-field font-mono" :value="workspace.issuePrefix" readonly aria-describedby="workspace-prefix-note" /></label>
-            <p id="workspace-prefix-note" class="los-muted">前缀在创建空间时设定。</p>
-            <p v-if="error" role="alert" class="wb-error">{{ error }}</p>
-            <button type="submit" class="wb-button wb-primary justify-self-end"
-              :disabled="!workspaceName.trim() || workspaceName.trim() === workspace.name || update.isPending.value">保存更改</button>
-          </form>
-          <p v-else-if="workspaces.isPending.value" role="status">正在加载学习空间…</p>
-          <div v-else-if="workspaces.isError.value" role="alert">空间加载失败 <button type="button" class="wb-button" @click="workspaces.refetch()">重试</button></div>
-          <p v-else class="los-muted">尚未创建学习空间</p>
-        </section>
+        <template v-else-if="section.id === 'workspace'">
+          <section class="los-setting-card">
+            <header class="flex flex-wrap justify-between gap-2">
+              <h2>空间资料</h2>
+              <button v-if="createWorkspace" type="button" class="wb-button wb-outlined" @click="createWorkspace">新建空间</button>
+            </header>
+            <form v-if="workspace" class="grid gap-3" @submit.prevent="saveWorkspace">
+              <label class="los-field">空间名称<input v-model="workspaceName" class="wb-field" required maxlength="120" /></label>
+              <label class="los-field">空间描述<textarea class="wb-field" rows="2" disabled placeholder="当前服务版本未提供空间描述" /></label>
+              <label class="los-field">任务编号前缀<input class="wb-field font-mono" :value="workspace.issuePrefix" readonly aria-describedby="workspace-prefix-note" /></label>
+              <p id="workspace-prefix-note" class="los-muted">前缀在创建空间时设定。</p>
+              <p v-if="error" role="alert" class="wb-error">{{ error }}</p>
+              <button type="submit" class="wb-button wb-primary justify-self-end"
+                :disabled="!workspaceName.trim() || workspaceName.trim() === workspace.name || update.isPending.value">保存更改</button>
+            </form>
+            <p v-else-if="workspaces.isPending.value" role="status">正在加载学习空间…</p>
+            <div v-else-if="workspaces.isError.value" role="alert">空间加载失败 <button type="button" class="wb-button" @click="workspaces.refetch()">重试</button></div>
+            <p v-else class="los-muted">尚未创建学习空间</p>
+          </section>
+          <NotionSettingsCard v-if="workspace" :key="workspace.id" :workspace-id="workspace.id" />
+        </template>
 
         <template v-else-if="section.id === 'workflow'">
           <WorkflowSettings v-if="workspace" :key="workspace.id" :workspace-id="workspace.id" />

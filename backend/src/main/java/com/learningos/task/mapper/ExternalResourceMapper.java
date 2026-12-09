@@ -33,6 +33,14 @@ public interface ExternalResourceMapper extends BaseMapper<ExternalResourceEntit
             @Param("taskId") UUID taskId
     );
 
+    @Select("""
+            SELECT id, workspace_id, node_id, task_id, title, url, resource_type, sort, created_at, updated_at
+            FROM external_resources
+            WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+            """)
+    ExternalResourceEntity findByIdAndWorkspace(@Param("id") UUID id, @Param("workspaceId") UUID workspaceId);
+
     @Delete("""
             DELETE FROM external_resources
             WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}

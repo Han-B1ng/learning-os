@@ -12,10 +12,13 @@ public interface TaskTemplateApi {
 
     List<TaskTemplateView> listByWorkspace(UUID workspaceId);
 
+    List<TaskTemplateView> listEffectiveForNode(UUID workspaceId, UUID nodeId);
+
     TaskTemplateView requireTemplateInWorkspace(UUID workspaceId, UUID templateId);
 
     TaskTemplateView createTemplate(
             UUID workspaceId,
+            UUID nodeId,
             String name,
             String descriptionTemplate,
             String defaultPriority,

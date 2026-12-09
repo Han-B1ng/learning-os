@@ -19,6 +19,8 @@ public class TaskTemplateEntity {
 
     private UUID workspaceId;
 
+    private UUID nodeId;
+
     private String name;
 
     private String descriptionTemplate;
@@ -50,6 +52,14 @@ public class TaskTemplateEntity {
 
     public void setWorkspaceId(UUID workspaceId) {
         this.workspaceId = workspaceId;
+    }
+
+    public UUID getNodeId() {
+        return nodeId;
+    }
+
+    public void setNodeId(UUID nodeId) {
+        this.nodeId = nodeId;
     }
 
     public String getName() {

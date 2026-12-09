@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { Activity, AlertTriangle, ArrowUpRight, BookOpenCheck, CalendarRange, Check, CircleDot, Clock3, Layers, ListChecks } from 'lucide-vue-next'
 import { normalizeApiError } from '@/api/client'
 import {
-  useKnowledgeTreeQuery, useTasksQuery, useUpdateTaskMutation, useWorkflowStatusesQuery, useWorkspaceGraphQuery,
+  useAllWorkflowStatusesQuery, useKnowledgeTreeQuery, useTasksQuery, useUpdateTaskMutation, useWorkspaceGraphQuery,
 } from '@/api/queries'
 import type { TaskResponse, UUID } from '@/api/types'
 import NodeGlyph from '@/modules/nodes/NodeGlyph.vue'
@@ -20,7 +20,7 @@ import { useWorkbenchStore } from '@/stores/workbench'
 const store = useWorkbenchStore()
 const workspaceId = computed(() => store.activeWorkspaceId ?? '')
 const tasks = useTasksQuery(workspaceId, { includeInbox: false })
-const statusQuery = useWorkflowStatusesQuery(workspaceId)
+const statusQuery = useAllWorkflowStatusesQuery(workspaceId)
 const tree = useKnowledgeTreeQuery(workspaceId)
 const graph = useWorkspaceGraphQuery(workspaceId)
 const cyclesQuery = useCyclesQuery(workspaceId)

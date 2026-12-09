@@ -146,6 +146,7 @@ export interface CreateTaskTemplateRequest {
   defaultPriority?: TaskPriority
   descriptionTemplate?: string | null
   name: string
+  nodeId?: UUID | null
   sort?: number
   subtaskTitles?: string[]
 }
@@ -361,6 +362,7 @@ export interface TaskTemplateView {
   descriptionTemplate: string | null
   id: UUID
   name: string
+  nodeId: UUID | null
   sort: number
   subtaskTitles: string[]
   updatedAt: ISODateTime
@@ -440,6 +442,7 @@ export interface WorkflowStatusResponse {
   id: UUID
   isDefault: boolean
   name: string
+  scopeNodeId: UUID | null
   sort: number
 }
 
@@ -623,4 +626,104 @@ export interface ListReviewsParams {
   taskId?: UUID
   dueBefore?: ISODate
   limit?: number
+}
+
+// ---- V2 Wave 3: Scoped Workflows & Notion On-Demand Adapter ----
+
+export interface WorkflowStatusSeedItem {
+  category: WorkflowStatusCategory
+  color: string
+  isDefault?: boolean
+  name: string
+  sort?: number
+}
+
+export interface CreateNodeWorkflowOverrideRequest {
+  statuses?: WorkflowStatusSeedItem[]
+}
+
+export interface UpdateWorkflowStatusRequest {
+  color?: string
+  name?: string
+  sort?: number
+}
+
+export interface EffectiveWorkflowResponse {
+  effectiveScopeNodeId: UUID | null
+  effectiveScopeNodeName: string | null
+  hasDirectOverride: boolean
+  nodeId: UUID
+  statuses: WorkflowStatusResponse[]
+}
+
+export interface WorkflowMigrationPreviewRequest {
+  targetNodeId?: UUID | null
+}
+
+export interface WorkflowMigrationMappingItem {
+  category: WorkflowStatusCategory
+  fromStatusId: UUID
+  fromStatusName: string
+  taskCount: number
+  toStatusId: UUID
+  toStatusName: string
+}
+
+export interface WorkflowMigrationPreviewResponse {
+  affectedTaskCount: number
+  mappings: WorkflowMigrationMappingItem[]
+  sourceScopeNodeId: UUID | null
+  targetScopeNodeId: UUID | null
+  targetScopeNodeName: string | null
+}
+
+export interface UpsertNotionIntegrationRequest {
+  defaultParentPageId?: string | null
+  externalWorkspaceName?: string | null
+  token: string
+  verifyConnection?: boolean
+}
+
+export interface NotionIntegrationStatusResponse {
+  authMode: string | null
+  connected: boolean
+  defaultParentPageId: string | null
+  encryptionAvailable: boolean
+  externalWorkspaceName: string | null
+  maskedHint: string | null
+  updatedAt: ISODateTime | null
+}
+
+export interface NotionSearchRequest {
+  pageSize?: number
+  query?: string | null
+}
+
+export interface NotionPageSummaryResponse {
+  lastEditedTime: string | null
+  pageId: string
+  title: string
+  url: string
+}
+
+export interface NotionPagePreviewResponse {
+  markdownSummary: string
+  pageId: string
+  resourceId: UUID
+  syncedAt: ISODateTime
+  title: string
+  truncated: boolean
+  url: string
+}
+
+export interface ArchiveTaskToNotionRequest {
+  parentPageId?: string | null
+}
+
+export interface NotionArchiveResultResponse {
+  createdResourceId: UUID
+  pageId: string
+  pageUrl: string
+  taskId: UUID
+  title: string
 }

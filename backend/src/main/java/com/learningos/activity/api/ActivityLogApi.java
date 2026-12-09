@@ -2,6 +2,7 @@ package com.learningos.activity.api;
 
 import com.learningos.activity.vo.ActivityLogResponse;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -28,4 +29,6 @@ public interface ActivityLogApi {
             UUID entityId,
             Map<String, Object> summary
     );
+
+    List<ActivityLogResponse> listRecentTaskComments(UUID workspaceId, UUID taskId, int limit);
 }

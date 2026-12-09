@@ -112,10 +112,10 @@ public class TaskService {
 
         UUID statusId = request.statusId();
         if (statusId != null) {
-            workflowStatusApi.requireStatusInWorkspace(statusId, workspaceId);
+            statusId = workflowStatusApi.alignStatusIdToNodeScope(workspaceId, statusId, resolvedNodeId);
         } else {
             statusId = resolvedNodeId != null
-                    ? workflowStatusApi.resolveAssignedTaskDefaultStatusId(workspaceId)
+                    ? workflowStatusApi.resolveAssignedTaskDefaultStatusId(workspaceId, resolvedNodeId)
                     : workflowStatusApi.resolveInboxStatusId(workspaceId);
         }
 
@@ -168,10 +168,10 @@ public class TaskService {
 
         UUID statusId = request.statusId();
         if (statusId != null) {
-            workflowStatusApi.requireStatusInWorkspace(statusId, workspaceId);
+            statusId = workflowStatusApi.alignStatusIdToNodeScope(workspaceId, statusId, request.nodeId());
         } else {
             statusId = request.nodeId() != null
-                    ? workflowStatusApi.resolveAssignedTaskDefaultStatusId(workspaceId)
+                    ? workflowStatusApi.resolveAssignedTaskDefaultStatusId(workspaceId, request.nodeId())
                     : workflowStatusApi.resolveInboxStatusId(workspaceId);
         }
 
@@ -338,8 +338,7 @@ public class TaskService {
         String description = request.description() != null ? request.description() : existing.getDescription();
         UUID statusId = existing.getStatusId();
         if (request.statusId() != null) {
-            workflowStatusApi.requireStatusInWorkspace(request.statusId(), workspaceId);
-            statusId = request.statusId();
+            statusId = workflowStatusApi.alignStatusIdToNodeScope(workspaceId, request.statusId(), existing.getNodeId());
         }
         String priority = request.priority() != null ? normalizePriority(request.priority()) : existing.getPriority();
         LocalDate startDate = request.startDate() != null ? request.startDate() : existing.getStartDate();
@@ -431,9 +430,13 @@ public class TaskService {
             }
         }
 
-        UUID targetStatusId = request.statusId() != null ? request.statusId() : existing.getStatusId();
+        UUID targetStatusId;
         if (request.statusId() != null) {
-            workflowStatusApi.requireStatusInWorkspace(request.statusId(), workspaceId);
+            targetStatusId = workflowStatusApi.alignStatusIdToNodeScope(workspaceId, request.statusId(), targetNodeId);
+        } else if (!Objects.equals(existing.getNodeId(), targetNodeId)) {
+            targetStatusId = workflowStatusApi.alignStatusIdToNodeScope(workspaceId, existing.getStatusId(), targetNodeId);
+        } else {
+            targetStatusId = existing.getStatusId();
         }
 
         Instant now = Instant.now();
@@ -450,6 +453,13 @@ public class TaskService {
 
         if (activeSubtaskCount > 0 && targetNodeId != null && !Objects.equals(existing.getNodeId(), targetNodeId)) {
             taskMapper.updateSubtasksNodeId(workspaceId, taskId, targetNodeId, now);
+            for (TaskViewRow subtask : taskMapper.findActiveSubtaskViews(workspaceId, taskId)) {
+                UUID alignedSubStatus = workflowStatusApi.alignStatusIdToNodeScope(
+                        workspaceId, subtask.getStatusId(), targetNodeId);
+                if (!Objects.equals(alignedSubStatus, subtask.getStatusId())) {
+                    taskMapper.updateTaskStatusOnly(subtask.getId(), workspaceId, alignedSubStatus, now);
+                }
+            }
         }
 
         Map<String, Object> summary = new LinkedHashMap<>();

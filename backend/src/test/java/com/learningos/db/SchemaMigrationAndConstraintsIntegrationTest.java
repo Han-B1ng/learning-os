@@ -34,7 +34,7 @@ class SchemaMigrationAndConstraintsIntegrationTest extends AbstractPostgresInteg
     @Test
     void flywayAppliesAllMigrationsCleanlyOnEmptyDatabase() {
         MigrationInfo[] applied = flyway.info().applied();
-        assertThat(applied).hasSize(6);
+        assertThat(applied).hasSize(7);
         assertThat(applied[0].getVersion().getVersion()).isEqualTo("001");
         assertThat(applied[0].getState().isApplied()).isTrue();
         assertThat(applied[1].getVersion().getVersion()).isEqualTo("002");
@@ -47,6 +47,8 @@ class SchemaMigrationAndConstraintsIntegrationTest extends AbstractPostgresInteg
         assertThat(applied[4].getState().isApplied()).isTrue();
         assertThat(applied[5].getVersion().getVersion()).isEqualTo("006");
         assertThat(applied[5].getState().isApplied()).isTrue();
+        assertThat(applied[6].getVersion().getVersion()).isEqualTo("007");
+        assertThat(applied[6].getState().isApplied()).isTrue();
 
         List<String> tables = jdbcTemplate.queryForList(
                 """
@@ -77,8 +79,86 @@ class SchemaMigrationAndConstraintsIntegrationTest extends AbstractPostgresInteg
                 "learning_milestones",
                 "milestone_tasks",
                 "review_records",
+                "workspace_integrations",
                 "flyway_schema_history"
         );
+    }
+
+    @Test
+    void v007ScopedWorkflowsTemplatesAndIntegrationsConstraintsHold() {
+        UUID userId = insertUser();
+        UUID wsA = insertWorkspace(userId, "WS V007 A");
+        UUID wsB = insertWorkspace(userId, "WS V007 B");
+        UUID nodeA = insertNode(wsA, null, "Node A");
+        UUID nodeB = insertNode(wsB, null, "Node B");
+
+        // Workspace default status + independent scoped default status on nodeA both allowed
+        insertStatus(wsA, "WS Default", "backlog", true);
+        UUID scopedDefaultId = idGenerator.generateUuid();
+        jdbcTemplate.update(
+                """
+                INSERT INTO workflow_statuses (id, workspace_id, scope_node_id, name, color, category, sort, is_default)
+                VALUES (?, ?, ?, 'Node Default', '#3b82f6', 'backlog', 0, true)
+                """,
+                scopedDefaultId, wsA, nodeA
+        );
+
+        // Second default status on same scope_node_id rejected
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                """
+                INSERT INTO workflow_statuses (id, workspace_id, scope_node_id, name, color, category, sort, is_default)
+                VALUES (?, ?, ?, 'Node Default 2', '#3b82f6', 'todo', 1, true)
+                """,
+                idGenerator.generateUuid(), wsA, nodeA
+        )).isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("uq_workflow_statuses_scope_node_default");
+
+        // Cross-workspace scope_node_id rejected
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                """
+                INSERT INTO workflow_statuses (id, workspace_id, scope_node_id, name, color, category, sort, is_default)
+                VALUES (?, ?, ?, 'Cross WS Scoped', '#3b82f6', 'todo', 1, false)
+                """,
+                idGenerator.generateUuid(), wsA, nodeB
+        )).isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("fk_workflow_statuses_scope_node_same_workspace");
+
+        // Cross-workspace task_templates.node_id rejected
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                """
+                INSERT INTO task_templates (id, workspace_id, node_id, name, default_priority, subtask_titles, sort)
+                VALUES (?, ?, ?, 'Cross WS Tpl', 'none', '[]'::jsonb, 0)
+                """,
+                idGenerator.generateUuid(), wsA, nodeB
+        )).isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("fk_task_templates_node_same_workspace");
+
+        // workspace_integrations provider & uniqueness constraints
+        UUID intId = idGenerator.generateUuid();
+        jdbcTemplate.update(
+                """
+                INSERT INTO workspace_integrations (id, workspace_id, provider, auth_mode, encrypted_credentials, masked_hint)
+                VALUES (?, ?, 'notion', 'internal_token', 'enc-val', 'ntn_****1234')
+                """,
+                intId, wsA
+        );
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                """
+                INSERT INTO workspace_integrations (id, workspace_id, provider, auth_mode, encrypted_credentials, masked_hint)
+                VALUES (?, ?, 'notion', 'internal_token', 'enc-val-2', 'ntn_****5678')
+                """,
+                idGenerator.generateUuid(), wsA
+        )).isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("uq_workspace_integrations_workspace_provider");
+
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                """
+                INSERT INTO workspace_integrations (id, workspace_id, provider, auth_mode, encrypted_credentials, masked_hint)
+                VALUES (?, ?, 'linear', 'internal_token', 'enc-val', 'lin_****1234')
+                """,
+                idGenerator.generateUuid(), wsB
+        )).isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_workspace_integrations_provider");
     }
 
     @Test

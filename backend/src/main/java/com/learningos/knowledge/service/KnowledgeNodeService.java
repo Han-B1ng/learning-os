@@ -7,7 +7,6 @@ import com.learningos.common.identity.CurrentUser;
 import com.learningos.common.identity.CurrentUserProvider;
 import com.learningos.common.web.ConflictException;
 import com.learningos.common.web.ResourceNotFoundException;
-import com.learningos.knowledge.api.KnowledgeNodeAccessApi;
 import com.learningos.knowledge.dto.CreateKnowledgeNodeRequest;
 import com.learningos.knowledge.dto.MoveKnowledgeNodeRequest;
 import com.learningos.knowledge.dto.NodeVersionRequest;
@@ -34,7 +33,7 @@ import java.util.Set;
 import java.util.UUID;
 
 @Service
-public class KnowledgeNodeService implements KnowledgeNodeAccessApi {
+public class KnowledgeNodeService {
 
     private final CurrentUserProvider currentUserProvider;
     private final WorkspaceAccessApi workspaceAccessApi;
@@ -451,33 +450,6 @@ public class KnowledgeNodeService implements KnowledgeNodeAccessApi {
                 nodeId,
                 Map.of("name", target.getName(), "deletedNodes", deletedNodes, "deletedTasks", deletedTasks)
         );
-    }
-
-    @Override
-    public void requireActiveNodeInWorkspace(UUID nodeId, UUID workspaceId) {
-        if (!isActiveNodeInWorkspace(nodeId, workspaceId)) {
-            throw new ResourceNotFoundException("Knowledge node not found in workspace");
-        }
-    }
-
-    @Override
-    public boolean isActiveNodeInWorkspace(UUID nodeId, UUID workspaceId) {
-        return knowledgeNodeMapper.findUnarchivedByIdAndWorkspace(nodeId, workspaceId) != null;
-    }
-
-    @Override
-    public Map<UUID, String> findActiveNodeNamesByIds(UUID workspaceId, Collection<UUID> nodeIds) {
-        if (nodeIds == null || nodeIds.isEmpty()) {
-            return Map.of();
-        }
-        Set<UUID> targetIds = new HashSet<>(nodeIds);
-        Map<UUID, String> result = new LinkedHashMap<>();
-        for (KnowledgeNodeEntity node : knowledgeNodeMapper.findActiveByWorkspaceOrdered(workspaceId)) {
-            if (targetIds.contains(node.getId())) {
-                result.put(node.getId(), node.getName());
-            }
-        }
-        return result;
     }
 
     static long computeWorkspaceLockKey(UUID workspaceId) {

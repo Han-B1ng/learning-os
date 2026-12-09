@@ -1,8 +1,11 @@
 import { apiClient } from './client'
 import type { CreateTaskTemplateRequest, TaskTemplateView, UUID } from './types'
 
-export async function listTemplates(workspaceId: UUID): Promise<TaskTemplateView[]> {
-  const { data } = await apiClient.get<TaskTemplateView[]>(`/api/v1/workspaces/${workspaceId}/templates`)
+export async function listTemplates(workspaceId: UUID, nodeId?: UUID | null): Promise<TaskTemplateView[]> {
+  const { data } = await apiClient.get<TaskTemplateView[]>(
+    `/api/v1/workspaces/${workspaceId}/templates`,
+    nodeId ? { params: { nodeId } } : undefined,
+  )
   return data
 }
 

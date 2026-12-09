@@ -7,6 +7,7 @@ import java.util.UUID;
 public record TaskTemplateView(
         UUID id,
         UUID workspaceId,
+        UUID nodeId,
         String name,
         String descriptionTemplate,
         String defaultPriority,

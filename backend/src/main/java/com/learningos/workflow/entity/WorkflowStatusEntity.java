@@ -17,6 +17,8 @@ public class WorkflowStatusEntity {
 
     private UUID workspaceId;
 
+    private UUID scopeNodeId;
+
     private String name;
 
     private String color;
@@ -47,6 +49,14 @@ public class WorkflowStatusEntity {
 
     public void setWorkspaceId(UUID workspaceId) {
         this.workspaceId = workspaceId;
+    }
+
+    public UUID getScopeNodeId() {
+        return scopeNodeId;
+    }
+
+    public void setScopeNodeId(UUID scopeNodeId) {
+        this.scopeNodeId = scopeNodeId;
     }
 
     public String getName() {

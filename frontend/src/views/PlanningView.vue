@@ -14,7 +14,7 @@ import {
 } from 'lucide-vue-next'
 import { useRouter } from 'vue-router'
 import { normalizeApiError } from '@/api/client'
-import { useKnowledgeTreeQuery, useTasksQuery, useWorkflowStatusesQuery } from '@/api/queries'
+import { useAllWorkflowStatusesQuery, useKnowledgeTreeQuery, useTasksQuery } from '@/api/queries'
 import type {
   CycleStatus,
   LearningCycleResponse,
@@ -66,7 +66,7 @@ const today = todayIsoDate()
 const cyclesQuery = useCyclesQuery(workspaceId)
 const milestonesQuery = useMilestonesQuery(workspaceId)
 const tasksQuery = useTasksQuery(workspaceId, { includeInbox: false })
-const statusesQuery = useWorkflowStatusesQuery(workspaceId)
+const statusesQuery = useAllWorkflowStatusesQuery(workspaceId)
 const treeQuery = useKnowledgeTreeQuery(workspaceId)
 const statuses = computed(() => statusesQuery.data.value ?? [])
 const flatNodes = computed(() => flattenKnowledgeTree(treeQuery.data.value ?? []))
