@@ -2,7 +2,7 @@
 import { onBeforeUnmount, ref, useId } from 'vue'
 import { menuPlacement } from './choiceMenu'
 
-const props = defineProps<{ label: string; width: number; role: 'dialog' | 'listbox'; disabled?: boolean; triggerClass?: string }>()
+const props = defineProps<{ label: string; width: number; role: 'dialog' | 'listbox'; disabled?: boolean; triggerClass?: string; maxHeight?: number }>()
 const emit = defineEmits<{ opened: [] }>()
 const id = useId()
 const trigger = ref<HTMLButtonElement>()
@@ -22,7 +22,7 @@ function position() {
     { left: rect.left - x, right: rect.right - x, top, bottom, width: rect.width },
     viewport?.width ?? window.innerWidth,
     height,
-    { minWidth: props.width, preferredHeight: 240, maxHeight: 340 },
+    { minWidth: props.width, preferredHeight: 240, maxHeight: props.maxHeight ?? 340 },
   )
   Object.assign(panel.value.style, {
     left: placement.left + x + 'px',

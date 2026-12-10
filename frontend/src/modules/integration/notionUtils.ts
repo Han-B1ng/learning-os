@@ -48,3 +48,20 @@ export function formatTemplateScopeLabel(
   if (currentNodeId && templateNodeId === currentNodeId) return '本板块'
   return '继承'
 }
+
+/**
+ * Extracts a canonical dashed Notion page ID from a raw 32-hex ID, dashed UUID, or Notion page URL.
+ * Returns the trimmed raw input if no 32-hex pattern is matched (allowing backend validation to report).
+ */
+export function extractNotionPageId(raw: string | null | undefined): string {
+  const trimmed = (raw ?? '').trim()
+  if (!trimmed) return ''
+  const uuidMatch = trimmed.match(/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/)
+  if (uuidMatch) return uuidMatch[1].toLowerCase()
+  const hexMatch = trimmed.match(/([0-9a-fA-F]{32})(?:[?#]|$|\b)/)
+  if (hexMatch) {
+    const h = hexMatch[1].toLowerCase()
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
+  }
+  return trimmed
+}

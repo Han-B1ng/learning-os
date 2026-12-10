@@ -167,14 +167,26 @@ dialog.app-modal {
   border-radius: 12px;
   background-color: var(--bg-surface-subtle);
   color: var(--text-primary);
-  max-width: min(492px, calc(100vw - 2rem));
+  max-width: min(500px, calc(100vw - 2rem));
   max-height: calc(100dvh - 2rem);
-  overflow: auto;
+  overflow: hidden;
   width: 100%;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   margin: auto;
   box-shadow: 0 20px 50px rgb(0 0 0 / 0.28);
+}
+
+dialog.app-modal.app-modal--sm {
+  max-width: min(400px, calc(100vw - 2rem));
+}
+
+dialog.app-modal.app-modal--md {
+  max-width: min(500px, calc(100vw - 2rem));
+}
+
+dialog.app-modal.app-modal--lg {
+  max-width: min(620px, calc(100vw - 2rem));
 }
 
 dialog.app-modal[open] {
@@ -190,6 +202,7 @@ dialog.app-modal:modal {
 
 dialog.app-modal::backdrop {
   background-color: rgb(9 11 16 / 0.52);
+  backdrop-filter: blur(2px);
   overflow: hidden;
   overscroll-behavior: contain;
 }

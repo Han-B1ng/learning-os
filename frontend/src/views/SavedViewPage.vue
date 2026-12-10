@@ -14,6 +14,8 @@ import {
   useWorkspaceGraphQuery,
 } from '@/api/queries'
 import type { TaskResponse, UUID } from '@/api/types'
+import AnchoredPopover from '@/components/AnchoredPopover.vue'
+import BaseModal from '@/components/BaseModal.vue'
 import { useTaskHotkeys, type TaskShortcut } from '@/composables/useHotkeys'
 import { useTaskPanel } from '@/modules/tasks/useTaskPanel'
 import TaskDetailDrawer from '@/modules/tasks/TaskDetailDrawer.vue'
@@ -65,7 +67,6 @@ const viewIcon = computed(() => parseIcon(icon.value))
 const mode = ref<TaskDisplayMode>('list')
 const nodeParents = computed(() => new Map(flatNodes.value.map(node => [node.id, node.node.parentId])))
 const groupBy = ref<TaskGroupBy>('node')
-const filtersOpen = ref(false)
 const collapsedGroups = ref<Record<string, boolean>>({})
 const selectedTaskId = ref<UUID | null>(null)
 const drawerTaskId = useTaskPanel()
@@ -206,20 +207,45 @@ function toggleGroup(key: string) {
               <button type="button" :aria-pressed="mode === 'list'" @click="mode = 'list'"><List class="size-3.5" /> 列表</button>
               <button type="button" :aria-pressed="mode === 'board'" @click="mode = 'board'"><Columns3 class="size-3.5" /> 看板</button>
             </div>
-            <button type="button" class="wb-button" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen">
-              <SlidersHorizontal class="size-3.5" /> 编辑视图
-            </button>
+            <AnchoredPopover label="编辑视图" :width="440" :max-height="480" role="dialog" trigger-class="wb-button">
+              <template #trigger>
+                <SlidersHorizontal class="size-3.5" aria-hidden="true" />
+                <span>筛选与配置</span>
+                <span
+                  v-if="filterBadges.length"
+                  class="rounded-full bg-[var(--accent)] px-1.5 py-0.2 font-mono text-[10px] text-white"
+                >
+                  {{ filterBadges.length }}
+                </span>
+              </template>
+              <template #default="{ close }">
+                <form id="edit-saved-view" class="space-y-3 p-2" @submit.prevent="handleSaveConfig(); close(true)">
+                  <SavedViewFields
+                    v-model:name="name"
+                    v-model:icon="icon"
+                    v-model:filters="filters"
+                    v-model:group-by="groupBy"
+                    v-model:mode="mode"
+                    :nodes="flatNodes"
+                    :statuses="statuses"
+                  />
+                  <div class="flex justify-end gap-2 border-t border-[var(--border-subtle)] pt-2">
+                    <button type="button" class="wb-button" @click="close(true)">收起</button>
+                    <button
+                      type="submit"
+                      class="wb-button wb-primary"
+                      :disabled="!isDirty || !name.trim() || updateView.isPending.value"
+                    >
+                      <Save class="size-3.5" /> 保存视图
+                    </button>
+                  </div>
+                </form>
+              </template>
+            </AnchoredPopover>
             <button type="submit" form="edit-saved-view" class="wb-button wb-primary"
               :disabled="!isDirty || !name.trim() || updateView.isPending.value"><Save class="size-3.5" /> 保存视图</button>
 
-            <template v-if="confirmingDelete">
-              <button type="button" class="wb-button wb-error" :disabled="deleteView.isPending.value" @click="handleDeleteView">
-                确认删除
-              </button>
-              <button type="button" class="wb-button" @click="confirmingDelete = false">取消</button>
-            </template>
             <button
-              v-else
               type="button"
               class="wb-icon"
               aria-label="删除自定义视图"
@@ -230,11 +256,6 @@ function toggleGroup(key: string) {
             </button>
           </div>
         </div>
-
-        <form id="edit-saved-view" class="los-view-editor" :hidden="!filtersOpen" @submit.prevent="handleSaveConfig">
-          <SavedViewFields v-model:name="name" v-model:icon="icon" v-model:filters="filters" v-model:group-by="groupBy"
-            v-model:mode="mode" :nodes="flatNodes" :statuses="statuses" />
-        </form>
 
         <!-- Grouped Task Rows -->
         <div class="min-h-0 flex-1 overflow-auto">
@@ -319,6 +340,34 @@ function toggleGroup(key: string) {
         :nodes="flatNodes"
         @close="quickAction = null"
       />
+
+      <BaseModal
+        :open="confirmingDelete"
+        :busy="deleteView.isPending.value"
+        size="sm"
+        title="删除自定义视图"
+        @close="confirmingDelete = false"
+      >
+        <div class="space-y-4 text-xs">
+          <p class="leading-relaxed text-[var(--text-secondary)]">
+            确定删除自定义视图「<strong class="text-[var(--text-primary)]">{{ currentView.name }}</strong>」吗？
+            <span class="mt-1 block text-[var(--text-muted)]">仅移除视图筛选配置，不会删除任何任务或知识板块。</span>
+          </p>
+          <div class="flex justify-end gap-2">
+            <button type="button" class="wb-button" :disabled="deleteView.isPending.value" @click="confirmingDelete = false">
+              取消
+            </button>
+            <button
+              type="button"
+              class="rounded-md bg-rose-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-rose-700 disabled:opacity-50"
+              :disabled="deleteView.isPending.value"
+              @click="handleDeleteView"
+            >
+              {{ deleteView.isPending.value ? '删除中…' : '确认删除' }}
+            </button>
+          </div>
+        </div>
+      </BaseModal>
     </template>
   </div>
 </template>

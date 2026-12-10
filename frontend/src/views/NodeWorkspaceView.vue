@@ -30,6 +30,7 @@ import NodeWorkflowPanel from '@/modules/integration/NodeWorkflowPanel.vue'
 import ReviewSection from '@/modules/planning/ReviewSection.vue'
 import NodeTaskBoard from '@/modules/nodes/NodeTaskBoard.vue'
 import TaskDetailDrawer from '@/modules/tasks/TaskDetailDrawer.vue'
+import AnchoredPopover from '@/components/AnchoredPopover.vue'
 import ChoiceMenu from '@/components/ChoiceMenu.vue'
 import QuickTaskForm from '@/modules/nodes/QuickTaskForm.vue'
 import { useTaskPanel } from '@/modules/tasks/useTaskPanel'
@@ -165,7 +166,6 @@ watch([() => route.query.tab, () => route.hash, overviewScroll], ([tab, hash], _
     scrollToActivity(hash)
   }
 }, { immediate: true, flush: 'post' })
-const filtersOpen = ref(false)
 const filters = reactive<TaskFilterState>({ ...DEFAULT_TASK_FILTERS })
 const effectiveScope = ref(false)
 
@@ -218,7 +218,6 @@ function showProgress(category: WorkflowStatusCategory | null) {
   filters.showArchived = true
   filters.statusId = status?.id ?? ''
   if (status) collapsedGroups.value[status.id] = false
-  filtersOpen.value = true
   activeTab.value = 'tasks'
 }
 
@@ -337,8 +336,76 @@ const activeFilterCount = computed(() => {
               <button type="button" aria-label="列表" :aria-pressed="viewMode === 'list'" @click="viewMode = 'list'"><List class="size-4" /></button>
               <button type="button" aria-label="看板" :aria-pressed="viewMode === 'board'" @click="viewMode = 'board'"><Columns3 class="size-4" /></button>
             </div>
-            <button type="button" class="wb-button" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen">
-              <SlidersHorizontal class="size-3.5" /> 筛选 {{ activeFilterCount || '' }}
+            <AnchoredPopover label="筛选任务" :width="290" role="dialog" trigger-class="wb-button">
+              <template #trigger>
+                <SlidersHorizontal class="size-3.5" aria-hidden="true" />
+                <span>筛选</span>
+                <span
+                  v-if="activeFilterCount"
+                  class="rounded-full bg-[var(--accent)] px-1.5 py-0.2 font-mono text-[10px] text-white"
+                >
+                  {{ activeFilterCount }}
+                </span>
+              </template>
+              <template #default="{ close }">
+                <div class="space-y-3 p-2 text-xs">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-medium text-[var(--text-primary)]">筛选当前板块任务</span>
+                    <button
+                      v-if="activeFilterCount"
+                      type="button"
+                      class="text-[11px] text-[var(--accent)] hover:underline"
+                      @click="clearFilters"
+                    >
+                      重置全部
+                    </button>
+                  </div>
+                  <div class="grid gap-2">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-[var(--text-muted)]">状态</span>
+                      <ChoiceMenu
+                        v-model="filters.statusId"
+                        label="按状态筛选"
+                        :options="[{ value: '', label: '全部状态' }, ...statuses.map((status) => ({ value: status.id, label: status.name }))]"
+                      />
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-[var(--text-muted)]">优先级</span>
+                      <ChoiceMenu
+                        v-model="filters.priority"
+                        label="按优先级筛选"
+                        :options="[{ value: '', label: '全部优先级' }, ...PRIORITY_ORDER.map((value) => ({ value, label: PRIORITY_META[value].label }))]"
+                      />
+                    </div>
+                  </div>
+                  <div class="grid gap-1.5 border-t border-[var(--border-subtle)] pt-2">
+                    <label class="filter-check">
+                      <input v-model="filters.onlyUnblocked" type="checkbox" />
+                      <span>仅未阻塞</span>
+                    </label>
+                    <label class="filter-check">
+                      <input v-model="includeSubtree" type="checkbox" />
+                      <span>包含子板块</span>
+                    </label>
+                    <label class="filter-check">
+                      <input v-model="filters.showArchived" type="checkbox" />
+                      <span>显示已归档</span>
+                    </label>
+                  </div>
+                  <div class="flex justify-end border-t border-[var(--border-subtle)] pt-2">
+                    <button type="button" class="wb-button" @click="close(true)">完成</button>
+                  </div>
+                </div>
+              </template>
+            </AnchoredPopover>
+            <button
+              v-if="activeFilterCount"
+              type="button"
+              class="wb-badge cursor-pointer hover:bg-[var(--bg-surface-hover)]"
+              title="清除所有筛选条件"
+              @click="clearFilters"
+            >
+              已筛选 {{ activeFilterCount }} ×
             </button>
             <ChoiceMenu v-if="viewMode === 'list'" v-model="groupBy" label="分组方式" :options="groups" />
             <button v-if="!isNodeArchived" type="button" class="wb-icon" aria-label="新建任务" @click="openQuick()"><Plus class="size-4" /></button>
@@ -386,38 +453,6 @@ const activeFilterCount = computed(() => {
           </div>
         </div>
         <div v-else class="node-tasks-pane">
-          <!-- Filter Bar -->
-          <div v-if="filtersOpen" class="filter-strip">
-            <ChoiceMenu v-model="filters.statusId" label="按状态筛选"
-              :options="[{ value: '', label: '全部状态' }, ...statuses.map((status) => ({ value: status.id, label: status.name }))]" />
-            <ChoiceMenu v-model="filters.priority" label="按优先级筛选"
-              :options="[{ value: '', label: '全部优先级' }, ...PRIORITY_ORDER.map((value) => ({ value, label: PRIORITY_META[value].label }))]" />
-
-            <label class="filter-check">
-              <input v-model="filters.onlyUnblocked" type="checkbox" />
-              <span>仅未阻塞</span>
-            </label>
-
-            <label class="filter-check">
-              <input v-model="includeSubtree" type="checkbox" />
-              <span>包含子板块</span>
-            </label>
-
-            <label class="filter-check">
-              <input v-model="filters.showArchived" type="checkbox" />
-              <span>显示已归档</span>
-            </label>
-
-            <button
-              v-if="activeFilterCount"
-              type="button"
-              class="wb-button ml-auto"
-              @click="clearFilters"
-            >
-              重置
-            </button>
-          </div>
-
           <QuickTaskForm v-if="creatingTask && !selectedGroup" :key="quickNodeId ?? filteredNode ?? nodeId" :workspace-id="workspaceId"
             :target-node-id="quickNodeId ?? filteredNode ?? nodeId" :status-id="quickStatus"
             @created="onTaskCreated" @cancel="creatingTask = false" />
