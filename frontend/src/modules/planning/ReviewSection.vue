@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { BookOpenCheck, CalendarClock, ChevronDown, Plus, Trash2 } from 'lucide-vue-next'
 import { normalizeApiError } from '@/api/client'
-import type { ReviewOutcome, UUID } from '@/api/types'
+import type { ReviewOutcome, ReviewRecordResponse, UUID } from '@/api/types'
+import BaseModal from '@/components/BaseModal.vue'
 import { useWorkbenchStore } from '@/stores/workbench'
 import { useCreateReviewMutation, useDeleteReviewMutation, useReviewsQuery } from './queries'
 import { addDaysIsoDate, REVIEW_OUTCOME_META, todayIsoDate } from './timelineUtils'
@@ -17,10 +18,12 @@ const props = defineProps<{
 const store = useWorkbenchStore()
 const expanded = ref(!props.compact)
 const composerOpen = ref(false)
+const noteInput = ref<HTMLTextAreaElement | null>(null)
 const outcome = ref<ReviewOutcome>('solid')
 const note = ref('')
 const nextReviewDate = ref('')
 const quickPreset = ref<number | 'custom' | 'none'>('none')
+const pendingDelete = ref<ReviewRecordResponse | null>(null)
 
 const queryParams = computed(() => ({
   nodeId: props.nodeId,
@@ -43,6 +46,11 @@ const dateFormatter = new Intl.DateTimeFormat('zh-CN', {
   minute: '2-digit',
 })
 
+function openComposer() {
+  composerOpen.value = true
+  void nextTick(() => noteInput.value?.focus())
+}
+
 function selectQuickDays(days: number | null) {
   if (days === null) {
     quickPreset.value = 'none'
@@ -56,6 +64,13 @@ function selectQuickDays(days: number | null) {
 function handleCustomDateInput(value: string) {
   nextReviewDate.value = value
   quickPreset.value = value ? 'custom' : 'none'
+}
+
+function onFormKeydown(event: KeyboardEvent) {
+  if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+    event.preventDefault()
+    void submitReview()
+  }
 }
 
 async function submitReview() {
@@ -84,10 +99,12 @@ async function submitReview() {
   }
 }
 
-async function handleDelete(reviewId: UUID) {
-  if (deleteReview.isPending.value) return
+async function confirmDelete() {
+  const item = pendingDelete.value
+  if (!item || deleteReview.isPending.value) return
   try {
-    await deleteReview.mutateAsync({ workspaceId: props.workspaceId, reviewId })
+    await deleteReview.mutateAsync({ workspaceId: props.workspaceId, reviewId: item.id })
+    pendingDelete.value = null
     store.pushToast('已删除复习记录', 'success')
   } catch (err) {
     store.pushToast(normalizeApiError(err).message, 'error')
@@ -102,7 +119,7 @@ function outcomeBadgeClass(val: ReviewOutcome): string {
 </script>
 
 <template>
-  <section class="rounded-lg border border-[var(--border)] bg-[var(--surface)]/60 p-3" aria-label="复习与费曼记录">
+  <section class="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]/60 p-3" aria-label="复习与费曼记录">
     <div class="flex items-center justify-between gap-2">
       <button
         type="button"
@@ -113,110 +130,30 @@ function outcomeBadgeClass(val: ReviewOutcome): string {
         <ChevronDown class="size-3.5 transition-transform" :class="{ '-rotate-90': !expanded }" />
         <BookOpenCheck class="size-3.5 text-[var(--text-muted)]" />
         <span>复习与费曼记录</span>
-        <span class="rounded bg-[var(--surface-elevated)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">
+        <span class="rounded bg-[var(--bg-surface-subtle)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">
           {{ reviews.length }}
         </span>
       </button>
       <button
         type="button"
-        class="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-2 py-1 text-[12px] text-[var(--text-primary)] hover:border-[var(--accent)]"
-        @click="expanded = true; composerOpen = !composerOpen"
+        class="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] px-2 py-1 text-[12px] text-[var(--text-primary)] hover:border-[var(--accent)]"
+        @click="openComposer"
       >
         <Plus class="size-3.5" />
         记一次复习
       </button>
     </div>
 
-    <div v-if="expanded" class="mt-2.5 space-y-2.5">
-      <form
-        v-if="composerOpen"
-        class="space-y-2.5 rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] p-2.5"
-        @submit.prevent="submitReview"
-      >
-        <div class="flex flex-wrap items-center gap-1.5">
-          <span class="text-[11px] text-[var(--text-muted)]">复习体感</span>
-          <button
-            v-for="opt in (['solid', 'fuzzy', 'revisit'] as const)"
-            :key="opt"
-            type="button"
-            class="rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors"
-            :class="outcome === opt ? outcomeBadgeClass(opt) : 'border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'"
-            @click="outcome = opt"
-          >
-            {{ REVIEW_OUTCOME_META[opt].label }}
-          </button>
-        </div>
-
-        <textarea
-          v-model="note"
-          rows="3"
-          placeholder="用自己的话复述核心原理、易错边界或待重学疑问（支持 Markdown）…"
-          class="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-[12px] text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
-        />
-
-        <div class="flex flex-wrap items-center gap-1.5">
-          <span class="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
-            <CalendarClock class="size-3" /> 下次温习
-          </span>
-          <button
-            type="button"
-            class="rounded border px-2 py-0.5 text-[11px]"
-            :class="quickPreset === 'none' ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-[var(--border)] text-[var(--text-secondary)]'"
-            @click="selectQuickDays(null)"
-          >
-            不设
-          </button>
-          <button
-            v-for="days in [3, 7, 14, 30]"
-            :key="days"
-            type="button"
-            class="rounded border px-2 py-0.5 text-[11px]"
-            :class="quickPreset === days ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-[var(--border)] text-[var(--text-secondary)]'"
-            @click="selectQuickDays(days)"
-          >
-            +{{ days }}天
-          </button>
-          <input
-            :value="nextReviewDate"
-            type="date"
-            aria-label="自定义下次温习日期"
-            class="rounded border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 text-[11px] text-[var(--text-primary)]"
-            @input="handleCustomDateInput(($event.target as HTMLInputElement).value)"
-          />
-        </div>
-
-        <div class="flex items-center justify-between gap-2 pt-0.5">
-          <p class="text-[11px] text-[var(--text-muted)]">
-            独立记录复习体感，不会重置已完成任务状态。
-          </p>
-          <div class="flex items-center gap-1.5">
-            <button
-              type="button"
-              class="rounded-md px-2.5 py-1 text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              @click="composerOpen = false"
-            >
-              取消
-            </button>
-            <button
-              type="submit"
-              :disabled="createReview.isPending.value"
-              class="rounded-md bg-[var(--accent)] px-3 py-1 text-[12px] font-medium text-white disabled:opacity-50"
-            >
-              {{ createReview.isPending.value ? '保存中…' : '保存复习' }}
-            </button>
-          </div>
-        </div>
-      </form>
-
+    <div v-if="expanded" class="mt-2.5 space-y-2">
       <p v-if="reviewsQuery.isLoading.value" class="text-[12px] text-[var(--text-muted)]">正在加载复习记录…</p>
-      <p v-else-if="!reviews.length && !composerOpen" class="text-[12px] text-[var(--text-muted)]">
+      <p v-else-if="!reviews.length" class="text-[12px] text-[var(--text-muted)]">
         暂无复习记录。可点击「记一次复习」沉淀费曼复述要点。
       </p>
       <ul v-else class="space-y-2">
         <li
           v-for="item in reviews"
           :key="item.id"
-          class="group rounded-md border border-[var(--border)] bg-[var(--surface-elevated)]/70 p-2.5"
+          class="group rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)]/70 p-2.5"
         >
           <div class="flex items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2">
@@ -231,7 +168,7 @@ function outcomeBadgeClass(val: ReviewOutcome): string {
               </span>
               <span
                 v-if="item.nextReviewDate"
-                class="inline-flex items-center gap-1 rounded bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]"
+                class="inline-flex items-center gap-1 rounded bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]"
               >
                 <CalendarClock class="size-3" /> 下次 {{ item.nextReviewDate }}
               </span>
@@ -240,7 +177,7 @@ function outcomeBadgeClass(val: ReviewOutcome): string {
               type="button"
               aria-label="删除复习记录"
               class="rounded p-1 text-[var(--text-muted)] opacity-0 transition-opacity hover:text-rose-500 group-hover:opacity-100 focus:opacity-100"
-              @click="handleDelete(item.id)"
+              @click="pendingDelete = item"
             >
               <Trash2 class="size-3.5" />
             </button>
@@ -251,5 +188,138 @@ function outcomeBadgeClass(val: ReviewOutcome): string {
         </li>
       </ul>
     </div>
+
+    <!-- Feynman Review Modal -->
+    <BaseModal
+      :open="composerOpen"
+      :busy="createReview.isPending.value"
+      size="lg"
+      title="记录费曼复习与温习计划"
+      subtitle="用自己的语言复述核心原理与易错边界，按需安排下次温习日期。"
+      @close="composerOpen = false"
+    >
+      <form class="space-y-4" @submit.prevent="submitReview" @keydown="onFormKeydown">
+        <div class="space-y-1.5">
+          <span class="block text-xs font-medium text-[var(--text-secondary)]">当前复习体感</span>
+          <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="复习体感">
+            <button
+              v-for="opt in (['solid', 'fuzzy', 'revisit'] as const)"
+              :key="opt"
+              type="button"
+              role="radio"
+              :aria-checked="outcome === opt"
+              class="rounded-lg border px-3 py-2 text-center text-xs font-medium transition-colors"
+              :class="outcome === opt
+                ? outcomeBadgeClass(opt)
+                : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]'"
+              @click="outcome = opt"
+            >
+              {{ REVIEW_OUTCOME_META[opt].label }}
+            </button>
+          </div>
+        </div>
+
+        <label class="block space-y-1.5">
+          <span class="text-xs font-medium text-[var(--text-secondary)]">费曼复述与易错点（支持 Markdown）</span>
+          <textarea
+            ref="noteInput"
+            v-model="note"
+            rows="6"
+            placeholder="尝试不看资料，用自己的话复述核心原理、推导过程、易错边界或待重学疑问…"
+            class="wb-field w-full text-xs leading-relaxed"
+          />
+        </label>
+
+        <div class="space-y-1.5">
+          <span class="inline-flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)]">
+            <CalendarClock class="size-3.5" /> 下次温习日期
+          </span>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              class="rounded-full border px-2.5 py-1 text-xs transition-colors"
+              :class="quickPreset === 'none' ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-medium' : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)]'"
+              @click="selectQuickDays(null)"
+            >
+              不设
+            </button>
+            <button
+              v-for="days in [3, 7, 14, 30]"
+              :key="days"
+              type="button"
+              class="rounded-full border px-2.5 py-1 text-xs transition-colors"
+              :class="quickPreset === days ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-medium' : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)]'"
+              @click="selectQuickDays(days)"
+            >
+              +{{ days }}天
+            </button>
+            <input
+              :value="nextReviewDate"
+              type="date"
+              aria-label="自定义下次温习日期"
+              class="wb-field h-7 px-2 py-0.5 text-xs"
+              @input="handleCustomDateInput(($event.target as HTMLInputElement).value)"
+            />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
+          <p class="text-[11px] text-[var(--text-muted)]">
+            独立沉淀复习体感，不会重置已完成任务状态 · 支持 ⌘↵ / Ctrl+Enter 提交
+          </p>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              class="wb-button"
+              :disabled="createReview.isPending.value"
+              @click="composerOpen = false"
+            >
+              取消
+            </button>
+            <button
+              type="submit"
+              :disabled="createReview.isPending.value"
+              class="wb-button wb-primary"
+            >
+              {{ createReview.isPending.value ? '保存中…' : '保存复习' }}
+            </button>
+          </div>
+        </div>
+      </form>
+    </BaseModal>
+
+    <!-- Delete Review Confirmation Modal -->
+    <BaseModal
+      :open="Boolean(pendingDelete)"
+      :busy="deleteReview.isPending.value"
+      size="sm"
+      title="删除复习记录"
+      @close="pendingDelete = null"
+    >
+      <div class="space-y-4 text-xs">
+        <p class="leading-relaxed text-[var(--text-secondary)]">
+          确定删除这条费曼复习记录吗？
+          <span class="mt-1 block text-[var(--text-muted)]">删除后该条记录无法恢复，但不会改变原任务的完成状态。</span>
+        </p>
+        <div class="flex justify-end gap-2">
+          <button
+            type="button"
+            class="wb-button"
+            :disabled="deleteReview.isPending.value"
+            @click="pendingDelete = null"
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            class="rounded-md bg-rose-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-rose-700 disabled:opacity-50"
+            :disabled="deleteReview.isPending.value"
+            @click="confirmDelete"
+          >
+            {{ deleteReview.isPending.value ? '删除中…' : '确认删除' }}
+          </button>
+        </div>
+      </div>
+    </BaseModal>
   </section>
 </template>

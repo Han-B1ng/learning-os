@@ -50,6 +50,7 @@ import NodeProgressBar from './NodeProgressBar.vue'
 import NodeAppearancePicker from './NodeAppearancePicker.vue'
 import NodeGlyph from './NodeGlyph.vue'
 import BaseModal from '@/components/BaseModal.vue'
+import IconColorPicker from '@/components/IconColorPicker.vue'
 import { collectDescendantIds } from '@/modules/tree/treeUtils'
 import { splitNodeDescription } from './nodeDescription'
 import { graphColorVar } from '@/modules/tasks/taskGrouping'
@@ -112,6 +113,7 @@ const createChildOpen = ref(false)
 const notionSearchOpen = ref(false)
 const previewResourceId = ref<UUID | null>(null)
 const childName = ref('')
+const childIcon = ref<string | null>(null)
 const childInput = ref<HTMLInputElement>()
 const childAction = ref<{ kind: 'rename' | 'trash'; id: UUID }>()
 const quickMenu = ref<HTMLDetailsElement>()
@@ -150,6 +152,7 @@ async function saveParent(parentId: UUID | null) {
 
 function openChildCreate() {
   childName.value = ''
+  childIcon.value = null
   createChildOpen.value = true
   void nextTick(() => childInput.value?.focus())
 }
@@ -158,7 +161,10 @@ async function submitChild() {
   const name = childName.value.trim()
   if (!name || createChild.isPending.value) return
   try {
-    await createChild.mutateAsync({ workspaceId: props.workspaceId, payload: { parentId: props.node.id, name } })
+    await createChild.mutateAsync({
+      workspaceId: props.workspaceId,
+      payload: { parentId: props.node.id, name, icon: childIcon.value },
+    })
     createChildOpen.value = false
   } catch (error) {
     store.pushToast(normalizeApiError(error).message, 'error')
@@ -618,12 +624,7 @@ async function handleDeleteResource(resourceId: UUID) {
     <details open class="los-inspector-section inspector-card">
       <summary>子板块</summary>
       <button type="button" class="wb-icon inspector-add" aria-label="新建子板块" @click="openChildCreate"><Plus class="size-4" /></button>
-      <form v-if="createChildOpen" class="inspector-form child-form" @submit.prevent="submitChild">
-        <input ref="childInput" v-model="childName" class="wb-field min-w-0 flex-1" placeholder="子板块名称" aria-label="子板块名称"
-          maxlength="200" required @keydown.esc.prevent="createChildOpen = false" />
-        <button type="submit" class="wb-button wb-outlined" :disabled="!childName.trim() || createChild.isPending.value">创建</button>
-      </form>
-      <button v-else-if="!childCards.length" type="button" class="inspector-pill ghost-child" @click="openChildCreate">
+      <button v-if="!childCards.length" type="button" class="inspector-pill ghost-child" @click="openChildCreate">
         <Diamond class="size-3.5" /> + 新建直属子板块
       </button>
       <div v-for="item in childCards" :key="item.node.id" class="inspector-child">
@@ -644,7 +645,41 @@ async function handleDeleteResource(resourceId: UUID) {
         </details>
       </div>
     </details>
-    <BaseModal :open="!!childAction" :busy="childBusy" :title="childAction?.kind === 'trash' ? '移入回收站' : '重命名子板块'" @close="childAction = undefined">
+    <BaseModal
+      :open="createChildOpen"
+      :busy="createChild.isPending.value"
+      size="sm"
+      title="新建直属子板块"
+      :subtitle="`将在「${node.name}」下创建子板块`"
+      @close="createChildOpen = false"
+    >
+      <form class="space-y-3.5" @submit.prevent="submitChild">
+        <div class="space-y-1 text-xs">
+          <span class="font-medium text-[var(--text-secondary)]">图标与名称</span>
+          <div class="flex items-center gap-2">
+            <IconColorPicker v-model="childIcon" />
+            <input
+              ref="childInput"
+              v-model="childName"
+              class="wb-field min-w-0 flex-1 text-xs"
+              placeholder="输入子板块名称…"
+              aria-label="子板块名称"
+              maxlength="200"
+              required
+            />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" class="wb-button" :disabled="createChild.isPending.value" @click="createChildOpen = false">
+            取消
+          </button>
+          <button type="submit" class="wb-button wb-primary" :disabled="!childName.trim() || createChild.isPending.value">
+            {{ createChild.isPending.value ? '创建中…' : '创建子板块' }}
+          </button>
+        </div>
+      </form>
+    </BaseModal>
+    <BaseModal :open="!!childAction" :busy="childBusy" size="sm" :title="childAction?.kind === 'trash' ? '移入回收站' : '重命名子板块'" @close="childAction = undefined">
       <form class="grid gap-3" @submit.prevent="submitChildAction">
         <p v-if="childAction?.kind === 'trash'">将「{{ childToEdit?.name }}」及其子板块和任务移入回收站？</p>
         <input v-else v-model="renameChildDraft" class="wb-field" aria-label="新名称" autofocus maxlength="200" required />

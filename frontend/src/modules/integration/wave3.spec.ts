@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { EffectiveWorkflowResponse, WorkflowStatusResponse } from '@/api/types'
 import {
   buildStatusDictionary,
+  extractNotionPageId,
   formatTemplateScopeLabel,
   formatWorkflowSourceLabel,
   isNotionResourceUrl,
@@ -63,5 +64,14 @@ describe('Wave 3 scoped workflows and Notion adapter helpers', () => {
     expect(formatTemplateScopeLabel('node-leaf', 'node-leaf')).toBe('本板块')
     expect(formatTemplateScopeLabel('node-root', 'node-leaf')).toBe('继承')
     expect(formatTemplateScopeLabel(null, 'node-leaf')).toBe('全局')
+  })
+
+  it('extracts canonical dashed Notion page IDs from URLs, 32-hex IDs, and UUIDs', () => {
+    expect(
+      extractNotionPageId('https://www.notion.so/Study-Notes-123456781234123412341234567890ab?pvs=4'),
+    ).toBe('12345678-1234-1234-1234-1234567890ab')
+    expect(extractNotionPageId('123456781234123412341234567890AB')).toBe('12345678-1234-1234-1234-1234567890ab')
+    expect(extractNotionPageId('12345678-1234-1234-1234-1234567890ab')).toBe('12345678-1234-1234-1234-1234567890ab')
+    expect(extractNotionPageId('   ')).toBe('')
   })
 })

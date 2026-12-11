@@ -2,12 +2,18 @@
 import { onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { X } from 'lucide-vue-next'
 
-const props = defineProps<{
-  open: boolean
-  busy?: boolean
-  title: string
-  subtitle?: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    open: boolean
+    busy?: boolean
+    title: string
+    subtitle?: string
+    size?: 'sm' | 'md' | 'lg'
+  }>(),
+  {
+    size: 'md',
+  },
+)
 
 const emit = defineEmits<{
   (e: 'close'): void
@@ -83,6 +89,7 @@ onBeforeUnmount(() => {
     <dialog
       ref="dialogRef"
       class="app-modal"
+      :class="`app-modal--${size}`"
       :closedby="busy ? 'none' : 'closerequest'"
       @cancel="busy && $event.preventDefault()"
       :aria-labelledby="titleId"
@@ -90,7 +97,7 @@ onBeforeUnmount(() => {
       @pointerdown="handlePointerDown"
       @pointerup="handlePointerUp"
     >
-      <div class="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-4 py-3">
+      <div class="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-4 py-3">
         <div class="min-w-0">
           <h1 :id="titleId" class="text-sm font-semibold text-[var(--text-primary)]">
             {{ title }}
@@ -110,7 +117,7 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <div class="p-4">
+      <div class="min-h-0 flex-1 overflow-y-auto p-4">
         <slot />
       </div>
     </dialog>

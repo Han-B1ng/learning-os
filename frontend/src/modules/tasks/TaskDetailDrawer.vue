@@ -31,7 +31,6 @@ import {
   useAddTaskDependencyMutation,
   useAddTaskLinkedNodeMutation,
   useArchiveTaskMutation,
-  useArchiveTaskToNotionMutation,
   useCreateResourceMutation,
   useCreateTaskMutation,
   useDeleteResourceMutation,
@@ -53,11 +52,13 @@ import MarkdownContent from './MarkdownContent.vue'
 import { safeHttpUrl } from './markdown'
 import { menuPlacement } from '@/components/choiceMenu'
 import { formatDueDate } from './taskGrouping'
+import AnchoredPopover from '@/components/AnchoredPopover.vue'
 import ChoiceMenu from '@/components/ChoiceMenu.vue'
 import NodePickerPopover from '@/components/NodePickerPopover.vue'
 import QuickResourcePopover from '@/components/QuickResourcePopover.vue'
 import type { ResourceDraft } from '@/components/resourceUrl'
 import EntityActivity from '@/modules/audit/EntityActivity.vue'
+import NotionArchiveModal from '@/modules/integration/NotionArchiveModal.vue'
 import NotionPreviewModal from '@/modules/integration/NotionPreviewModal.vue'
 import NotionSearchModal from '@/modules/integration/NotionSearchModal.vue'
 import { isNotionResourceUrl } from '@/modules/integration/notionUtils'
@@ -105,25 +106,11 @@ const removeLinkedNode = useRemoveTaskLinkedNodeMutation()
 const createResource = useCreateResourceMutation()
 const deleteResource = useDeleteResourceMutation()
 const archiveTask = useArchiveTaskMutation()
-const archiveTaskToNotionMutation = useArchiveTaskToNotionMutation()
 const unarchiveTask = useUnarchiveTaskMutation()
 const trashTask = useTrashTaskMutation()
+const notionArchiveOpen = ref(false)
 const notionSearchOpen = ref(false)
 const previewResourceId = ref<UUID | null>(null)
-
-async function handleArchiveToNotion() {
-  const current = detail.value
-  if (!current || archiveTaskToNotionMutation.isPending.value) return
-  try {
-    const result = await archiveTaskToNotionMutation.mutateAsync({
-      workspaceId: props.workspaceId,
-      taskId: current.id,
-    })
-    store.pushToast(`已归档到 Notion：${result.title}`, 'success')
-  } catch (err) {
-    store.pushToast(normalizeApiError(err).message, 'error')
-  }
-}
 
 const detail = computed(() => detailQuery.data.value ?? null)
 const resources = computed(() => resourcesQuery.data.value ?? [])
@@ -171,7 +158,6 @@ function closeDates() {
   if (datePopover.value?.matches(':popover-open')) datePopover.value.hidePopover()
   dateOpen.value = false
 }
-const moveOpen = ref(false)
 const formTitle = ref<HTMLInputElement>()
 const panel = ref<HTMLElement>()
 const closeBtn = ref<HTMLButtonElement>()
@@ -181,10 +167,6 @@ const primaryNode = computed(() => props.nodes.find((node) => node.id === detail
 const parentNode = computed(() => props.nodes.find((node) => node.id === primaryNode.value?.node.parentId))
 const statusValue = computed({ get: () => detail.value?.statusId ?? '', set: (status) => void changeStatus(status) })
 const priorityValue = computed<TaskPriority>({ get: () => detail.value?.priority ?? 'none', set: (value) => void changePriority(value) })
-const moveValue = computed({
-  get: () => detail.value?.nodeId ?? '',
-  set: (nodeId: UUID) => void changeNode(nodeId),
-})
 
 let previousFocus: HTMLElement | null = null
 
@@ -246,12 +228,11 @@ async function copy(kind: 'id' | 'link') {
   }
 }
 
-async function changeNode(nodeId: UUID) {
+async function changeNode(nodeId: UUID | null) {
   const task = detail.value
   if (!task || !nodeId || nodeId === task.nodeId || organizeTask.isPending.value) return
   try {
     await organizeTask.mutateAsync({ workspaceId: props.workspaceId, taskId: task.id, payload: { nodeId, version: task.version } })
-    moveOpen.value = false
   } catch (err) {
     store.pushToast(normalizeApiError(err).message, 'error')
   }
@@ -261,10 +242,17 @@ async function changeNode(nodeId: UUID) {
 const editingDesc = ref(false)
 const descDraft = ref('')
 
-// Dependency picker
-const depPickerOpen = ref(false)
+// Dependency picker (AnchoredPopover)
+const depPopover = ref<InstanceType<typeof AnchoredPopover>>()
+const depSearchInput = ref<HTMLInputElement | null>(null)
 const depQuery = ref('')
 const depError = ref('')
+
+function openDepPicker() {
+  depQuery.value = ''
+  depError.value = ''
+  void nextTick(() => depSearchInput.value?.focus())
+}
 
 // Subtask creation
 const subtaskOpen = ref(false)
@@ -288,14 +276,14 @@ watch(
   () => {
     editingTitle.value = false
     editingDesc.value = false
-    depPickerOpen.value = false
+    depPopover.value?.close()
     depQuery.value = ''
     depError.value = ''
     subtaskOpen.value = false
     subtaskDraft.value = ''
     dateError.value = ''
     closeDates()
-    moveOpen.value = false
+    notionArchiveOpen.value = false
   },
 )
 
@@ -427,7 +415,7 @@ async function handleAddDependency(blockerTaskId: UUID) {
       args: [current.id, { blockerTaskId }],
     })
     depQuery.value = ''
-    depPickerOpen.value = false
+    depPopover.value?.close(true)
     store.pushToast('已添加先修依赖', 'success')
   } catch (err) {
     const normalized = normalizeApiError(err)
@@ -774,12 +762,21 @@ async function handleTrash() {
           </section>
           <section class="drawer-section">
             <div class="drawer-section-head"><h3>所属板块</h3>
-              <button v-if="!detail.parentTaskId" type="button" class="wb-button" :aria-expanded="moveOpen" @click="moveOpen = !moveOpen">更换</button>
+              <NodePickerPopover
+                v-if="!detail.parentTaskId"
+                :key="detail.id"
+                label="更换所属板块"
+                :nodes="nodes"
+                trigger-class="wb-button"
+                :disabled="organizeTask.isPending.value"
+                @select="changeNode"
+              >
+                更换
+              </NodePickerPopover>
             </div>
             <RouterLink v-if="parentNode" class="wb-row" exact-active-class="los-task-node-link" :to="{ name:'node', params:{nodeId:parentNode.id} }"><Box class="size-4" /> {{ parentNode.name }}</RouterLink>
             <RouterLink v-if="primaryNode" class="wb-row" exact-active-class="los-task-node-link" :class="{ 'pl-5!': parentNode }" :to="{ name:'node', params:{nodeId:primaryNode.id} }"><Box class="size-4" /> {{ primaryNode.name }}</RouterLink>
             <span v-else class="los-muted">未归属</span>
-            <ChoiceMenu v-if="moveOpen" v-model="moveValue" label="更换所属板块" :options="nodes.map((node) => ({ value: node.id, label: node.pathLabel }))" />
           </section>
         <!-- Prerequisite Dependencies: Blocked by -->
         <section class="drawer-section">
@@ -787,14 +784,45 @@ async function handleTrash() {
             <h3 class="flex items-center gap-1.5">
               先修依赖 · Blocked by
             </h3>
-            <button
-              type="button"
-              class="wb-icon size-6!"
-              aria-label="添加先修依赖"
-              @click="depPickerOpen = !depPickerOpen; depError = ''"
+            <AnchoredPopover
+              ref="depPopover"
+              :key="detail.id"
+              label="添加先修依赖"
+              :width="300"
+              role="dialog"
+              trigger-class="wb-icon size-6!"
+              :disabled="addDep.isPending.value"
+              @opened="openDepPicker"
             >
-              <Plus class="size-3.5" />
-            </button>
+              <template #trigger>
+                <Plus class="size-3.5" aria-hidden="true" />
+              </template>
+              <div class="grid gap-1.5 p-1">
+                <input
+                  ref="depSearchInput"
+                  v-model="depQuery"
+                  type="search"
+                  class="wb-field h-7 text-xs"
+                  placeholder="搜索同空间任务编号或标题…"
+                  aria-label="搜索先修任务"
+                />
+                <ul v-if="depCandidates.length" class="max-h-48 overflow-auto p-0.5">
+                  <li v-for="cand in depCandidates" :key="cand.id">
+                    <button
+                      type="button"
+                      class="wb-row w-full text-xs"
+                      :disabled="addDep.isPending.value"
+                      @click="handleAddDependency(cand.id)"
+                    >
+                      <span class="shrink-0 font-mono text-[11px] text-[var(--text-muted)]">{{ cand.identifier }}</span>
+                      <span class="truncate">{{ cand.title }}</span>
+                    </button>
+                  </li>
+                </ul>
+                <p v-else class="px-2 py-2 text-xs text-[var(--text-muted)]">没有可添加的同空间任务</p>
+                <p v-if="depError" class="wb-error px-1 text-xs" role="alert">{{ depError }}</p>
+              </div>
+            </AnchoredPopover>
           </div>
 
           <ul v-if="detail.blockedBy.length" class="mt-2 grid gap-1.5">
@@ -828,31 +856,7 @@ async function handleTrash() {
               </button>
             </li>
           </ul>
-          <p v-else-if="!depPickerOpen" class="mt-1.5 text-xs text-[var(--text-muted)]">无先修阻塞任务</p>
-
-          <div v-if="depPickerOpen" class="mt-2 grid gap-1.5">
-            <input
-              v-model="depQuery"
-              class="wb-field h-7 text-xs"
-              placeholder="搜索同空间任务编号或标题…"
-              aria-label="搜索先修任务"
-            />
-            <ul v-if="depCandidates.length" class="max-h-36 overflow-auto rounded-md border border-[var(--border-subtle)] p-1">
-              <li v-for="cand in depCandidates" :key="cand.id">
-                <button
-                  type="button"
-                  class="wb-row w-full text-xs"
-                  :disabled="addDep.isPending.value"
-                  @click="handleAddDependency(cand.id)"
-                >
-                  <span class="font-mono text-[11px] text-[var(--text-muted)]">{{ cand.identifier }}</span>
-                  <span class="truncate">{{ cand.title }}</span>
-                </button>
-              </li>
-            </ul>
-            <p v-else class="text-xs text-[var(--text-muted)]">没有可添加的同空间任务</p>
-            <p v-if="depError" class="wb-error text-xs" role="alert">{{ depError }}</p>
-          </div>
+          <p v-else class="mt-1.5 text-xs text-[var(--text-muted)]">无先修阻塞任务</p>
         </section>
 
         <!-- Linked Nodes -->
@@ -954,11 +958,10 @@ async function handleTrash() {
         <button
           type="button"
           class="wb-button"
-          :disabled="archiveTaskToNotionMutation.isPending.value"
-          @click="handleArchiveToNotion"
+          @click="notionArchiveOpen = true"
         >
           <FileText class="size-3.5" />
-          {{ archiveTaskToNotionMutation.isPending.value ? '归档中…' : '归档到 Notion' }}
+          归档到 Notion
         </button>
         <button type="button" class="wb-button" @click="handleToggleArchive">
           <ArchiveRestore v-if="detail.archivedAt" class="size-3.5" />
@@ -971,6 +974,13 @@ async function handleTrash() {
         </button>
       </footer>
 
+      <NotionArchiveModal
+        :open="notionArchiveOpen"
+        :workspace-id="workspaceId"
+        :task-id="detail.id"
+        :task-title="detail.title"
+        @close="notionArchiveOpen = false"
+      />
       <NotionSearchModal
         :open="notionSearchOpen"
         :workspace-id="workspaceId"
