@@ -1,32 +1,43 @@
 <script setup lang="ts">
 import { computed, inject, ref, watch } from 'vue'
-import { Activity, Building2, Check, Layers, Monitor, Moon, Sun, Workflow, Zap } from 'lucide-vue-next'
+import { Activity, Building2, Check, Layers, Monitor, Moon, ShieldCheck, Sun, Users, Workflow, Zap } from 'lucide-vue-next'
 import { useRoute } from 'vue-router'
 import { normalizeApiError } from '@/api/client'
 import { useHealthQuery, useUpdateWorkspaceMutation, useWorkspacesQuery } from '@/api/queries'
+import AccountSecuritySection from '@/modules/auth/AccountSecuritySection.vue'
+import AdminConsoleSection from '@/modules/auth/AdminConsoleSection.vue'
 import OwnerLockButton from '@/modules/auth/OwnerLockButton.vue'
 import ChoiceMenu from '@/components/ChoiceMenu.vue'
 import { openWorkspaceCreateKey, themeOptions } from '@/modules/workbench/navigation'
 import WorkflowSettings from '@/modules/workspace/WorkflowSettings.vue'
 import NotionSettingsCard from '@/modules/integration/NotionSettingsCard.vue'
+import { useOwnerSessionStore } from '@/stores/ownerSession'
 import { accentColors, useWorkbenchStore, type DefaultHome } from '@/stores/workbench'
 import AiConnectionsView from './AiConnectionsView.vue'
 
 const store = useWorkbenchStore()
+const session = useOwnerSessionStore()
 const route = useRoute()
 const createWorkspace = inject(openWorkspaceCreateKey)
 const workspaces = useWorkspacesQuery()
 const health = useHealthQuery()
 const update = useUpdateWorkspaceMutation()
 const workspace = computed(() => workspaces.data.value?.find(space => space.id === store.activeWorkspaceId))
-const sections = [
-  { id: 'appearance', label: '外观与偏好', icon: Monitor, to: '/settings' },
-  { id: 'workspace', label: '当前学习空间', icon: Building2, to: '/settings/workspace' },
-  { id: 'workflow', label: '工作流与任务模板', icon: Workflow, to: '/settings/workflow' },
-  { id: 'ai-connections', label: 'AI 连接与 MCP', icon: Zap, to: '/settings/ai-connections' },
-  { id: 'about', label: '快捷键与系统状态', icon: Activity, to: '/settings/about' },
-]
-const section = computed(() => sections.find(item => item.id === (route.meta.section ?? route.params.section)) ?? sections[0]!)
+const sections = computed(() => {
+  const base = [
+    { id: 'appearance', label: '外观与偏好', icon: Monitor, to: '/settings' },
+    { id: 'account', label: '账号与安全', icon: ShieldCheck, to: '/settings/account' },
+    { id: 'workspace', label: '当前学习空间', icon: Building2, to: '/settings/workspace' },
+    { id: 'workflow', label: '工作流与任务模板', icon: Workflow, to: '/settings/workflow' },
+    { id: 'ai-connections', label: 'AI 连接与 MCP', icon: Zap, to: '/settings/ai-connections' },
+    { id: 'about', label: '快捷键与系统状态', icon: Activity, to: '/settings/about' },
+  ]
+  if (session.isAdmin) {
+    base.splice(2, 0, { id: 'admin', label: '用户与邀请管理', icon: Users, to: '/settings/admin' })
+  }
+  return base
+})
+const section = computed(() => sections.value.find(item => item.id === (route.meta.section ?? route.params.section)) ?? sections.value[0]!)
 const themeIcons = { light: Sun, dark: Moon, system: Monitor }
 const homepage = computed({
   get: () => store.defaultHome,
@@ -118,6 +129,8 @@ async function saveWorkspace() {
           </section>
         </template>
 
+        <AccountSecuritySection v-else-if="section.id === 'account'" />
+        <AdminConsoleSection v-else-if="section.id === 'admin' && session.isAdmin" />
         <template v-else-if="section.id === 'workspace'">
           <section class="los-setting-card">
             <header class="flex flex-wrap justify-between gap-2">

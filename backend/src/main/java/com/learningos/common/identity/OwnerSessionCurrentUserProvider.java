@@ -1,6 +1,7 @@
 package com.learningos.common.identity;
 
 import jakarta.servlet.http.Cookie;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.ResponseCookie;
@@ -17,6 +18,7 @@ import java.util.Optional;
 
 @Component
 @Profile("prod")
+@ConditionalOnProperty(prefix = "learningos.auth", name = "jwt-provider-enabled", havingValue = "false", matchIfMissing = true)
 @EnableConfigurationProperties(OwnerAuthProperties.class)
 public class OwnerSessionCurrentUserProvider implements CurrentUserProvider {
     private final OwnerAuthProperties properties;

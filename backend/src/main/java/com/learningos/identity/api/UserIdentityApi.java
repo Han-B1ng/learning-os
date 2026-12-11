@@ -16,7 +16,13 @@ public interface UserIdentityApi {
     void ensureUserExists(CurrentUser currentUser);
 
     /**
-     * Loads a user by ID for reconstructing owner context during AI Connection authentication.
+     * Loads a user by ID regardless of status.
      */
     Optional<CurrentUser> findById(UUID userId);
+
+    /**
+     * Loads an active user by ID for reconstructing owner context during AI Connection authentication.
+     * Disabled users return empty so their MCP tokens are immediately rejected.
+     */
+    Optional<CurrentUser> findActiveById(UUID userId);
 }

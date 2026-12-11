@@ -161,6 +161,7 @@ export interface CurrentUser {
   displayName: string
   email: string
   id: UUID
+  systemRole: 'admin' | 'user'
 }
 
 export interface ExternalResourceResponse {
@@ -308,6 +309,8 @@ export interface SavedViewResponse {
 export interface SessionState {
   authRequired: boolean
   authenticated: boolean
+  currentSessionId?: UUID | null
+  registrationMode?: string
   user: CurrentUser | null
 }
 
@@ -395,6 +398,95 @@ export interface TrashedTaskItem {
 
 export interface UnlockRequest {
   passcode: string
+}
+
+export interface LoginRequest {
+  deviceLabel?: string | null
+  email: string
+  password: string
+}
+
+export interface RegisterRequest {
+  deviceLabel?: string | null
+  displayName: string
+  email: string
+  inviteCode: string
+  password: string
+}
+
+export interface RefreshRequest {
+  refreshToken?: string | null
+}
+
+export interface AuthTokenResponse {
+  accessToken: string
+  expiresAt: ISODateTime
+  refreshToken: string
+  session: SessionState
+}
+
+export interface UpdateProfileRequest {
+  displayName: string
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string
+  newPassword: string
+}
+
+export interface ChangePasswordResponse {
+  accessToken: string
+  expiresAt: ISODateTime
+  session: SessionState
+}
+
+export interface ActiveSessionView {
+  createdAt: ISODateTime
+  current: boolean
+  deviceLabel: string | null
+  expiresAt: ISODateTime
+  id: UUID
+  ipSummary: string | null
+  lastActiveAt: ISODateTime
+}
+
+export interface RevokeOthersResponse {
+  revokedCount: number
+}
+
+export interface InviteView {
+  code: string
+  createdAt: ISODateTime
+  createdByEmail: string
+  createdByName: string
+  expiresAt: ISODateTime | null
+  id: UUID
+  maxUses: number
+  note: string | null
+  remainingUses: number
+  revokedAt: ISODateTime | null
+  status: 'active' | 'revoked' | 'expired' | 'exhausted'
+  usedCount: number
+}
+
+export interface CreateInviteRequest {
+  expiresInHours?: number | null
+  maxUses?: number | null
+  note?: string | null
+}
+
+export interface AdminUserView {
+  createdAt: ISODateTime
+  displayName: string
+  email: string
+  id: UUID
+  lastLoginAt: ISODateTime | null
+  status: 'active' | 'disabled'
+  systemRole: 'admin' | 'user'
+}
+
+export interface UpdateUserStatusRequest {
+  status: 'active' | 'disabled'
 }
 
 export interface UpdateKnowledgeNodeRequest {

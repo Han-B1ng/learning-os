@@ -14,6 +14,10 @@ spring:
 learningos:
   dev-identity:
     enabled: false
+  auth:
+    jwt-secret: ${AUTH_JWT_SECRET:${OWNER_AUTH_SESSION_SECRET:${learningos.owner-auth.session-secret:}}}
+    cookie-secure: ${AUTH_COOKIE_SECURE:${OWNER_AUTH_COOKIE_SECURE:${learningos.owner-auth.cookie-secure:true}}}
+    bootstrap-admin-password: ${AUTH_BOOTSTRAP_ADMIN_PASSWORD:${OWNER_AUTH_PASSCODE:${learningos.owner-auth.passcode:}}}
   owner-auth:
     enabled: ${OWNER_AUTH_ENABLED:true}
     passcode: ${OWNER_AUTH_PASSCODE:}

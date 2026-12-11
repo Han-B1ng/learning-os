@@ -2,10 +2,11 @@ package com.learningos.common.identity;
 
 import com.learningos.AbstractPostgresIntegrationTest;
 import com.learningos.identity.api.UserIdentityApi;
-import jakarta.servlet.http.Cookie;
+import com.learningos.identity.service.JwtCurrentUserProvider;
 import com.learningos.knowledge.service.KnowledgeNodeService;
 import com.learningos.task.service.InboxService;
 import com.learningos.workspace.service.WorkspaceService;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -16,22 +17,24 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Verifies the full Spring Boot application (with all Stage 1 business services injected)
- * starts cleanly under {@code prod} profile without {@link FixedTestCurrentUserProvider},
- * wires the owner session provider, and rejects unauthenticated requests with HTTP 401.
+ * Verifies the full Spring Boot application starts cleanly under {@code prod} profile
+ * without {@link FixedTestCurrentUserProvider}, wires {@link JwtCurrentUserProvider},
+ * and rejects unauthenticated requests with HTTP 401.
  */
 @SpringBootTest(properties = "spring.flyway.enabled=true")
 @AutoConfigureMockMvc
@@ -79,7 +82,7 @@ class ProdProfileContextIntegrationTest extends AbstractPostgresIntegrationTest 
     @Test
     void prodContextStartsWithBusinessServicesAndRejectsUnauthenticatedCalls() throws Exception {
         assertThat(applicationContext.getBeansOfType(FixedTestCurrentUserProvider.class)).isEmpty();
-        assertThat(currentUserProvider).isInstanceOf(OwnerSessionCurrentUserProvider.class);
+        assertThat(currentUserProvider).isInstanceOf(JwtCurrentUserProvider.class);
         assertThat(currentUserProvider.getCurrentUser()).isEmpty();
         assertThat(workspaceService).isNotNull();
         assertThat(knowledgeNodeService).isNotNull();
@@ -124,26 +127,29 @@ class ProdProfileContextIntegrationTest extends AbstractPostgresIntegrationTest 
     }
 
     @Test
-    void unlockIssuesSecureCookieAndSessionRestoresOwner() throws Exception {
+    void unlockIssuesSecureJwtCookiesAndSessionRestoresOwner() throws Exception {
         mockMvc.perform(get(SESSION))
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
                 .andExpect(jsonPath("$.authenticated").value(false))
-                .andExpect(jsonPath("$.authRequired").value(true));
+                .andExpect(jsonPath("$.authRequired").value(true))
+                .andExpect(jsonPath("$.registrationMode").value("invite_only"));
 
-        Cookie cookie = unlock("192.0.2.10");
-        assertThat(cookie.getValue()).matches("v1\\.\\d+\\.\\d+\\.[A-Za-z0-9_-]+");
+        Cookie accessCookie = unlock("192.0.2.10");
+        assertThat(accessCookie.getValue()).matches("[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+");
         UUID ownerId = UUID.fromString("01900000-0000-7000-8000-000000000002");
         assertThat(userIdentityApi.findById(ownerId))
-                .contains(new CurrentUser(ownerId, "owner@learningos.local", "Test Owner"));
-        mockMvc.perform(get("/api/v1/workspaces").cookie(cookie)).andExpect(status().isOk());
+                .contains(new CurrentUser(ownerId, "owner@learningos.local", "Test Owner", "admin"));
+        mockMvc.perform(get("/api/v1/workspaces").cookie(accessCookie)).andExpect(status().isOk());
 
-        mockMvc.perform(get(SESSION).cookie(cookie))
+        mockMvc.perform(get(SESSION).cookie(accessCookie))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.authenticated").value(true))
-                .andExpect(jsonPath("$.user.email").value("owner@learningos.local"));
+                .andExpect(jsonPath("$.user.email").value("owner@learningos.local"))
+                .andExpect(jsonPath("$.user.systemRole").value("admin"));
 
-        Cookie tampered = new Cookie("los_session", cookie.getValue().replaceFirst("v1", "v2"));
+        String tamperedVal = accessCookie.getValue().substring(0, accessCookie.getValue().length() - 2) + "XX";
+        Cookie tampered = new Cookie("los_access_token", tamperedVal);
         mockMvc.perform(get(SESSION).cookie(tampered))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.authenticated").value(false));
@@ -183,17 +189,27 @@ class ProdProfileContextIntegrationTest extends AbstractPostgresIntegrationTest 
                 .andExpect(header().exists(HttpHeaders.RETRY_AFTER));
         mockMvc.perform(unlockRequest(PASSCODE, "192.0.2.30"))
                 .andExpect(status().isTooManyRequests());
-        unlock("192.0.2.31");
     }
 
     private Cookie unlock(String address) throws Exception {
-        return mockMvc.perform(unlockRequest(PASSCODE, address))
+        MvcResult result = mockMvc.perform(unlockRequest(PASSCODE, address))
                 .andExpect(status().isOk())
-                .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("HttpOnly")))
-                .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("Secure")))
-                .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("SameSite=Lax")))
-                .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("Path=/api")))
-                .andReturn().getResponse().getCookie("los_session");
+                .andReturn();
+        List<String> setCookies = result.getResponse().getHeaders(HttpHeaders.SET_COOKIE);
+        assertThat(setCookies).anySatisfy(h -> {
+            assertThat(h).contains("los_access_token=");
+            assertThat(h).contains("HttpOnly");
+            assertThat(h).contains("Secure");
+            assertThat(h).contains("SameSite=Lax");
+            assertThat(h).contains("Path=/api");
+        });
+        assertThat(setCookies).anySatisfy(h -> {
+            assertThat(h).contains("los_refresh_token=");
+            assertThat(h).contains("HttpOnly");
+            assertThat(h).contains("Secure");
+            assertThat(h).contains("Path=/api/v1/auth");
+        });
+        return result.getResponse().getCookie("los_access_token");
     }
 
     private MockHttpServletRequestBuilder unlockRequest(

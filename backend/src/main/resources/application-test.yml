@@ -4,5 +4,9 @@ learningos:
     user-id: 01900000-0000-7000-8000-000000000001
     email: test@learningos.local
     display-name: Test User
+  auth:
+    jwt-secret: test-only-local-learningos-jwt-signing-secret-at-least-32-chars
+    cookie-secure: false
+    bootstrap-admin-password: learningos-test-pass
   integration:
     encryption-key: test-only-local-learningos-integration-key-32bytes

@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Check, ChevronDown, Plus, Settings } from 'lucide-vue-next'
+import { Check, ChevronDown, LogOut, Plus, Settings, ShieldCheck, Users } from 'lucide-vue-next'
 import { normalizeApiError } from '@/api/client'
 import { useCreateWorkspaceMutation } from '@/api/queries'
 import type { WorkspaceResponse } from '@/api/types'
 import BaseModal from '@/components/BaseModal.vue'
 import { themeOptions } from '@/modules/workbench/navigation'
+import { useOwnerSessionStore } from '@/stores/ownerSession'
 import { useWorkbenchStore } from '@/stores/workbench'
 
 const props = defineProps<{
@@ -16,6 +17,7 @@ const props = defineProps<{
 const emit = defineEmits<{ switch: [id: string] }>()
 
 const store = useWorkbenchStore()
+const session = useOwnerSessionStore()
 const create = useCreateWorkspaceMutation()
 const menu = ref<HTMLDivElement | null>(null)
 const open = ref(false)
@@ -40,6 +42,11 @@ function showForm() {
 function switchWorkspace(id: string) {
   menu.value?.hidePopover()
   emit('switch', id)
+}
+
+async function handleLogout() {
+  menu.value?.hidePopover()
+  await session.logout()
 }
 
 async function submit() {
@@ -69,6 +76,19 @@ defineExpose({ openCreate: showForm })
     </button>
 
     <div id="workspace-menu" ref="menu" popover class="wb-popover workspace-menu">
+      <div v-if="session.user" class="mb-2 border-b border-[var(--border-subtle)] px-2 pb-2">
+        <div class="flex items-center gap-1.5">
+          <span class="truncate text-sm font-medium text-[var(--text-primary)]">{{ session.user.displayName }}</span>
+          <span
+            v-if="session.isAdmin"
+            class="inline-flex shrink-0 items-center rounded bg-[var(--accent)]/15 px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent)]"
+          >
+            Admin
+          </span>
+        </div>
+        <p class="truncate text-xs text-[var(--text-secondary)]">{{ session.user.email }}</p>
+      </div>
+
       <div class="max-h-44 overflow-y-auto">
         <button v-for="workspace in workspaces" :key="workspace.id" type="button" class="wb-row w-full" @click="switchWorkspace(workspace.id)">
           <span class="flex-1 truncate text-left">{{ workspace.name }}</span>
@@ -76,7 +96,12 @@ defineExpose({ openCreate: showForm })
         </button>
       </div>
       <button type="button" class="wb-row w-full" @click="showForm()"><Plus class="size-4" /> 新建空间</button>
+      <RouterLink to="/settings/account" class="wb-row w-full" @click="menu?.hidePopover()"><ShieldCheck class="size-4" /> 账号与安全</RouterLink>
+      <RouterLink v-if="session.isAdmin" to="/settings/admin" class="wb-row w-full" @click="menu?.hidePopover()"><Users class="size-4" /> 用户与邀请管理</RouterLink>
       <RouterLink to="/settings" class="wb-row w-full" @click="menu?.hidePopover()"><Settings class="size-4" /> 设置</RouterLink>
+      <button type="button" class="wb-row w-full" :disabled="session.locking" @click="handleLogout">
+        <LogOut class="size-4" /> {{ session.locking ? '正在退出…' : '退出登录 / 切换账号' }}
+      </button>
       <div class="mt-2 flex items-center justify-between gap-2 px-2 text-xs text-[var(--text-secondary)]">
         <span>Backend API</span><span role="status">{{ health }}</span>
       </div>

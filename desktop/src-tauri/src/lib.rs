@@ -87,6 +87,20 @@ async fn get_auth_session(
 }
 
 #[tauri::command]
+async fn login_server(
+    state: State<'_, AppState>,
+    email: String,
+    password: String,
+    server_url: Option<String>,
+) -> Result<SessionState, String> {
+    let target = match server_url {
+        Some(url) if !url.trim().is_empty() => url,
+        _ => current_config(&state)?.server_url,
+    };
+    state.client.login_account(&target, &email, &password).await
+}
+
+#[tauri::command]
 async fn unlock_server(
     state: State<'_, AppState>,
     passcode: String,
@@ -291,6 +305,7 @@ pub fn run() {
             save_desktop_config,
             probe_server_health,
             get_auth_session,
+            login_server,
             unlock_server,
             logout_server,
             list_workspaces,

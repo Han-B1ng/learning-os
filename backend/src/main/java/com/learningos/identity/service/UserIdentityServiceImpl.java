@@ -28,6 +28,25 @@ public class UserIdentityServiceImpl implements UserIdentityApi {
         if (row == null) {
             return Optional.empty();
         }
-        return Optional.of(new CurrentUser(row.getId(), row.getEmail(), row.getDisplayName()));
+        return Optional.of(new CurrentUser(
+                row.getId(),
+                row.getEmail(),
+                row.getDisplayName(),
+                row.getSystemRole()
+        ));
+    }
+
+    @Override
+    public Optional<CurrentUser> findActiveById(UUID userId) {
+        UserMapper.UserRow row = userMapper.findById(userId);
+        if (row == null || !"active".equals(row.getStatus())) {
+            return Optional.empty();
+        }
+        return Optional.of(new CurrentUser(
+                row.getId(),
+                row.getEmail(),
+                row.getDisplayName(),
+                row.getSystemRole()
+        ));
     }
 }

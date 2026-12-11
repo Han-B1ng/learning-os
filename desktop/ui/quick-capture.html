@@ -26,13 +26,20 @@
 
       <div id="qc-unlock-bar" class="qc-unlock-bar hidden">
         <input
+          id="qc-email"
+          class="text-input"
+          type="email"
+          placeholder="Email (optional for legacy passcode)"
+          autocomplete="email"
+        />
+        <input
           id="qc-passcode"
           class="text-input"
           type="password"
-          placeholder="Owner passcode required — enter to unlock"
+          placeholder="Password / Passcode"
           autocomplete="current-password"
         />
-        <button id="qc-unlock-btn" class="btn btn-primary" type="button">Unlock</button>
+        <button id="qc-unlock-btn" class="btn btn-primary" type="button">Sign in</button>
       </div>
 
       <footer class="qc-footer">

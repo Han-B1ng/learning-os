@@ -24,4 +24,10 @@ public interface WorkspaceAccessApi {
      * Must be called inside the caller's active transaction.
      */
     AllocatedTaskNumber allocateNextTaskNumber(UUID workspaceId);
+
+    /**
+     * Creates a default personal learning workspace (with default workflow statuses and templates)
+     * for a newly registered user within the caller's active transaction.
+     */
+    UUID createDefaultPersonalWorkspace(UUID ownerUserId);
 }

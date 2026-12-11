@@ -52,16 +52,26 @@
           </div>
 
           <div id="auth-section" class="auth-banner hidden">
-            <div class="auth-banner-title" id="auth-title">Owner session locked</div>
+            <div class="field-row" style="justify-content: space-between; align-items: center;">
+              <div class="auth-banner-title" id="auth-title">Sign in to enable Quick Capture</div>
+              <button id="logout-btn" class="btn hidden" type="button">Sign out</button>
+            </div>
             <div class="field-row" id="unlock-row">
+              <input
+                id="email-input"
+                class="text-input"
+                type="email"
+                placeholder="Email (leave blank for legacy passcode)"
+                autocomplete="email"
+              />
               <input
                 id="passcode-input"
                 class="text-input"
                 type="password"
-                placeholder="Enter Owner Passcode to enable Quick Capture"
+                placeholder="Password / Passcode"
                 autocomplete="current-password"
               />
-              <button id="unlock-btn" class="btn btn-primary" type="button">Unlock</button>
+              <button id="unlock-btn" class="btn btn-primary" type="button">Sign in</button>
             </div>
           </div>
 

@@ -16,8 +16,10 @@ const els = {
   authSection: document.getElementById('auth-section'),
   authTitle: document.getElementById('auth-title'),
   unlockRow: document.getElementById('unlock-row'),
+  emailInput: document.getElementById('email-input'),
   passcodeInput: document.getElementById('passcode-input'),
   unlockBtn: document.getElementById('unlock-btn'),
+  logoutBtn: document.getElementById('logout-btn'),
   workspaceSelect: document.getElementById('workspace-select'),
   shortcutInput: document.getElementById('shortcut-input'),
   autoOpenCheckbox: document.getElementById('auto-open-checkbox'),
@@ -32,6 +34,7 @@ let currentConfig = {
   defaultWorkspaceId: null,
   quickCaptureShortcut: 'CommandOrControl+Shift+Space',
   autoOpenWorkbench: false,
+  lastLoginEmail: null,
 };
 
 function setFeedback(message, tone = '') {
@@ -87,15 +90,20 @@ async function refreshServerState(serverUrl, { allowAutoOpen = false } = {}) {
     const session = await invoke('get_auth_session', { serverUrl: normalized });
     if (session.authRequired && !session.authenticated) {
       els.authSection.classList.remove('hidden', 'unlocked');
-      els.authTitle.textContent = 'Owner authentication required for Quick Capture';
+      els.authTitle.textContent = 'Account sign-in required for Quick Capture';
       els.unlockRow.classList.remove('hidden');
-      setFeedback('Server is online. Unlock owner session for Quick Capture or open Workbench directly.');
+      els.logoutBtn?.classList.add('hidden');
+      setFeedback('Server is online. Sign in with your account for Quick Capture or open Workbench directly.');
     } else {
-      if (session.authRequired) {
+      if (session.authenticated && session.user) {
         els.authSection.classList.remove('hidden');
         els.authSection.classList.add('unlocked');
-        els.authTitle.textContent = `Owner session active${session.user?.displayName ? ` (${session.user.displayName})` : ''}`;
+        const label = session.user.displayName
+          ? `${session.user.displayName} (${session.user.email ?? ''})`
+          : session.user.email ?? 'Signed in';
+        els.authTitle.textContent = `Signed in as ${label}`;
         els.unlockRow.classList.add('hidden');
+        els.logoutBtn?.classList.remove('hidden');
       } else {
         els.authSection.classList.add('hidden');
       }
@@ -122,6 +130,7 @@ async function saveConfig() {
     defaultWorkspaceId: els.workspaceSelect.value || null,
     quickCaptureShortcut: els.shortcutInput.value.trim(),
     autoOpenWorkbench: els.autoOpenCheckbox.checked,
+    lastLoginEmail: els.emailInput?.value.trim() || currentConfig.lastLoginEmail || null,
   };
   currentConfig = await invoke('save_desktop_config', { config: nextConfig });
   els.serverUrl.value = currentConfig.serverUrl;
@@ -141,24 +150,39 @@ els.probeBtn.addEventListener('click', () => {
 });
 
 els.unlockBtn.addEventListener('click', async () => {
+  const email = els.emailInput?.value.trim() ?? '';
   const passcode = els.passcodeInput.value;
   if (!passcode) {
-    setFeedback('Please enter the owner passcode.', 'error');
+    setFeedback('Please enter your password or legacy owner passcode.', 'error');
     return;
   }
   els.unlockBtn.disabled = true;
   try {
-    await invoke('unlock_server', {
-      passcode,
-      serverUrl: normalizeServerUrl(els.serverUrl.value),
-    });
+    const serverUrl = normalizeServerUrl(els.serverUrl.value);
+    if (email) {
+      await invoke('login_server', { email, password: passcode, serverUrl });
+      currentConfig.lastLoginEmail = email;
+      await saveConfig().catch(() => {});
+    } else {
+      await invoke('unlock_server', { passcode, serverUrl });
+    }
     els.passcodeInput.value = '';
-    setFeedback('Owner session unlocked for desktop Quick Capture.', 'success');
+    setFeedback('Signed in for desktop Quick Capture.', 'success');
     await refreshServerState(els.serverUrl.value);
   } catch (err) {
     setFeedback(String(err), 'error');
   } finally {
     els.unlockBtn.disabled = false;
+  }
+});
+
+els.logoutBtn?.addEventListener('click', async () => {
+  try {
+    await invoke('logout_server', { serverUrl: normalizeServerUrl(els.serverUrl.value) });
+    setFeedback('Signed out from desktop Quick Capture.');
+    await refreshServerState(els.serverUrl.value);
+  } catch (err) {
+    setFeedback(String(err), 'error');
   }
 });
 
@@ -202,6 +226,9 @@ async function bootstrap() {
     els.serverUrl.value = currentConfig.serverUrl;
     els.shortcutInput.value = currentConfig.quickCaptureShortcut;
     els.autoOpenCheckbox.checked = Boolean(currentConfig.autoOpenWorkbench);
+    if (els.emailInput && currentConfig.lastLoginEmail) {
+      els.emailInput.value = currentConfig.lastLoginEmail;
+    }
     await refreshServerState(currentConfig.serverUrl, { allowAutoOpen: true });
   } catch (err) {
     setHealthBadge('offline', 'Init Error');
