@@ -53,10 +53,24 @@
 }
 
 .wb-sidebar-navigation {
+  flex: 1;
   min-height: 0;
   padding: 5px 8px 12px;
   overflow: auto;
   scrollbar-width: thin;
+}
+
+.wb-sidebar-footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.wb-row-danger:hover {
+  color: var(--wb-error);
 }
 
 .wb-sidebar-navigation .wb-row { margin-block: 1px; }
@@ -1311,10 +1325,46 @@
 .los-saved-board { min-height: 100%; }
 .los-saved-card { display: grid; width: 100%; gap: 5px; text-align: left; }
 
-.los-settings { display: grid; grid-template-columns: 215px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100%; min-height: 0; }
-.los-settings-nav { padding: 18px 10px; border-inline-end: 1px solid var(--border-subtle); min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.los-settings-nav .wb-row { margin-block-end: 2px; white-space: nowrap; }
-.los-settings-nav .is-active { background: var(--accent-soft); color: var(--accent); }
+.los-settings {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  background: var(--bg-app);
+  font-size: 13px;
+}
+.los-settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 12px 10px 18px;
+  border-inline-end: 1px solid var(--border-subtle);
+  background: var(--bg-sidebar);
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.los-settings-back {
+  min-height: 32px;
+  margin-bottom: 2px;
+}
+.los-settings-nav-group {
+  display: grid;
+  gap: 2px;
+}
+.los-settings-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 7px 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.los-settings-nav .wb-row { margin-block-end: 1px; white-space: nowrap; }
+.los-settings-nav .is-active { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
 .los-settings-scroll { overflow: auto; overscroll-behavior: contain; min-width: 0; min-height: 0; }
 .los-settings-page {
   max-width: 780px; margin-inline: auto; display: grid; align-content: start; gap: 14px;
@@ -1351,7 +1401,10 @@
 .los-command-code { padding: 8px; border-radius: 6px; background: var(--bg-surface-subtle); overflow-wrap: anywhere; }
 @media (max-width: 760px) {
   .los-settings { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .los-settings-nav { display: flex; gap: 3px; padding: 6px; border-inline-end: 0; border-bottom: 1px solid var(--border-subtle); }
+  .los-settings-nav { flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 4px; padding: 6px; border-inline-end: 0; border-bottom: 1px solid var(--border-subtle); }
+  .los-settings-nav-group { display: contents; }
+  .los-settings-group-header { display: none; }
+  .los-settings-back { margin-bottom: 0; width: auto; }
   .los-settings-nav .wb-row { flex: none; margin: 0; }
   .los-settings-page { padding-top: 15px; }
 }

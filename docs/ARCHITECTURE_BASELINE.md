@@ -17,7 +17,7 @@
 
 - **UUID v7 主键**：应用侧通过 `UuidV7IdentifierGenerator` 生成时间有序 UUID v7，实体标注 `@TableId(type = IdType.INPUT)` 并由 `LearningOsMetaObjectHandler` 自动填充 `id`、`createdAt`、`updatedAt`。
 - **树结构并发防环与乐观锁**：知识树采用邻接表 + PostgreSQL 递归 CTE 查询；节点移动等结构变更在事务内获取 `pg_advisory_xact_lock`（事务级锁，兼容连接池事务模式）防止并发成环；核心可变实体（Workspace、KnowledgeNode、Task）统一使用 `version` 乐观锁防并发覆盖。
-- **不可变迁移与安全 SQL**：Flyway 管理 `V001..V007` 迁移脚本，历史脚本 SHA-256 锁定不可篡改，严禁触碰 `auth.`/`storage.`/`realtime.` 等平台 schema；MyBatis Mapper 全面参数化绑定，零容忍 `${` 拼接。
+- **不可变迁移与安全 SQL**：Flyway 管理 `V001..V008` 迁移脚本，历史脚本 SHA-256 锁定不可篡改，严禁触碰 `auth.`/`storage.`/`realtime.` 等平台 schema；MyBatis Mapper 全面参数化绑定，零容忍 `${` 拼接。
 - **Supabase 双连接边界**：
   - Flyway 迁移走直连或 **Session Pooler（5432）**，以支持会话级锁与事务 DDL；
   - 应用运行时可走 **Transaction Pooler（6543）** 并启用 `prepareThreshold=0` 禁用服务端预处理语句缓存。
@@ -25,8 +25,11 @@
 
 ## 三、身份认证与外部集成安全边界
 
-- **生产口令会话（`prod`）**：启用 `OwnerSessionCurrentUserProvider`，通过 HMAC-SHA256 签名会话 Cookie（`HttpOnly`、`Secure`、`SameSite=Lax`、`Path=/api`）维护单人所有者会话；`/api/v1/auth/unlock` 按客户端 IP 实施内存滑动窗口限流；写请求强制校验可信 `Origin`/`Referer`。
-- **开发测试身份隔离（`dev` / `test`）**：`FixedTestCurrentUserProvider` 严格限定 `@Profile("(dev | test) & !prod")`，生产环境绝不装配。
+- **多用户 JWT + 可吊销 Refresh Session（`V008`）**：
+  - 使用标准 RFC 7519 `HS256` Access JWT（默认 15 分钟，`HttpOnly; SameSite=Lax; Path=/api` 与 `Authorization: Bearer` 双通道）与数据库持久化可吊销 Refresh Session（默认 30 天，`Path=/api/v1/auth`，库内仅存 SHA-256 摘要，支持 Rotation 轮换与重放攻击整链熔断）；
+  - 密码采用 `BCryptPasswordEncoder(10)` 哈希；每次验签 Access JWT 实时核验用户 `status == 'active'` 与 `token_version`，改密或管理员停用账号毫秒级失效，且同步阻断被停用用户的 MCP AI 令牌；
+  - 新用户注册采用邀请制（`user_invites` 原子扣减次数）并自动初始化独立个人学习空间；登录接口按 IP + 邮箱双维度滑动窗口限流（`429` + `Retry-After`）；写请求在 Cookie 模式下严格校验可信 `Origin`/`Referer`。
+- **开发测试身份隔离（`dev` / `test`）**：`FixedTestCurrentUserProvider` 严格限定 `@Profile("(dev | test) & !prod")`，生产环境绝不装配；`JwtCurrentUserProvider` 仅在非 `prod` 且未显式携带 JWT/登出标记时允许回退本地开发身份。
 - **REST 与 MCP 通道隔离**：`AiTokenRestRejectionFilter` 拒绝携带 `los_ai_` 令牌访问常规 REST 接口；MCP 端点拒绝浏览器会话 Cookie。
 - **外部集成加密与防 SSRF**：`integration` 模块使用 `INTEGRATION_ENCRYPTION_KEY` 派生密钥，以 `AES-256-GCM` + 随机 IV 将外部凭据（如 Notion Token）加密落库；出站 HTTP 客户端强制限定官方 API 域名并禁用自动重定向，杜绝 SSRF 与凭据泄露。
 

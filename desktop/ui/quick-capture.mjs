@@ -18,6 +18,7 @@ const els = {
   input: document.getElementById('capture-input'),
   previewBar: document.getElementById('preview-bar'),
   unlockBar: document.getElementById('qc-unlock-bar'),
+  email: document.getElementById('qc-email'),
   passcode: document.getElementById('qc-passcode'),
   unlockBtn: document.getElementById('qc-unlock-btn'),
   status: document.getElementById('qc-status'),
@@ -70,6 +71,9 @@ function renderPreview() {
 async function refreshContext() {
   try {
     const config = await invoke('get_desktop_config');
+    if (els.email && !els.email.value && config.lastLoginEmail) {
+      els.email.value = config.lastLoginEmail;
+    }
     const workspaces = await invoke('list_workspaces');
     els.unlockBar.classList.add('hidden');
 
@@ -137,11 +141,16 @@ async function submitCapture() {
 }
 
 async function unlockInline() {
+  const email = els.email?.value.trim() ?? '';
   const passcode = els.passcode.value;
   if (!passcode) return;
   els.unlockBtn.disabled = true;
   try {
-    await invoke('unlock_server', { passcode });
+    if (email) {
+      await invoke('login_server', { email, password: passcode });
+    } else {
+      await invoke('unlock_server', { passcode });
+    }
     els.passcode.value = '';
     els.unlockBar.classList.add('hidden');
     await refreshContext();

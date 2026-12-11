@@ -138,8 +138,8 @@ public class AiConnectionService {
             throw new UnauthorizedException("AI connection has expired");
         }
 
-        CurrentUser owner = userIdentityApi.findById(connection.getOwnerUserId())
-                .orElseThrow(() -> new UnauthorizedException("AI connection owner not found"));
+        CurrentUser owner = userIdentityApi.findActiveById(connection.getOwnerUserId())
+                .orElseThrow(() -> new UnauthorizedException("AI connection owner is inactive or not found"));
 
         List<UUID> workspaceIds = aiConnectionMapper.findWorkspaceIds(connection.getId());
         aiConnectionMapper.touchLastUsedAt(connection.getId(), now);

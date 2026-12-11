@@ -27,7 +27,7 @@ PR 检查运行前后端测试和镜像构建。合入 `main` 后，CI 发布两
 
 - HTTP 应返回 `301`，HTTPS 证书应匹配发布域名。
 - 未认证的 `GET /api/v1/workspaces` 应返回 `401`，`GET /api/v1/health` 应返回 `200` 且 `database` 为 `UP`。
-- 浏览器解锁后验证会话 Cookie 标志及原有学习空间、图谱、仪表盘和动态。在浏览器开发者工具中检查标志，避免复制 Cookie 值。
+- 浏览器通过邮箱与密码（或首次部署时的 `OWNER_EMAIL` + `OWNER_AUTH_PASSCODE` 初始管理员凭据）登录后，验证 `los_access_token`（`Path=/api`）与 `los_refresh_token`（`Path=/api/v1/auth`）两个 `HttpOnly` Cookie 标志，并核对原有学习空间、图谱、仪表盘、动态及“账号与安全 / 用户与邀请管理”页签。V008 迁移完成后，如使用 Supabase RLS，请重新执行 `deploy/supabase/00_init_roles_and_hardening.sql` 第 3 段为新表 `auth_refresh_sessions`、`user_invites` 启用 RLS 与角色权限。
 - 用 MCP 客户端确认无令牌的请求返回 `401`，用现有授权令牌完成初始化并调用 `tools/list`，核对 19 项工具。令牌仅保留在本机受保护的客户端配置。
 
 首次发布失败时，脚本会移除本次创建的 Learning OS 容器。上线后至少有两个不同的健康版本才可完成真实的一键回退验收。

@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, provide, ref, useId, watch } from 'vue'
-import { Box, ChevronDown, ChevronRight, Copy, Layers, Link2, MoreHorizontal, PanelLeft, Plus, Search, SquarePen, X } from 'lucide-vue-next'
+import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue'
+import { Box, ChevronDown, ChevronRight, Copy, Layers, Link2, PanelLeft, Plus, Search, SquarePen } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import { normalizeApiError } from '@/api/client'
-import { useHealthQuery, useInboxQuery, useKnowledgeTreeQuery, useTaskDetailQuery, useViewsQuery, useWorkspacesQuery } from '@/api/queries'
+import { useInboxQuery, useKnowledgeTreeQuery, useTaskDetailQuery, useViewsQuery, useWorkspacesQuery } from '@/api/queries'
 import { useHotkeys } from '@/composables/useHotkeys'
 import { useWorkspaceRealtime } from '@/composables/useWorkspaceRealtime'
-import OwnerLockButton from '@/modules/auth/OwnerLockButton.vue'
+import SidebarAccountFooter from '@/modules/auth/SidebarAccountFooter.vue'
 import QuickCapture from '@/modules/inbox/QuickCapture.vue'
 import KnowledgeTreePanel from '@/modules/tree/KnowledgeTreePanel.vue'
 import { flattenKnowledgeTree, type FlatTreeOption } from '@/modules/tree/treeUtils'
@@ -25,7 +25,6 @@ const route = useRoute()
 const router = useRouter()
 const theme = themeOptions
 const workspaces = useWorkspacesQuery()
-const health = useHealthQuery()
 const workspaceList = computed(() => workspaces.data.value ?? [])
 const activeWorkspace = computed(() => workspaceList.value.find((space) => space.id === store.activeWorkspaceId) ?? null)
 const workspaceId = computed(() => activeWorkspace.value?.id ?? null)
@@ -41,8 +40,6 @@ const count = computed(() => inbox.data.value?.length ?? 0)
 const switcher = ref<InstanceType<typeof WorkspaceSwitcher> | null>(null)
 provide(openWorkspaceCreateKey, () => switcher.value?.openCreate())
 const createViewOpen = ref(false)
-const moreId = useId()
-const moreMenu = ref<HTMLElement>()
 const treePanel = ref<InstanceType<typeof KnowledgeTreePanel> | null>(null)
 const workspaceOpen = ref(true)
 const viewsOpen = ref(true)
@@ -88,7 +85,6 @@ function handleSettingsKey(event: KeyboardEvent) {
     !(event.metaKey || event.ctrlKey) || event.key !== ',') return
   event.preventDefault()
   overlay.value = null
-  moreMenu.value?.hidePopover()
   void router.push('/settings')
 }
 onMounted(() => {
@@ -120,16 +116,6 @@ function resizeSidebar(event: PointerEvent) {
     store.setSidebarWidth(store.sidebarWidth)
   }, { once: true })
 }
-
-const backendStatus = computed(() => {
-  if (health.isPending.value) return '检测中…'
-  if (health.isError.value) {
-    return normalizeApiError(health.error.value).status === 503 ? '服务降级' : '未连接'
-  }
-  return health.data.value?.status?.toLowerCase() === 'up' ? '正常' : '异常'
-})
-
-store.initThemeSync()
 
 watch(workspaceList, (list) => {
   if (!workspaces.isSuccess.value) return
@@ -197,7 +183,7 @@ useHotkeys({
   <div class="workbench" :class="{ 'sidebar-collapsed': store.sidebarCollapsed, 'los-shell-task-active': task }" :style="{ '--los-sidebar-width': store.sidebarWidth + 'px' }">
     <aside class="wb-sidebar" :inert="store.sidebarCollapsed" aria-label="工作台侧栏">
       <div class="wb-sidebar-header">
-        <WorkspaceSwitcher ref="switcher" :workspaces="workspaceList" :active-workspace="activeWorkspace" :health="backendStatus" @switch="switchWorkspace" />
+        <WorkspaceSwitcher ref="switcher" :workspaces="workspaceList" :active-workspace="activeWorkspace" @switch="switchWorkspace" />
         <button class="wb-icon" type="button" aria-label="搜索命令" aria-keyshortcuts="Meta+K Control+K" title="搜索命令（⌘K / Ctrl+K）" @click="overlay = 'commands'">
           <Search class="size-4" />
         </button>
@@ -243,21 +229,17 @@ useHotkeys({
                 <button class="wb-button ml-5" type="button" @click="views.refetch()">重试加载视图</button>
               </li>
             </ul>
-            <button type="button" class="wb-row w-full" :popovertarget="moreId">
-              <MoreHorizontal class="size-4" /> 更多
-            </button>
-            <div :id="moreId" ref="moreMenu" class="wb-popover" popover>
-              <RouterLink v-for="item in [workspaceNavigation.trash, workspaceNavigation.settings]" :key="item.name"
-                class="wb-row" :to="item.to" @click="moreMenu?.hidePopover()">
-                <component :is="item.icon" class="size-4" /> {{ item.label }}
-              </RouterLink>
-            </div>
+            <RouterLink class="wb-row" :to="workspaceNavigation.trash.to">
+              <component :is="workspaceNavigation.trash.icon" class="size-4" /> {{ workspaceNavigation.trash.label }}
+            </RouterLink>
           </template>
         </section>
 
-        <OwnerLockButton variant="sidebar" />
         <KnowledgeTreePanel v-if="workspaceId" :key="workspaceId" ref="treePanel" :workspace-id="workspaceId" />
       </nav>
+
+      <SidebarAccountFooter />
+
       <div v-if="!store.sidebarCollapsed" class="los-sidebar-resize" role="separator" tabindex="0"
         aria-label="调整侧栏宽度" aria-orientation="vertical" :aria-valuenow="store.sidebarWidth" :aria-valuemin="210" :aria-valuemax="340"
         @pointerdown.prevent="resizeSidebar" @keydown.left.prevent="store.setSidebarWidth(store.sidebarWidth - 10)"
@@ -319,7 +301,7 @@ useHotkeys({
       </header>
 
       <main class="wb-stage">
-        <RouterView v-if="benchmark || workspaceId || route.name === 'settings' || route.name === 'ai-connections'" :key="benchmark ? 'benchmark' : workspaceId ?? ''" />
+        <RouterView v-if="benchmark || workspaceId" :key="benchmark ? 'benchmark' : workspaceId ?? ''" />
         <div v-else class="wb-empty">
           <p v-if="workspaces.isPending.value" role="status">正在加载学习空间…</p>
           <template v-else-if="workspaces.isError.value">
@@ -338,12 +320,5 @@ useHotkeys({
     <CreateSavedView v-if="workspaceId" :key="workspaceId" v-model="createViewOpen" :workspace-id="workspaceId" :nodes="flatNodes" />
     <CommandPalette :open="overlay === 'commands'" :commands="commands" @close="overlay = null" />
     <QuickCapture v-if="workspaceId" :key="workspaceId" :open="overlay === 'capture'" :workspace-id="workspaceId" :nodes="flatNodes" :initial-node-id="captureNodeId" @close="overlay = null" />
-
-    <div class="wb-toasts" aria-live="polite">
-      <div v-for="toast in store.toasts" :key="toast.id" class="wb-toast" :class="{ 'wb-error': toast.kind === 'error' }">
-        <span>{{ toast.message }}</span>
-        <button type="button" class="wb-icon" aria-label="关闭通知" @click="store.dismissToast(toast.id)"><X class="size-4" /></button>
-      </div>
-    </div>
   </div>
 </template>

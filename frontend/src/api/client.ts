@@ -1,4 +1,4 @@
-import axios from 'axios'
+import axios, { type InternalAxiosRequestConfig } from 'axios'
 
 export const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? '',
@@ -9,13 +9,62 @@ export const apiClient = axios.create({
   },
 })
 
+const AUTH_NO_REFRESH_PATHS = new Set([
+  '/api/v1/auth/login',
+  '/api/v1/auth/register',
+  '/api/v1/auth/refresh',
+  '/api/v1/auth/unlock',
+  '/api/v1/auth/session',
+  '/api/v1/auth/logout',
+])
+
+type RetryableRequestConfig = InternalAxiosRequestConfig & {
+  _retriedAfterRefresh?: boolean
+}
+
+let refreshInFlight: Promise<boolean> | null = null
+
+async function runSingleFlightRefresh(): Promise<boolean> {
+  if (refreshInFlight) {
+    return refreshInFlight
+  }
+  refreshInFlight = apiClient
+    .post('/api/v1/auth/refresh')
+    .then(() => true)
+    .catch(() => false)
+    .finally(() => {
+      refreshInFlight = null
+    })
+  return refreshInFlight
+}
+
 export function watchUnauthorizedRequests(onUnauthorized: () => void): () => void {
   // Axios snapshots its interceptors when a request starts. Ignore responses from
   // requests still in flight after their originating session has been locked.
   let active = true
-  const interceptor = apiClient.interceptors.response.use(undefined, (error: unknown) => {
-    if (active && axios.isAxiosError(error) && error.response?.status === 401 &&
-        error.config?.url !== '/api/v1/auth/unlock') {
+  const interceptor = apiClient.interceptors.response.use(undefined, async (error: unknown) => {
+    if (!active || !axios.isAxiosError(error) || error.response?.status !== 401) {
+      return Promise.reject(error)
+    }
+
+    const config = error.config as RetryableRequestConfig | undefined
+    const url = config?.url ?? ''
+    if (AUTH_NO_REFRESH_PATHS.has(url)) {
+      return Promise.reject(error)
+    }
+
+    if (config && !config._retriedAfterRefresh) {
+      const refreshed = await runSingleFlightRefresh()
+      if (!active) {
+        return Promise.reject(error)
+      }
+      if (refreshed) {
+        config._retriedAfterRefresh = true
+        return apiClient.request(config)
+      }
+    }
+
+    if (active) {
       onUnauthorized()
     }
     return Promise.reject(error)
@@ -30,6 +79,7 @@ export interface NormalizedApiError {
   status: number | null
   message: string
   detail?: string
+  retryAfterSeconds?: number
   isConflict: boolean
   isCycleError: boolean
   isNetworkError: boolean
@@ -39,6 +89,10 @@ export function normalizeApiError(error: unknown): NormalizedApiError {
   if (axios.isAxiosError(error)) {
     const status = error.response?.status ?? null
     const data = error.response?.data as Record<string, unknown> | undefined
+    const retryHeader = error.response?.headers?.['retry-after']
+    const parsedRetry = typeof retryHeader === 'string' ? Number.parseInt(retryHeader, 10) : Number.NaN
+    const retryAfterSeconds = Number.isFinite(parsedRetry) && parsedRetry > 0 ? parsedRetry : undefined
+
     const rawDetail =
       (typeof data?.detail === 'string' && data.detail) ||
       (typeof data?.message === 'string' && data.message) ||
@@ -67,6 +121,7 @@ export function normalizeApiError(error: unknown): NormalizedApiError {
       status,
       message: friendlyMessage,
       detail: rawDetail,
+      retryAfterSeconds,
       isConflict: status === 409,
       isCycleError,
       isNetworkError: !error.response,

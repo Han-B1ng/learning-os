@@ -1,7 +1,8 @@
 use crate::config::normalize_server_url;
 use crate::parser::KnowledgeNodeSummary;
-use reqwest::Client;
+use reqwest::{Client, RequestBuilder};
 use serde::{Deserialize, Serialize};
+use std::sync::Mutex;
 use std::time::Duration;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -20,6 +21,7 @@ pub struct SessionUser {
     pub id: Option<String>,
     pub email: Option<String>,
     pub display_name: Option<String>,
+    pub system_role: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -27,7 +29,23 @@ pub struct SessionUser {
 pub struct SessionState {
     pub authenticated: bool,
     pub auth_required: bool,
+    pub registration_mode: Option<String>,
+    pub current_session_id: Option<String>,
     pub user: Option<SessionUser>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AuthTokenResponse {
+    session: SessionState,
+    access_token: String,
+    refresh_token: String,
+}
+
+#[derive(Debug, Clone)]
+struct AuthTokens {
+    access_token: String,
+    refresh_token: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -98,6 +116,7 @@ struct ApiErrorBody {
 
 pub struct LearningOsClient {
     http: Client,
+    tokens: Mutex<Option<AuthTokens>>,
 }
 
 impl LearningOsClient {
@@ -106,11 +125,73 @@ impl LearningOsClient {
             .cookie_store(true)
             .connect_timeout(Duration::from_secs(5))
             .timeout(Duration::from_secs(12))
-            .user_agent("LearningOS-Desktop/0.1.0")
+            .user_agent("LearningOS-Desktop/0.2.0")
             .build()
             .map_err(|err| format!("Failed to initialize HTTP client: {}", err))?;
 
-        Ok(Self { http })
+        Ok(Self {
+            http,
+            tokens: Mutex::new(None),
+        })
+    }
+
+    fn current_access_token(&self) -> Option<String> {
+        self.tokens
+            .lock()
+            .ok()
+            .and_then(|g| g.as_ref().map(|t| t.access_token.clone()))
+    }
+
+    fn current_refresh_token(&self) -> Option<String> {
+        self.tokens
+            .lock()
+            .ok()
+            .and_then(|g| g.as_ref().map(|t| t.refresh_token.clone()))
+    }
+
+    fn store_tokens(&self, access_token: String, refresh_token: String) {
+        if let Ok(mut guard) = self.tokens.lock() {
+            *guard = Some(AuthTokens {
+                access_token,
+                refresh_token,
+            });
+        }
+    }
+
+    fn clear_tokens(&self) {
+        if let Ok(mut guard) = self.tokens.lock() {
+            *guard = None;
+        }
+    }
+
+    fn with_auth(&self, builder: RequestBuilder, origin: &str) -> RequestBuilder {
+        let builder = builder.header("Origin", origin);
+        if let Some(token) = self.current_access_token() {
+            builder.bearer_auth(token)
+        } else {
+            builder
+        }
+    }
+
+    pub async fn try_refresh_tokens(&self, base: &str) -> bool {
+        let refresh_token = self.current_refresh_token();
+        let endpoint = format!("{}/api/v1/auth/refresh", base);
+        let mut req = self.http.post(&endpoint).header("Origin", base);
+        if let Some(rt) = refresh_token {
+            req = req.json(&serde_json::json!({ "refreshToken": rt }));
+        }
+        let Ok(resp) = req.send().await else {
+            return false;
+        };
+        if !resp.status().is_success() {
+            self.clear_tokens();
+            return false;
+        }
+        if let Ok(body) = resp.json::<AuthTokenResponse>().await {
+            self.store_tokens(body.access_token, body.refresh_token);
+            return true;
+        }
+        false
     }
 
     pub async fn probe_health(&self, server_url: &str) -> Result<HealthStatus, String> {
@@ -157,8 +238,7 @@ impl LearningOsClient {
         let base = normalize_server_url(server_url)?;
         let endpoint = format!("{}/api/v1/auth/session", base);
         let resp = self
-            .http
-            .get(&endpoint)
+            .with_auth(self.http.get(&endpoint), &base)
             .send()
             .await
             .map_err(|err| format!("Failed to reach session endpoint: {}", err))?;
@@ -172,6 +252,46 @@ impl LearningOsClient {
             .map_err(|err| format!("Invalid session response: {}", err))
     }
 
+    pub async fn login_account(
+        &self,
+        server_url: &str,
+        email: &str,
+        password: &str,
+    ) -> Result<SessionState, String> {
+        let base = normalize_server_url(server_url)?;
+        let endpoint = format!("{}/api/v1/auth/login", base);
+        let resp = self
+            .http
+            .post(&endpoint)
+            .header("Origin", &base)
+            .json(&serde_json::json!({
+                "email": email.trim(),
+                "password": password,
+                "deviceLabel": "Learning OS Desktop"
+            }))
+            .send()
+            .await
+            .map_err(|err| format!("Failed to contact login endpoint: {}", err))?;
+
+        if !resp.status().is_success() {
+            let status = resp.status().as_u16();
+            let detail = resp
+                .json::<ApiErrorBody>()
+                .await
+                .ok()
+                .and_then(|e| e.message.or(e.code))
+                .unwrap_or_else(|| format!("HTTP {}", status));
+            return Err(format!("Login failed: {}", detail));
+        }
+
+        let body = resp
+            .json::<AuthTokenResponse>()
+            .await
+            .map_err(|err| format!("Invalid login response: {}", err))?;
+        self.store_tokens(body.access_token, body.refresh_token);
+        Ok(body.session)
+    }
+
     pub async fn unlock_owner(
         &self,
         server_url: &str,
@@ -182,6 +302,7 @@ impl LearningOsClient {
         let resp = self
             .http
             .post(&endpoint)
+            .header("Origin", &base)
             .json(&serde_json::json!({ "passcode": passcode }))
             .send()
             .await
@@ -198,8 +319,15 @@ impl LearningOsClient {
             return Err(format!("Unlock failed: {}", detail));
         }
 
-        resp.json::<SessionState>()
+        let raw = resp
+            .text()
             .await
+            .map_err(|err| format!("Invalid unlock response: {}", err))?;
+        if let Ok(token_resp) = serde_json::from_str::<AuthTokenResponse>(&raw) {
+            self.store_tokens(token_resp.access_token, token_resp.refresh_token);
+            return Ok(token_resp.session);
+        }
+        serde_json::from_str::<SessionState>(&raw)
             .map_err(|err| format!("Invalid unlock response: {}", err))
     }
 
@@ -207,11 +335,11 @@ impl LearningOsClient {
         let base = normalize_server_url(server_url)?;
         let endpoint = format!("{}/api/v1/auth/logout", base);
         let resp = self
-            .http
-            .post(&endpoint)
+            .with_auth(self.http.post(&endpoint), &base)
             .send()
             .await
             .map_err(|err| format!("Failed to reach logout endpoint: {}", err))?;
+        self.clear_tokens();
 
         if !resp.status().is_success() {
             return Err(format!("Logout failed (HTTP {})", resp.status().as_u16()));
@@ -222,12 +350,19 @@ impl LearningOsClient {
     pub async fn list_workspaces(&self, server_url: &str) -> Result<Vec<WorkspaceSummary>, String> {
         let base = normalize_server_url(server_url)?;
         let endpoint = format!("{}/api/v1/workspaces", base);
-        let resp = self
-            .http
-            .get(&endpoint)
+        let mut resp = self
+            .with_auth(self.http.get(&endpoint), &base)
             .send()
             .await
             .map_err(|err| format!("Failed to fetch workspaces: {}", err))?;
+
+        if resp.status().as_u16() == 401 && self.try_refresh_tokens(&base).await {
+            resp = self
+                .with_auth(self.http.get(&endpoint), &base)
+                .send()
+                .await
+                .map_err(|err| format!("Failed to fetch workspaces: {}", err))?;
+        }
 
         if resp.status().as_u16() == 401 {
             return Err("UNAUTHORIZED".to_string());
@@ -251,12 +386,19 @@ impl LearningOsClient {
     ) -> Result<Vec<KnowledgeNodeSummary>, String> {
         let base = normalize_server_url(server_url)?;
         let endpoint = format!("{}/api/v1/workspaces/{}/tree", base, workspace_id);
-        let resp = self
-            .http
-            .get(&endpoint)
+        let mut resp = self
+            .with_auth(self.http.get(&endpoint), &base)
             .send()
             .await
             .map_err(|err| format!("Failed to fetch knowledge tree: {}", err))?;
+
+        if resp.status().as_u16() == 401 && self.try_refresh_tokens(&base).await {
+            resp = self
+                .with_auth(self.http.get(&endpoint), &base)
+                .send()
+                .await
+                .map_err(|err| format!("Failed to fetch knowledge tree: {}", err))?;
+        }
 
         if resp.status().as_u16() == 401 {
             return Err("UNAUTHORIZED".to_string());
@@ -294,13 +436,21 @@ impl LearningOsClient {
             priority,
         };
 
-        let resp = self
-            .http
-            .post(&endpoint)
+        let mut resp = self
+            .with_auth(self.http.post(&endpoint), &base)
             .json(&payload)
             .send()
             .await
             .map_err(|err| format!("Failed to capture task to Inbox: {}", err))?;
+
+        if resp.status().as_u16() == 401 && self.try_refresh_tokens(&base).await {
+            resp = self
+                .with_auth(self.http.post(&endpoint), &base)
+                .json(&payload)
+                .send()
+                .await
+                .map_err(|err| format!("Failed to capture task to Inbox: {}", err))?;
+        }
 
         if resp.status().as_u16() == 401 {
             return Err("UNAUTHORIZED".to_string());

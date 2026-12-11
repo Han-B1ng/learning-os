@@ -1,6 +1,6 @@
 package com.learningos.common.identity;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
@@ -14,7 +14,7 @@ import java.util.Optional;
  */
 @Component
 @Profile("(dev | test) & !prod")
-@ConditionalOnProperty(prefix = "learningos.dev-identity", name = "enabled", havingValue = "true")
+@ConditionalOnExpression("${learningos.dev-identity.enabled:false} and !${learningos.auth.jwt-provider-enabled:false}")
 @EnableConfigurationProperties(FixedTestIdentityProperties.class)
 public class FixedTestCurrentUserProvider implements CurrentUserProvider {
 

@@ -1,6 +1,36 @@
 {
   "components" : {
     "schemas" : {
+      "ActiveSessionView" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "current" : {
+            "type" : "boolean"
+          },
+          "deviceLabel" : {
+            "type" : "string"
+          },
+          "expiresAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "ipSummary" : {
+            "type" : "string"
+          },
+          "lastActiveAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "ActivityLogResponse" : {
         "description" : "Activity log entry",
         "properties" : {
@@ -77,6 +107,35 @@
           }
         },
         "required" : [ "blockerTaskId" ],
+        "type" : "object"
+      },
+      "AdminUserView" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "displayName" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "lastLoginAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "systemRole" : {
+            "type" : "string"
+          }
+        },
         "type" : "object"
       },
       "AiConnectionResponse" : {
@@ -157,6 +216,24 @@
         "required" : [ "taskIds" ],
         "type" : "object"
       },
+      "AuthTokenResponse" : {
+        "properties" : {
+          "accessToken" : {
+            "type" : "string"
+          },
+          "expiresAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "refreshToken" : {
+            "type" : "string"
+          },
+          "session" : {
+            "$ref" : "#/components/schemas/SessionState"
+          }
+        },
+        "type" : "object"
+      },
       "BacklinkNodeItem" : {
         "description" : "A knowledge node referencing or mentioning the target node",
         "properties" : {
@@ -211,6 +288,32 @@
           },
           "title" : {
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ChangePasswordRequest" : {
+        "properties" : {
+          "currentPassword" : {
+            "type" : "string"
+          },
+          "newPassword" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ChangePasswordResponse" : {
+        "properties" : {
+          "accessToken" : {
+            "type" : "string"
+          },
+          "expiresAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "session" : {
+            "$ref" : "#/components/schemas/SessionState"
           }
         },
         "type" : "object"
@@ -379,6 +482,22 @@
           }
         },
         "required" : [ "title" ],
+        "type" : "object"
+      },
+      "CreateInviteRequest" : {
+        "properties" : {
+          "expiresInHours" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "maxUses" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "note" : {
+            "type" : "string"
+          }
+        },
         "type" : "object"
       },
       "CreateKnowledgeLinkRequest" : {
@@ -696,6 +815,9 @@
           "id" : {
             "format" : "uuid",
             "type" : "string"
+          },
+          "systemRole" : {
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -956,6 +1078,54 @@
           "workspaceId" : {
             "format" : "uuid",
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "InviteView" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "createdByEmail" : {
+            "type" : "string"
+          },
+          "createdByName" : {
+            "type" : "string"
+          },
+          "expiresAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "maxUses" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "remainingUses" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "revokedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "usedCount" : {
+            "format" : "int32",
+            "type" : "integer"
           }
         },
         "type" : "object"
@@ -1287,6 +1457,20 @@
         },
         "type" : "object"
       },
+      "LoginRequest" : {
+        "properties" : {
+          "deviceLabel" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "password" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "MoveKnowledgeNodeRequest" : {
         "description" : "Request payload for moving a knowledge node subtree to a new parent or top level",
         "properties" : {
@@ -1549,6 +1733,34 @@
         },
         "type" : "object"
       },
+      "RefreshRequest" : {
+        "properties" : {
+          "refreshToken" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "RegisterRequest" : {
+        "properties" : {
+          "deviceLabel" : {
+            "type" : "string"
+          },
+          "displayName" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "inviteCode" : {
+            "type" : "string"
+          },
+          "password" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "RestoreKnowledgeNodeRequest" : {
         "description" : "Request payload for restoring a trashed knowledge node subtree",
         "properties" : {
@@ -1641,6 +1853,15 @@
         },
         "type" : "object"
       },
+      "RevokeOthersResponse" : {
+        "properties" : {
+          "revokedCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "RolloverCycleRequest" : {
         "properties" : {
           "markSourceCompleted" : {
@@ -1701,6 +1922,13 @@
           },
           "authenticated" : {
             "type" : "boolean"
+          },
+          "currentSessionId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "registrationMode" : {
+            "type" : "string"
           },
           "user" : {
             "$ref" : "#/components/schemas/CurrentUser"
@@ -2183,6 +2411,14 @@
         },
         "type" : "object"
       },
+      "UpdateProfileRequest" : {
+        "properties" : {
+          "displayName" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "UpdateSavedViewRequest" : {
         "description" : "Request payload for updating a custom saved view",
         "properties" : {
@@ -2271,6 +2507,14 @@
           }
         },
         "required" : [ "version" ],
+        "type" : "object"
+      },
+      "UpdateUserStatusRequest" : {
+        "properties" : {
+          "status" : {
+            "type" : "string"
+          }
+        },
         "type" : "object"
       },
       "UpdateWorkflowStatusRequest" : {
@@ -2570,6 +2814,131 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
+    "/api/v1/admin/invites" : {
+      "get" : {
+        "operationId" : "listInvites",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/InviteView"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-auth-controller" ]
+      },
+      "post" : {
+        "operationId" : "createInvite",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateInviteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InviteView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-auth-controller" ]
+      }
+    },
+    "/api/v1/admin/invites/{inviteId}" : {
+      "delete" : {
+        "operationId" : "revokeInvite",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "inviteId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-auth-controller" ]
+      }
+    },
+    "/api/v1/admin/users" : {
+      "get" : {
+        "operationId" : "listUsers",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/AdminUserView"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-auth-controller" ]
+      }
+    },
+    "/api/v1/admin/users/{userId}" : {
+      "patch" : {
+        "operationId" : "updateUserStatus",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateUserStatusRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminUserView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-auth-controller" ]
+      }
+    },
     "/api/v1/ai-connections" : {
       "get" : {
         "operationId" : "listConnections",
@@ -2647,11 +3016,150 @@
         "tags" : [ "AI Connections" ]
       }
     },
+    "/api/v1/auth/change-password" : {
+      "post" : {
+        "operationId" : "changePassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ChangePasswordResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-session-controller" ]
+      }
+    },
+    "/api/v1/auth/login" : {
+      "post" : {
+        "operationId" : "login",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-session-controller" ]
+      }
+    },
     "/api/v1/auth/logout" : {
       "post" : {
         "operationId" : "logout",
         "responses" : {
           "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-session-controller" ]
+      }
+    },
+    "/api/v1/auth/profile" : {
+      "patch" : {
+        "operationId" : "updateProfile",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateProfileRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CurrentUser"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-session-controller" ]
+      }
+    },
+    "/api/v1/auth/refresh" : {
+      "post" : {
+        "operationId" : "refresh",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RefreshRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuthTokenResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-session-controller" ]
+      }
+    },
+    "/api/v1/auth/register" : {
+      "post" : {
+        "operationId" : "register",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuthTokenResponse"
+                }
+              }
+            },
             "description" : "OK"
           }
         },
@@ -2670,6 +3178,65 @@
                 }
               }
             },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-session-controller" ]
+      }
+    },
+    "/api/v1/auth/sessions" : {
+      "get" : {
+        "operationId" : "listSessions",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/ActiveSessionView"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-session-controller" ]
+      }
+    },
+    "/api/v1/auth/sessions/revoke-others" : {
+      "post" : {
+        "operationId" : "revokeOtherSessions",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RevokeOthersResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-session-controller" ]
+      }
+    },
+    "/api/v1/auth/sessions/{sessionId}" : {
+      "delete" : {
+        "operationId" : "revokeSession",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "sessionId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
             "description" : "OK"
           }
         },

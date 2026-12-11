@@ -34,7 +34,7 @@ class SchemaMigrationAndConstraintsIntegrationTest extends AbstractPostgresInteg
     @Test
     void flywayAppliesAllMigrationsCleanlyOnEmptyDatabase() {
         MigrationInfo[] applied = flyway.info().applied();
-        assertThat(applied).hasSize(7);
+        assertThat(applied).hasSize(8);
         assertThat(applied[0].getVersion().getVersion()).isEqualTo("001");
         assertThat(applied[0].getState().isApplied()).isTrue();
         assertThat(applied[1].getVersion().getVersion()).isEqualTo("002");
@@ -49,6 +49,8 @@ class SchemaMigrationAndConstraintsIntegrationTest extends AbstractPostgresInteg
         assertThat(applied[5].getState().isApplied()).isTrue();
         assertThat(applied[6].getVersion().getVersion()).isEqualTo("007");
         assertThat(applied[6].getState().isApplied()).isTrue();
+        assertThat(applied[7].getVersion().getVersion()).isEqualTo("008");
+        assertThat(applied[7].getState().isApplied()).isTrue();
 
         List<String> tables = jdbcTemplate.queryForList(
                 """
@@ -80,6 +82,8 @@ class SchemaMigrationAndConstraintsIntegrationTest extends AbstractPostgresInteg
                 "milestone_tasks",
                 "review_records",
                 "workspace_integrations",
+                "auth_refresh_sessions",
+                "user_invites",
                 "flyway_schema_history"
         );
     }
@@ -159,6 +163,72 @@ class SchemaMigrationAndConstraintsIntegrationTest extends AbstractPostgresInteg
                 idGenerator.generateUuid(), wsB
         )).isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("ck_workspace_integrations_provider");
+    }
+
+    @Test
+    void v008MultiUserAuthSessionsAndInvitesConstraintsHold() {
+        UUID userA = idGenerator.generateUuid();
+        jdbcTemplate.update(
+                "INSERT INTO users (id, email, display_name, system_role, status, token_version) VALUES (?, ?, ?, 'admin', 'active', 0)",
+                userA, "CaseCheck@LearningOS.Local", "Case Check"
+        );
+
+        // Case-insensitive unique email index
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "INSERT INTO users (id, email, display_name) VALUES (?, ?, ?)",
+                idGenerator.generateUuid(), "casecheck@learningos.local", "Dup Email"
+        )).isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("uq_users_email_lower");
+
+        // Invalid system_role rejected
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "INSERT INTO users (id, email, display_name, system_role) VALUES (?, ?, ?, 'superadmin')",
+                idGenerator.generateUuid(), "badrole@learningos.local", "Bad Role"
+        )).isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_users_system_role");
+
+        // Invalid status rejected
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "INSERT INTO users (id, email, display_name, status) VALUES (?, ?, ?, 'banned')",
+                idGenerator.generateUuid(), "badstatus@learningos.local", "Bad Status"
+        )).isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_users_status");
+
+        // Duplicate refresh token SHA-256 rejected
+        UUID familyId = idGenerator.generateUuid();
+        String hash = "a".repeat(64);
+        jdbcTemplate.update(
+                """
+                INSERT INTO auth_refresh_sessions (id, user_id, token_family_id, token_sha256, expires_at)
+                VALUES (?, ?, ?, ?, NOW() + INTERVAL '30 days')
+                """,
+                idGenerator.generateUuid(), userA, familyId, hash
+        );
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                """
+                INSERT INTO auth_refresh_sessions (id, user_id, token_family_id, token_sha256, expires_at)
+                VALUES (?, ?, ?, ?, NOW() + INTERVAL '30 days')
+                """,
+                idGenerator.generateUuid(), userA, familyId, hash
+        )).isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("uq_auth_refresh_sessions_token_sha256");
+
+        // Invite code uniqueness and used_count <= max_uses check
+        jdbcTemplate.update(
+                "INSERT INTO user_invites (id, code, created_by, max_uses, used_count) VALUES (?, 'LOS-TEST-0001-0001', ?, 1, 0)",
+                idGenerator.generateUuid(), userA
+        );
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "INSERT INTO user_invites (id, code, created_by, max_uses, used_count) VALUES (?, 'LOS-TEST-0001-0001', ?, 1, 0)",
+                idGenerator.generateUuid(), userA
+        )).isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("uq_user_invites_code");
+
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "INSERT INTO user_invites (id, code, created_by, max_uses, used_count) VALUES (?, 'LOS-TEST-0002-0002', ?, 1, 2)",
+                idGenerator.generateUuid(), userA
+        )).isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_user_invites_used_count");
     }
 
     @Test

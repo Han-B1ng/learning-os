@@ -13,6 +13,8 @@ pub struct DesktopConfig {
     pub default_workspace_id: Option<String>,
     pub quick_capture_shortcut: String,
     pub auto_open_workbench: bool,
+    #[serde(default)]
+    pub last_login_email: Option<String>,
 }
 
 impl Default for DesktopConfig {
@@ -22,6 +24,7 @@ impl Default for DesktopConfig {
             default_workspace_id: None,
             quick_capture_shortcut: DEFAULT_QUICK_CAPTURE_SHORTCUT.to_string(),
             auto_open_workbench: false,
+            last_login_email: None,
         }
     }
 }
@@ -85,6 +88,10 @@ pub fn sanitize_config(mut config: DesktopConfig) -> Result<DesktopConfig, Strin
     config.quick_capture_shortcut = normalize_shortcut(&config.quick_capture_shortcut)?;
     config.default_workspace_id = config
         .default_workspace_id
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty());
+    config.last_login_email = config
+        .last_login_email
         .map(|v| v.trim().to_string())
         .filter(|v| !v.is_empty());
     Ok(config)
@@ -154,6 +161,7 @@ mod tests {
             default_workspace_id: Some("  ws-123  ".to_string()),
             quick_capture_shortcut: "CommandOrControl+Shift+Space".to_string(),
             auto_open_workbench: true,
+            last_login_email: Some("  user@example.com ".to_string()),
         })
         .unwrap();
 

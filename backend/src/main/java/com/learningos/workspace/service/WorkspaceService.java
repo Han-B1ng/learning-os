@@ -155,6 +155,31 @@ public class WorkspaceService implements WorkspaceAccessApi {
         return new AllocatedTaskNumber(row.getIssuePrefix(), row.getTaskNumber());
     }
 
+    @Override
+    @Transactional
+    public UUID createDefaultPersonalWorkspace(UUID ownerUserId) {
+        WorkspaceEntity entity = new WorkspaceEntity();
+        entity.setOwnerUserId(ownerUserId);
+        entity.setName("个人学习空间");
+        entity.setIcon("book");
+        entity.setIssuePrefix("LOS");
+        entity.setNextTaskNumber(1L);
+        entity.setVersion(0L);
+        workspaceMapper.insert(entity);
+
+        workflowStatusApi.seedDefaultStatuses(entity.getId());
+        taskTemplateApi.seedDefaultTemplates(entity.getId());
+        activityLogApi.recordUserRestActivity(
+                entity.getId(),
+                ownerUserId,
+                "workspace.created",
+                "workspace",
+                entity.getId(),
+                Map.of("name", entity.getName(), "issuePrefix", "LOS")
+        );
+        return entity.getId();
+    }
+
     private String normalizeIssuePrefix(String rawPrefix) {
         if (rawPrefix == null || rawPrefix.isBlank()) {
             return "LOS";
