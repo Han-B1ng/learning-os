@@ -82,7 +82,7 @@ describe('sidebar account footer, pure workspace switcher, and standalone settin
     expect(text).not.toContain('Backend API')
   })
 
-  it('renders account info, admin badge, and standalone settings button in SidebarAccountFooter', async () => {
+  it('renders a single full-width account trigger that opens the popover menu without a separate right gear button', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
     const session = useOwnerSessionStore()
@@ -104,13 +104,15 @@ describe('sidebar account footer, pure workspace switcher, and standalone settin
 
     const text = host!.textContent ?? ''
     expect(text).toContain('Han Admin')
-    expect(text).toContain('Admin')
-    expect(text).toContain('账号与安全')
-    expect(text).toContain('用户与邀请管理')
-    expect(text).toContain('退出登录 / 切换账号')
+    expect(text).toContain('Admin · admin@learningos.local')
+    expect(text).toContain('邀请与用户管理')
+    expect(text).toContain('个性化')
+    expect(text).toContain('个人资料与安全')
+    expect(text).toContain('设置')
+    expect(text).toContain('退出登录')
 
-    const settingsLink = host!.querySelector<HTMLAnchorElement>('a[aria-label="打开设置"]')
-    expect(settingsLink).not.toBeNull()
-    expect(settingsLink?.getAttribute('href')).toBe('/settings')
+    expect(host!.querySelector('a[aria-label="打开设置"]')).toBeNull()
+    const footerTriggers = host!.querySelectorAll('.wb-sidebar-footer > button')
+    expect(footerTriggers.length).toBe(1)
   })
 })

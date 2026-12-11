@@ -1,18 +1,17 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { LogOut, Settings, ShieldCheck, Users } from 'lucide-vue-next'
+import { CircleHelp, LogOut, Palette, Send, Settings, UserRound, Zap } from 'lucide-vue-next'
 import { useRouter } from 'vue-router'
 import AnchoredPopover from '@/components/AnchoredPopover.vue'
-import { themeOptions } from '@/modules/workbench/navigation'
 import { useOwnerSessionStore } from '@/stores/ownerSession'
-import { useWorkbenchStore } from '@/stores/workbench'
 
 const session = useOwnerSessionStore()
-const store = useWorkbenchStore()
 const router = useRouter()
 
 const displayName = computed(() => session.user?.displayName?.trim() || session.user?.email || '个人账户')
 const email = computed(() => session.user?.email || '')
+const roleLabel = computed(() => (session.isAdmin ? 'Admin' : 'Member'))
+const subtitle = computed(() => (email.value ? `${roleLabel.value} · ${email.value}` : roleLabel.value))
 const avatarChar = computed(() => displayName.value.slice(0, 1).toUpperCase())
 
 function navigate(path: string, close: () => void) {
@@ -27,12 +26,13 @@ async function handleLogout(close: () => void) {
 </script>
 
 <template>
-  <div class="wb-sidebar-footer" aria-label="个人账户与设置">
+  <div class="wb-sidebar-footer" aria-label="个人账户菜单栏">
     <AnchoredPopover
       label="个人账户菜单"
-      :width="236"
+      :width="244"
+      :max-height="380"
       role="dialog"
-      trigger-class="wb-row min-w-0 flex-1 text-left"
+      trigger-class="wb-row w-full py-1.5 text-left aria-expanded:bg-[var(--bg-surface-active)]"
     >
       <template #trigger>
         <span
@@ -44,81 +44,71 @@ async function handleLogout(close: () => void) {
         <span class="min-w-0 flex-1 truncate text-[13px] font-medium text-[var(--text-primary)]" :title="email || displayName">
           {{ displayName }}
         </span>
-        <span
-          v-if="session.isAdmin"
-          class="shrink-0 rounded bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent)]"
-        >
-          Admin
-        </span>
       </template>
 
       <template #default="{ close }">
-        <div class="grid gap-1 p-1">
-          <div class="mb-1 border-b border-[var(--border-subtle)] px-2 pb-2 pt-1">
-            <div class="flex items-center gap-1.5">
-              <span class="truncate text-sm font-semibold text-[var(--text-primary)]">{{ displayName }}</span>
-              <span
-                v-if="session.isAdmin"
-                class="inline-flex shrink-0 items-center rounded bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent)]"
-              >
-                Admin
-              </span>
+        <div class="grid gap-0.5 p-1.5">
+          <div class="mb-1 flex items-center gap-2.5 border-b border-[var(--border-subtle)] px-2 pb-2.5 pt-1">
+            <span
+              class="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--accent-soft)] text-xs font-semibold text-[var(--accent)]"
+              aria-hidden="true"
+            >
+              {{ avatarChar }}
+            </span>
+            <div class="min-w-0 flex-1">
+              <div class="truncate text-[13.5px] font-semibold leading-tight text-[var(--text-primary)]">
+                {{ displayName }}
+              </div>
+              <p class="mt-0.5 truncate text-xs text-[var(--text-muted)]" :title="subtitle">
+                {{ subtitle }}
+              </p>
             </div>
-            <p v-if="email" class="mt-0.5 truncate text-xs text-[var(--text-secondary)]">{{ email }}</p>
           </div>
 
-          <button type="button" class="wb-row w-full" @click="navigate('/settings/account', close)">
-            <ShieldCheck class="size-4 shrink-0" /> 账号与安全
-          </button>
           <button
             v-if="session.isAdmin"
             type="button"
-            class="wb-row w-full"
+            class="wb-row min-h-8 w-full"
             @click="navigate('/settings/admin', close)"
           >
-            <Users class="size-4 shrink-0" /> 用户与邀请管理
+            <Send class="size-4 shrink-0" />
+            <span class="flex-1 text-left">邀请与用户管理</span>
           </button>
-          <button type="button" class="wb-row w-full" @click="navigate('/settings', close)">
+          <button type="button" class="wb-row min-h-8 w-full" @click="navigate('/settings', close)">
+            <Palette class="size-4 shrink-0" />
+            <span class="flex-1 text-left">个性化</span>
+          </button>
+          <button type="button" class="wb-row min-h-8 w-full" @click="navigate('/settings/account', close)">
+            <UserRound class="size-4 shrink-0" />
+            <span class="flex-1 text-left">个人资料与安全</span>
+          </button>
+          <button type="button" class="wb-row min-h-8 w-full" @click="navigate('/settings/ai-connections', close)">
+            <Zap class="size-4 shrink-0" />
+            <span class="flex-1 text-left">AI 连接与 MCP</span>
+          </button>
+          <button type="button" class="wb-row min-h-8 w-full" @click="navigate('/settings', close)">
             <Settings class="size-4 shrink-0" />
             <span class="flex-1 text-left">设置</span>
-            <kbd class="font-mono text-[10px] text-[var(--text-muted)]">⌘,</kbd>
+            <kbd class="font-mono text-[11px] text-[var(--text-muted)]">⌘,</kbd>
           </button>
 
-          <div class="my-1 grid grid-cols-3 gap-1 px-1" role="group" aria-label="外观主题">
-            <button
-              v-for="option in themeOptions"
-              :key="option.value"
-              type="button"
-              class="wb-button w-full justify-center"
-              :aria-pressed="store.theme === option.value"
-              @click="store.setTheme(option.value)"
-            >
-              {{ option.label }}
+          <div class="mt-1 border-t border-[var(--border-subtle)] pt-1">
+            <button type="button" class="wb-row min-h-8 w-full" @click="navigate('/settings/about', close)">
+              <CircleHelp class="size-4 shrink-0" />
+              <span class="flex-1 text-left">快捷键与状态</span>
             </button>
-          </div>
-
-          <div class="mt-0.5 border-t border-[var(--border-subtle)] pt-1">
             <button
               type="button"
-              class="wb-row wb-row-danger w-full"
+              class="wb-row wb-row-danger min-h-8 w-full"
               :disabled="session.locking"
               @click="handleLogout(close)"
             >
               <LogOut class="size-4 shrink-0" />
-              {{ session.locking ? '正在退出…' : '退出登录 / 切换账号' }}
+              <span class="flex-1 text-left">{{ session.locking ? '正在退出…' : '退出登录' }}</span>
             </button>
           </div>
         </div>
       </template>
     </AnchoredPopover>
-
-    <RouterLink
-      to="/settings"
-      class="wb-icon"
-      aria-label="打开设置"
-      title="打开设置 (⌘,)"
-    >
-      <Settings class="size-4" />
-    </RouterLink>
   </div>
 </template>
