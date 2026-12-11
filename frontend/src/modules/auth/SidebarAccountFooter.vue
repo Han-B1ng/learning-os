@@ -29,8 +29,8 @@ async function handleLogout(close: () => void) {
   <div class="wb-sidebar-footer" aria-label="个人账户菜单栏">
     <AnchoredPopover
       label="个人账户菜单"
-      :width="244"
-      :max-height="380"
+      :width="268"
+      :max-height="400"
       role="dialog"
       trigger-class="wb-row w-full py-1.5 text-left aria-expanded:bg-[var(--bg-surface-active)]"
     >
@@ -47,15 +47,15 @@ async function handleLogout(close: () => void) {
       </template>
 
       <template #default="{ close }">
-        <div class="grid gap-0.5 p-1.5">
-          <div class="mb-1 flex items-center gap-2.5 border-b border-[var(--border-subtle)] px-2 pb-2.5 pt-1">
+        <div class="flex min-w-0 flex-col gap-0.5 p-1">
+          <div class="mb-1 flex min-w-0 items-center gap-2.5 border-b border-[var(--border-subtle)] px-2 pb-2.5 pt-1">
             <span
               class="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--accent-soft)] text-xs font-semibold text-[var(--accent)]"
               aria-hidden="true"
             >
               {{ avatarChar }}
             </span>
-            <div class="min-w-0 flex-1">
+            <div class="min-w-0 flex-1 overflow-hidden">
               <div class="truncate text-[13.5px] font-semibold leading-tight text-[var(--text-primary)]">
                 {{ displayName }}
               </div>
@@ -72,30 +72,30 @@ async function handleLogout(close: () => void) {
             @click="navigate('/settings/admin', close)"
           >
             <Send class="size-4 shrink-0" />
-            <span class="flex-1 text-left">邀请与用户管理</span>
+            <span class="min-w-0 flex-1 truncate text-left">邀请与用户管理</span>
           </button>
           <button type="button" class="wb-row min-h-8 w-full" @click="navigate('/settings', close)">
             <Palette class="size-4 shrink-0" />
-            <span class="flex-1 text-left">个性化</span>
+            <span class="min-w-0 flex-1 truncate text-left">个性化</span>
           </button>
           <button type="button" class="wb-row min-h-8 w-full" @click="navigate('/settings/account', close)">
             <UserRound class="size-4 shrink-0" />
-            <span class="flex-1 text-left">个人资料与安全</span>
+            <span class="min-w-0 flex-1 truncate text-left">个人资料与安全</span>
           </button>
           <button type="button" class="wb-row min-h-8 w-full" @click="navigate('/settings/ai-connections', close)">
             <Zap class="size-4 shrink-0" />
-            <span class="flex-1 text-left">AI 连接与 MCP</span>
+            <span class="min-w-0 flex-1 truncate text-left">AI 连接与 MCP</span>
           </button>
           <button type="button" class="wb-row min-h-8 w-full" @click="navigate('/settings', close)">
             <Settings class="size-4 shrink-0" />
-            <span class="flex-1 text-left">设置</span>
-            <kbd class="font-mono text-[11px] text-[var(--text-muted)]">⌘,</kbd>
+            <span class="min-w-0 flex-1 truncate text-left">设置</span>
+            <kbd class="shrink-0 font-mono text-[11px] text-[var(--text-muted)]">⌘,</kbd>
           </button>
 
           <div class="mt-1 border-t border-[var(--border-subtle)] pt-1">
             <button type="button" class="wb-row min-h-8 w-full" @click="navigate('/settings/about', close)">
               <CircleHelp class="size-4 shrink-0" />
-              <span class="flex-1 text-left">快捷键与状态</span>
+              <span class="min-w-0 flex-1 truncate text-left">快捷键与状态</span>
             </button>
             <button
               type="button"
@@ -104,7 +104,7 @@ async function handleLogout(close: () => void) {
               @click="handleLogout(close)"
             >
               <LogOut class="size-4 shrink-0" />
-              <span class="flex-1 text-left">{{ session.locking ? '正在退出…' : '退出登录' }}</span>
+              <span class="min-w-0 flex-1 truncate text-left">{{ session.locking ? '正在退出…' : '退出登录' }}</span>
             </button>
           </div>
         </div>
