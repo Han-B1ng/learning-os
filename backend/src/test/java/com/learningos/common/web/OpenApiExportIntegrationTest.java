@@ -52,7 +52,7 @@ class OpenApiExportIntegrationTest extends AbstractPostgresIntegrationTest {
         assertThat(paths.has("/api/v1/auth/login")).isTrue();
         assertThat(paths.has("/api/v1/auth/register")).isTrue();
         assertThat(paths.has("/api/v1/auth/refresh")).isTrue();
-        assertThat(paths.has("/api/v1/auth/unlock")).isTrue();
+        assertThat(paths.has("/api/v1/auth/unlock")).isFalse();
         assertThat(paths.has("/api/v1/auth/logout")).isTrue();
         assertThat(paths.has("/api/v1/auth/profile")).isTrue();
         assertThat(paths.has("/api/v1/auth/change-password")).isTrue();

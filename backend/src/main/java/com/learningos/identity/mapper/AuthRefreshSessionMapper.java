@@ -195,6 +195,27 @@ public interface AuthRefreshSessionMapper {
             SELECT id, user_id, token_family_id, token_sha256, device_label, user_agent, ip_summary,
                    last_active_at, expires_at, revoked_at, replaced_by_id, created_at, updated_at
             FROM auth_refresh_sessions
+            WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+            """)
+    @ResultMap("refreshSessionRowMap")
+    RefreshSessionRow findById(@Param("id") UUID id);
+
+    @Select("""
+            SELECT EXISTS (
+                SELECT 1
+                FROM auth_refresh_sessions
+                WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+                  AND user_id = #{userId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+                  AND revoked_at IS NULL
+                  AND expires_at > NOW()
+            )
+            """)
+    boolean isActiveSession(@Param("id") UUID id, @Param("userId") UUID userId);
+
+    @Select("""
+            SELECT id, user_id, token_family_id, token_sha256, device_label, user_agent, ip_summary,
+                   last_active_at, expires_at, revoked_at, replaced_by_id, created_at, updated_at
+            FROM auth_refresh_sessions
             WHERE user_id = #{userId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
               AND revoked_at IS NULL
               AND expires_at > NOW()

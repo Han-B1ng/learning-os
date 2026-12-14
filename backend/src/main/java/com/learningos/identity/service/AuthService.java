@@ -1,19 +1,21 @@
 package com.learningos.identity.service;
 
+import com.learningos.common.event.AuthSessionInvalidatedEvent;
 import com.learningos.common.id.UuidV7IdentifierGenerator;
 import com.learningos.common.identity.AuthProperties;
 import com.learningos.common.identity.CurrentUser;
 import com.learningos.common.identity.CurrentUserProvider;
 import com.learningos.common.identity.JwtTokenService;
-import com.learningos.common.identity.OwnerAuthProperties;
 import com.learningos.common.web.ConflictException;
 import com.learningos.common.web.ResourceNotFoundException;
+import com.learningos.common.web.TooManyRequestsException;
 import com.learningos.common.web.UnauthorizedException;
 import com.learningos.identity.mapper.AuthRefreshSessionMapper;
 import com.learningos.identity.mapper.UserInviteMapper;
 import com.learningos.identity.mapper.UserMapper;
 import com.learningos.workspace.api.WorkspaceAccessApi;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -40,13 +42,13 @@ public class AuthService {
 
     public static final String REFRESH_TOKEN_PREFIX = "los_rt_";
     public static final String REGISTRATION_MODE = "invite_only";
+    public static final Duration REFRESH_ROTATION_GRACE_WINDOW = Duration.ofSeconds(8);
     private static final int MIN_PASSWORD_LENGTH = 8;
     private static final int MAX_PASSWORD_LENGTH = 128;
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final AuthProperties authProperties;
-    private final OwnerAuthProperties ownerAuthProperties;
     private final CurrentUserProvider currentUserProvider;
     private final JwtCurrentUserProvider jwtCurrentUserProvider;
     private final UserMapper userMapper;
@@ -55,11 +57,12 @@ public class AuthService {
     private final WorkspaceAccessApi workspaceAccessApi;
     private final PasswordEncoder passwordEncoder;
     private final UuidV7IdentifierGenerator idGenerator;
+    private final ApplicationEventPublisher eventPublisher;
     private final AuthRateLimiter rateLimiter = new AuthRateLimiter(Clock.systemUTC());
+    private final AuthRateLimiter registerRateLimiter = new AuthRateLimiter(Clock.systemUTC());
 
     public AuthService(
             AuthProperties authProperties,
-            OwnerAuthProperties ownerAuthProperties,
             CurrentUserProvider currentUserProvider,
             JwtCurrentUserProvider jwtCurrentUserProvider,
             UserMapper userMapper,
@@ -67,10 +70,10 @@ public class AuthService {
             UserInviteMapper userInviteMapper,
             WorkspaceAccessApi workspaceAccessApi,
             PasswordEncoder passwordEncoder,
-            UuidV7IdentifierGenerator idGenerator
+            UuidV7IdentifierGenerator idGenerator,
+            ApplicationEventPublisher eventPublisher
     ) {
         this.authProperties = authProperties;
-        this.ownerAuthProperties = ownerAuthProperties;
         this.currentUserProvider = currentUserProvider;
         this.jwtCurrentUserProvider = jwtCurrentUserProvider;
         this.userMapper = userMapper;
@@ -79,6 +82,7 @@ public class AuthService {
         this.workspaceAccessApi = workspaceAccessApi;
         this.passwordEncoder = passwordEncoder;
         this.idGenerator = idGenerator;
+        this.eventPublisher = eventPublisher;
     }
 
     public record SessionState(
@@ -200,52 +204,6 @@ public class AuthService {
     }
 
     @Transactional
-    public LoginOutcome unlockLegacy(String rawPasscode, HttpServletRequest request) {
-        String ip = clientIp(request);
-        long blocked = rateLimiter.checkBlockedSeconds(ip, null);
-        if (blocked > 0) {
-            return new LoginOutcome(null, new AuthFailureResult(
-                    429, "TOO_MANY_REQUESTS", "Too many unlock attempts", blocked));
-        }
-
-        UserMapper.UserRow admin = ownerAuthProperties.userId() != null
-                ? userMapper.findById(ownerAuthProperties.userId())
-                : null;
-        if (admin == null || !"active".equals(admin.getStatus())) {
-            admin = userMapper.findFirstActiveAdmin();
-        }
-        if (admin == null) {
-            throw new UnauthorizedException("Owner authentication unavailable");
-        }
-
-        boolean matches = false;
-        if (rawPasscode != null && !rawPasscode.isEmpty() && rawPasscode.length() <= 1024) {
-            if (admin.getPasswordHash() != null && passwordEncoder.matches(rawPasscode, admin.getPasswordHash())) {
-                matches = true;
-            } else if (ownerAuthProperties.passcode() != null && !ownerAuthProperties.passcode().isBlank()
-                    && MessageDigest.isEqual(
-                    sha256Bytes(ownerAuthProperties.passcode()),
-                    sha256Bytes(rawPasscode))) {
-                matches = true;
-            }
-        }
-
-        long retry = rateLimiter.recordOutcome(ip, admin.getEmail(), matches);
-        if (retry > 0) {
-            return new LoginOutcome(null, new AuthFailureResult(
-                    429, "TOO_MANY_REQUESTS", "Too many unlock attempts", retry));
-        }
-        if (!matches) {
-            return new LoginOutcome(null, new AuthFailureResult(
-                    401, "UNAUTHORIZED", "Invalid passcode", 0));
-        }
-
-        userMapper.updateLastLoginAt(admin.getId());
-        AuthIssuedResult issued = issueSessionForUser(admin, null, "Owner Unlock", request);
-        return new LoginOutcome(issued, null);
-    }
-
-    @Transactional
     public AuthIssuedResult register(
             String rawEmail,
             String rawDisplayName,
@@ -254,7 +212,13 @@ public class AuthService {
             String deviceLabel,
             HttpServletRequest request
     ) {
+        String ip = clientIp(request);
         String email = rawEmail == null ? "" : rawEmail.trim().toLowerCase(Locale.ROOT);
+        long blocked = registerRateLimiter.checkBlockedSeconds(ip, email.isEmpty() ? null : email);
+        if (blocked > 0) {
+            throw new TooManyRequestsException("Too many registration attempts. Please try again later.", blocked);
+        }
+
         if (!EMAIL_PATTERN.matcher(email).matches() || email.length() > 255) {
             throw new IllegalArgumentException("Please enter a valid email address");
         }
@@ -264,19 +228,23 @@ public class AuthService {
         }
         validatePasswordStrength(rawPassword);
 
+        // Strict anti-enumeration order: validate & consume invite code BEFORE checking email existence.
+        // If email already exists, throwing ConflictException rolls back the transaction so the invite is not burned.
         String inviteCode = rawInviteCode == null ? "" : rawInviteCode.trim().toUpperCase(Locale.ROOT);
-        if (inviteCode.isEmpty()) {
-            throw new IllegalArgumentException("Invite code is required");
+        int consumed = inviteCode.isEmpty() ? 0 : userInviteMapper.consumeInviteAtomic(inviteCode);
+        if (consumed == 0) {
+            long retry = registerRateLimiter.recordOutcome(ip, email, false);
+            if (retry > 0) {
+                throw new TooManyRequestsException("Too many registration attempts. Please try again later.", retry);
+            }
+            throw new IllegalArgumentException("Invite code is invalid, expired, revoked, or exhausted");
         }
 
         if (userMapper.findByEmailIgnoreCase(email) != null) {
             throw new ConflictException("An account with this email already exists");
         }
 
-        int consumed = userInviteMapper.consumeInviteAtomic(inviteCode);
-        if (consumed == 0) {
-            throw new IllegalArgumentException("Invite code is invalid, expired, revoked, or exhausted");
-        }
+        registerRateLimiter.recordOutcome(ip, email, true);
 
         UUID userId = idGenerator.generateUuid();
         String passwordHash = passwordEncoder.encode(rawPassword);
@@ -306,14 +274,35 @@ public class AuthService {
             throw new UnauthorizedException("Invalid refresh session");
         }
 
-        // Replay attack detection: an already-rotated token was re-submitted!
-        // Immediately revoke the entire token family and commit even though we return 401.
+        Instant now = Instant.now();
+
+        // Already-rotated token submitted again: allow a brief concurrent grace window so
+        // simultaneous multi-tab refreshes do not falsely revoke the entire token family.
+        // Any reuse outside the grace window (or when the replacement is no longer active)
+        // is treated as a replay attack and revokes the entire token family immediately.
         if (session.getReplacedById() != null) {
+            boolean withinGraceWindow = session.getRevokedAt() != null
+                    && !now.isAfter(session.getRevokedAt().plus(REFRESH_ROTATION_GRACE_WINDOW));
+            if (withinGraceWindow) {
+                AuthRefreshSessionMapper.RefreshSessionRow replacement =
+                        refreshSessionMapper.findById(session.getReplacedById());
+                if (replacement != null
+                        && replacement.getRevokedAt() == null
+                        && replacement.getExpiresAt().isAfter(now)) {
+                    UserMapper.UserRow user = userMapper.findById(session.getUserId());
+                    if (user == null || !"active".equals(user.getStatus())) {
+                        refreshSessionMapper.revokeAllByUser(session.getUserId());
+                        eventPublisher.publishEvent(AuthSessionInvalidatedEvent.allUserSessions(session.getUserId()));
+                        throw new UnauthorizedException("User account is inactive");
+                    }
+                    return issueGraceAccessForExistingSession(user, replacement);
+                }
+            }
             refreshSessionMapper.revokeFamily(session.getTokenFamilyId());
+            eventPublisher.publishEvent(AuthSessionInvalidatedEvent.allUserSessions(session.getUserId()));
             throw new UnauthorizedException("Refresh token reuse detected; session family revoked");
         }
 
-        Instant now = Instant.now();
         if (session.getRevokedAt() != null || !session.getExpiresAt().isAfter(now)) {
             throw new UnauthorizedException("Refresh session expired or revoked");
         }
@@ -321,6 +310,7 @@ public class AuthService {
         UserMapper.UserRow user = userMapper.findById(session.getUserId());
         if (user == null || !"active".equals(user.getStatus())) {
             refreshSessionMapper.revokeAllByUser(session.getUserId());
+            eventPublisher.publishEvent(AuthSessionInvalidatedEvent.allUserSessions(session.getUserId()));
             throw new UnauthorizedException("User account is inactive");
         }
 
@@ -338,9 +328,15 @@ public class AuthService {
                     refreshSessionMapper.findByTokenSha256ForUpdate(sha256Hex(refreshCookie));
             if (session != null && session.getRevokedAt() == null) {
                 refreshSessionMapper.revokeById(session.getId());
+                eventPublisher.publishEvent(AuthSessionInvalidatedEvent.singleSession(session.getUserId(), session.getId()));
             }
         } else {
-            jwtCurrentUserProvider.getCurrentSessionId().ifPresent(refreshSessionMapper::revokeById);
+            Optional<CurrentUser> currentUser = currentUserProvider.getCurrentUser();
+            jwtCurrentUserProvider.getCurrentSessionId().ifPresent(sessionId -> {
+                refreshSessionMapper.revokeById(sessionId);
+                UUID userId = currentUser.map(CurrentUser::id).orElse(null);
+                eventPublisher.publishEvent(AuthSessionInvalidatedEvent.singleSession(userId, sessionId));
+            });
         }
 
         List<ResponseCookie> cookies = new ArrayList<>();
@@ -386,8 +382,10 @@ public class AuthService {
         UUID currentSessionId = jwtCurrentUserProvider.getCurrentSessionId().orElse(null);
         if (currentSessionId != null) {
             refreshSessionMapper.revokeAllOtherByUser(user.getId(), currentSessionId);
+            eventPublisher.publishEvent(AuthSessionInvalidatedEvent.allOtherSessions(user.getId(), currentSessionId));
         } else {
             refreshSessionMapper.revokeAllByUser(user.getId());
+            eventPublisher.publishEvent(AuthSessionInvalidatedEvent.allUserSessions(user.getId()));
         }
 
         UserMapper.UserRow refreshed = userMapper.findById(user.getId());
@@ -434,6 +432,7 @@ public class AuthService {
         if (revoked == 0) {
             throw new ResourceNotFoundException("Active session not found");
         }
+        eventPublisher.publishEvent(AuthSessionInvalidatedEvent.singleSession(current.id(), sessionId));
     }
 
     @Transactional
@@ -443,7 +442,47 @@ public class AuthService {
         int count = currentSessionId != null
                 ? refreshSessionMapper.revokeAllOtherByUser(current.id(), currentSessionId)
                 : refreshSessionMapper.revokeAllByUser(current.id());
+        if (currentSessionId != null) {
+            eventPublisher.publishEvent(AuthSessionInvalidatedEvent.allOtherSessions(current.id(), currentSessionId));
+        } else {
+            eventPublisher.publishEvent(AuthSessionInvalidatedEvent.allUserSessions(current.id()));
+        }
         return new RevokeOthersResponse(count);
+    }
+
+    private AuthIssuedResult issueGraceAccessForExistingSession(
+            UserMapper.UserRow user,
+            AuthRefreshSessionMapper.RefreshSessionRow activeSession
+    ) {
+        JwtTokenService.IssuedAccessToken access = jwtCurrentUserProvider.jwtTokenService().issueAccessToken(
+                user.getId(),
+                user.getEmail(),
+                user.getDisplayName(),
+                user.getSystemRole(),
+                user.getTokenVersion(),
+                activeSession.getId()
+        );
+        CurrentUser currentUser = new CurrentUser(
+                user.getId(), user.getEmail(), user.getDisplayName(), user.getSystemRole());
+        SessionState sessionState = new SessionState(
+                true,
+                jwtCurrentUserProvider.isAuthRequired(),
+                REGISTRATION_MODE,
+                activeSession.getId(),
+                currentUser
+        );
+        AuthTokenResponse body = new AuthTokenResponse(
+                sessionState,
+                access.token(),
+                null,
+                access.expiresAt()
+        );
+        List<ResponseCookie> cookies = new ArrayList<>();
+        cookies.add(buildAccessCookie(access.token()));
+        if (jwtCurrentUserProvider.isDevIdentityFallbackEnabled()) {
+            cookies.add(devLoggedOutCookie("", Duration.ZERO));
+        }
+        return new AuthIssuedResult(body, cookies);
     }
 
     private AuthIssuedResult issueSessionForUser(

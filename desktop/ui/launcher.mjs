@@ -151,21 +151,17 @@ els.probeBtn.addEventListener('click', () => {
 
 els.unlockBtn.addEventListener('click', async () => {
   const email = els.emailInput?.value.trim() ?? '';
-  const passcode = els.passcodeInput.value;
-  if (!passcode) {
-    setFeedback('Please enter your password or legacy owner passcode.', 'error');
+  const password = els.passcodeInput.value;
+  if (!email || !password) {
+    setFeedback('Please enter both your email and password.', 'error');
     return;
   }
   els.unlockBtn.disabled = true;
   try {
     const serverUrl = normalizeServerUrl(els.serverUrl.value);
-    if (email) {
-      await invoke('login_server', { email, password: passcode, serverUrl });
-      currentConfig.lastLoginEmail = email;
-      await saveConfig().catch(() => {});
-    } else {
-      await invoke('unlock_server', { passcode, serverUrl });
-    }
+    await invoke('login_server', { email, password, serverUrl });
+    currentConfig.lastLoginEmail = email;
+    await saveConfig().catch(() => {});
     els.passcodeInput.value = '';
     setFeedback('Signed in for desktop Quick Capture.', 'success');
     await refreshServerState(els.serverUrl.value);

@@ -1,5 +1,6 @@
 package com.learningos.identity.service;
 
+import com.learningos.common.event.AuthSessionInvalidatedEvent;
 import com.learningos.common.id.UuidV7IdentifierGenerator;
 import com.learningos.common.identity.CurrentUser;
 import com.learningos.common.identity.CurrentUserProvider;
@@ -9,6 +10,7 @@ import com.learningos.common.web.ResourceNotFoundException;
 import com.learningos.identity.mapper.AuthRefreshSessionMapper;
 import com.learningos.identity.mapper.UserInviteMapper;
 import com.learningos.identity.mapper.UserMapper;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,19 +31,22 @@ public class AdminAuthService {
     private final UserInviteMapper userInviteMapper;
     private final AuthRefreshSessionMapper refreshSessionMapper;
     private final UuidV7IdentifierGenerator idGenerator;
+    private final ApplicationEventPublisher eventPublisher;
 
     public AdminAuthService(
             CurrentUserProvider currentUserProvider,
             UserMapper userMapper,
             UserInviteMapper userInviteMapper,
             AuthRefreshSessionMapper refreshSessionMapper,
-            UuidV7IdentifierGenerator idGenerator
+            UuidV7IdentifierGenerator idGenerator,
+            ApplicationEventPublisher eventPublisher
     ) {
         this.currentUserProvider = currentUserProvider;
         this.userMapper = userMapper;
         this.userInviteMapper = userInviteMapper;
         this.refreshSessionMapper = refreshSessionMapper;
         this.idGenerator = idGenerator;
+        this.eventPublisher = eventPublisher;
     }
 
     public record InviteView(
@@ -143,6 +148,7 @@ public class AdminAuthService {
         userMapper.updateStatus(targetUserId, status);
         if ("disabled".equals(status)) {
             refreshSessionMapper.revokeAllByUser(targetUserId);
+            eventPublisher.publishEvent(AuthSessionInvalidatedEvent.allUserSessions(targetUserId));
         }
 
         UserMapper.UserRow updated = userMapper.findById(targetUserId);

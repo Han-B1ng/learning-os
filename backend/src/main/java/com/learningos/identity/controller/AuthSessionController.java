@@ -52,12 +52,6 @@ public class AuthSessionController {
         return toAuthResponse(outcome, request);
     }
 
-    @PostMapping(value = "/unlock", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> unlock(@RequestBody UnlockRequest credentials, HttpServletRequest request) {
-        AuthService.LoginOutcome outcome = authService.unlockLegacy(credentials.passcode(), request);
-        return toAuthResponse(outcome, request);
-    }
-
     @PostMapping(value = "/register", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<AuthService.AuthTokenResponse> register(
             @RequestBody RegisterRequest body,
@@ -211,13 +205,6 @@ public class AuthSessionController {
         @Override
         public String toString() {
             return "RefreshRequest[refreshToken=redacted]";
-        }
-    }
-
-    public record UnlockRequest(String passcode) {
-        @Override
-        public String toString() {
-            return "UnlockRequest[passcode=redacted]";
         }
     }
 

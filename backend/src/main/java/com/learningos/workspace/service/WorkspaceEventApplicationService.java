@@ -28,6 +28,7 @@ public class WorkspaceEventApplicationService {
     public SseEmitter subscribeWorkspaceEvents(UUID workspaceId) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
         workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
-        return workspaceEventBroadcaster.subscribe(workspaceId, user.id());
+        UUID sessionId = currentUserProvider.getCurrentSessionId().orElse(null);
+        return workspaceEventBroadcaster.subscribe(workspaceId, user.id(), sessionId);
     }
 }

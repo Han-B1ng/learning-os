@@ -58,7 +58,13 @@ fn save_desktop_config(
         .config
         .lock()
         .map_err(|_| "Desktop configuration lock poisoned".to_string())?;
+    let previous_server_url = guard.server_url.clone();
     *guard = sanitized.clone();
+    drop(guard);
+
+    if previous_server_url != sanitized.server_url {
+        state.client.clear_if_origin_changed(&sanitized.server_url);
+    }
     Ok(sanitized)
 }
 
@@ -98,19 +104,6 @@ async fn login_server(
         _ => current_config(&state)?.server_url,
     };
     state.client.login_account(&target, &email, &password).await
-}
-
-#[tauri::command]
-async fn unlock_server(
-    state: State<'_, AppState>,
-    passcode: String,
-    server_url: Option<String>,
-) -> Result<SessionState, String> {
-    let target = match server_url {
-        Some(url) if !url.trim().is_empty() => url,
-        _ => current_config(&state)?.server_url,
-    };
-    state.client.unlock_owner(&target, &passcode).await
 }
 
 #[tauri::command]
@@ -306,7 +299,6 @@ pub fn run() {
             probe_server_health,
             get_auth_session,
             login_server,
-            unlock_server,
             logout_server,
             list_workspaces,
             list_knowledge_nodes,

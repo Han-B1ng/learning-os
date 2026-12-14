@@ -1,5 +1,6 @@
 package com.learningos.workspace.service;
 
+import com.learningos.common.event.AuthSessionInvalidatedEvent;
 import com.learningos.common.event.WorkspaceChangedEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,7 +36,7 @@ public class WorkspaceEventBroadcaster {
     private record UserWorkspaceKey(UUID workspaceId, UUID userId) {
     }
 
-    private record Subscription(UUID workspaceId, UUID userId, SseEmitter emitter) {
+    private record Subscription(UUID workspaceId, UUID userId, UUID sessionId, SseEmitter emitter) {
     }
 
     private final ConcurrentHashMap<UUID, Deque<Subscription>> workspaceSubscriptions = new ConcurrentHashMap<>();
@@ -51,8 +52,12 @@ public class WorkspaceEventBroadcaster {
     }
 
     public SseEmitter subscribe(UUID workspaceId, UUID userId) {
+        return subscribe(workspaceId, userId, null);
+    }
+
+    public SseEmitter subscribe(UUID workspaceId, UUID userId, UUID sessionId) {
         SseEmitter emitter = emitterFactory.get();
-        Subscription subscription = new Subscription(workspaceId, userId, emitter);
+        Subscription subscription = new Subscription(workspaceId, userId, sessionId, emitter);
         UserWorkspaceKey userKey = new UserWorkspaceKey(workspaceId, userId);
 
         List<Subscription> evicted = new ArrayList<>();
@@ -135,6 +140,40 @@ public class WorkspaceEventBroadcaster {
         }
     }
 
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onAuthSessionInvalidated(AuthSessionInvalidatedEvent event) {
+        if (event == null || (event.userId() == null && event.revokedSessionId() == null)) {
+            return;
+        }
+        List<Subscription> toClose = new ArrayList<>();
+        for (Deque<Subscription> subscribers : workspaceSubscriptions.values()) {
+            for (Subscription sub : List.copyOf(subscribers)) {
+                if (matchesInvalidation(sub, event)) {
+                    toClose.add(sub);
+                }
+            }
+        }
+        for (Subscription sub : toClose) {
+            removeSubscription(sub);
+            completeQuietly(sub.emitter());
+        }
+    }
+
+    private static boolean matchesInvalidation(Subscription sub, AuthSessionInvalidatedEvent event) {
+        if (event.revokedSessionId() != null) {
+            boolean sessionMatches = event.revokedSessionId().equals(sub.sessionId());
+            boolean userMatches = event.userId() == null || event.userId().equals(sub.userId());
+            return sessionMatches && userMatches;
+        }
+        if (event.userId() == null || !event.userId().equals(sub.userId())) {
+            return false;
+        }
+        if (event.keepSessionId() != null) {
+            return !event.keepSessionId().equals(sub.sessionId());
+        }
+        return true;
+    }
+
     @Scheduled(fixedDelay = 25_000L, initialDelay = 25_000L)
     public void sendHeartbeat() {
         for (Deque<Subscription> subscribers : workspaceSubscriptions.values()) {
@@ -149,7 +188,7 @@ public class WorkspaceEventBroadcaster {
         }
     }
 
-    int activeSubscriptionCount(UUID workspaceId) {
+    public int activeSubscriptionCount(UUID workspaceId) {
         Deque<Subscription> subscribers = workspaceSubscriptions.get(workspaceId);
         return subscribers == null ? 0 : subscribers.size();
     }

@@ -19,7 +19,7 @@ learningos:
     cookie-secure: ${AUTH_COOKIE_SECURE:${OWNER_AUTH_COOKIE_SECURE:${learningos.owner-auth.cookie-secure:true}}}
     bootstrap-admin-password: ${AUTH_BOOTSTRAP_ADMIN_PASSWORD:${OWNER_AUTH_PASSCODE:${learningos.owner-auth.passcode:}}}
   owner-auth:
-    enabled: ${OWNER_AUTH_ENABLED:true}
+    enabled: ${OWNER_AUTH_ENABLED:false}
     passcode: ${OWNER_AUTH_PASSCODE:}
     session-secret: ${OWNER_AUTH_SESSION_SECRET:}
     cookie-name: ${OWNER_AUTH_COOKIE_NAME:los_session}
