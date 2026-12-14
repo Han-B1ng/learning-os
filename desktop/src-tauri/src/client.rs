@@ -1,4 +1,4 @@
-use crate::config::normalize_server_url;
+use crate::config::{canonical_origin, normalize_server_url};
 use crate::parser::KnowledgeNodeSummary;
 use reqwest::{Client, RequestBuilder};
 use serde::{Deserialize, Serialize};
@@ -44,8 +44,15 @@ struct AuthTokenResponse {
 
 #[derive(Debug, Clone)]
 struct AuthTokens {
+    origin: String,
     access_token: String,
     refresh_token: String,
+}
+
+struct OriginSession {
+    origin: String,
+    http: Client,
+    tokens: Option<AuthTokens>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -115,68 +122,151 @@ struct ApiErrorBody {
 }
 
 pub struct LearningOsClient {
-    http: Client,
-    tokens: Mutex<Option<AuthTokens>>,
+    session: Mutex<Option<OriginSession>>,
 }
 
 impl LearningOsClient {
-    pub fn new() -> Result<Self, String> {
-        let http = Client::builder()
+    fn build_http_client() -> Result<Client, String> {
+        Client::builder()
             .cookie_store(true)
             .connect_timeout(Duration::from_secs(5))
             .timeout(Duration::from_secs(12))
             .user_agent("LearningOS-Desktop/0.2.0")
             .build()
-            .map_err(|err| format!("Failed to initialize HTTP client: {}", err))?;
+            .map_err(|err| format!("Failed to initialize HTTP client: {}", err))
+    }
 
+    pub fn new() -> Result<Self, String> {
+        // Validate that reqwest client construction works at startup.
+        let _ = Self::build_http_client()?;
         Ok(Self {
-            http,
-            tokens: Mutex::new(None),
+            session: Mutex::new(None),
         })
     }
 
-    fn current_access_token(&self) -> Option<String> {
-        self.tokens
+    /// Ensures the active session (both cookie jar and Bearer/Refresh tokens) belongs to `server_url`'s
+    /// canonical origin. If the origin changed, all previous tokens and cookies are discarded immediately.
+    fn ensure_origin_session(&self, server_url: &str) -> Result<(String, String, Client), String> {
+        let base = normalize_server_url(server_url)?;
+        let origin = canonical_origin(&base)?;
+        let mut guard = self
+            .session
             .lock()
-            .ok()
-            .and_then(|g| g.as_ref().map(|t| t.access_token.clone()))
-    }
+            .map_err(|_| "HTTP session lock poisoned".to_string())?;
 
-    fn current_refresh_token(&self) -> Option<String> {
-        self.tokens
-            .lock()
-            .ok()
-            .and_then(|g| g.as_ref().map(|t| t.refresh_token.clone()))
-    }
-
-    fn store_tokens(&self, access_token: String, refresh_token: String) {
-        if let Ok(mut guard) = self.tokens.lock() {
-            *guard = Some(AuthTokens {
-                access_token,
-                refresh_token,
+        let needs_reset = match guard.as_ref() {
+            Some(existing) => existing.origin != origin,
+            None => true,
+        };
+        if needs_reset {
+            let http = Self::build_http_client()?;
+            *guard = Some(OriginSession {
+                origin: origin.clone(),
+                http: http.clone(),
+                tokens: None,
             });
+            return Ok((base, origin, http));
+        }
+
+        let http = guard
+            .as_ref()
+            .expect("session was just checked to be Some")
+            .http
+            .clone();
+        Ok((base, origin, http))
+    }
+
+    pub fn clear_if_origin_changed(&self, new_server_url: &str) {
+        let next_origin = canonical_origin(new_server_url).ok();
+        if let Ok(mut guard) = self.session.lock() {
+            let should_clear = match (guard.as_ref(), next_origin.as_deref()) {
+                (Some(existing), Some(target)) => existing.origin != target,
+                (Some(_), None) => true,
+                (None, _) => false,
+            };
+            if should_clear {
+                *guard = None;
+            }
         }
     }
 
-    fn clear_tokens(&self) {
-        if let Ok(mut guard) = self.tokens.lock() {
+    fn current_access_token_for(&self, expected_origin: &str) -> Option<String> {
+        self.session.lock().ok().and_then(|g| {
+            g.as_ref().and_then(|s| {
+                if s.origin != expected_origin {
+                    return None;
+                }
+                s.tokens.as_ref().and_then(|t| {
+                    if t.origin == expected_origin {
+                        Some(t.access_token.clone())
+                    } else {
+                        None
+                    }
+                })
+            })
+        })
+    }
+
+    fn current_refresh_token_for(&self, expected_origin: &str) -> Option<String> {
+        self.session.lock().ok().and_then(|g| {
+            g.as_ref().and_then(|s| {
+                if s.origin != expected_origin {
+                    return None;
+                }
+                s.tokens.as_ref().and_then(|t| {
+                    if t.origin == expected_origin {
+                        Some(t.refresh_token.clone())
+                    } else {
+                        None
+                    }
+                })
+            })
+        })
+    }
+
+    fn store_tokens_for(&self, origin: &str, access_token: String, refresh_token: String) {
+        if let Ok(mut guard) = self.session.lock() {
+            if let Some(session) = guard.as_mut() {
+                if session.origin == origin {
+                    session.tokens = Some(AuthTokens {
+                        origin: origin.to_string(),
+                        access_token,
+                        refresh_token,
+                    });
+                }
+            }
+        }
+    }
+
+    fn clear_tokens_for(&self, origin: &str) {
+        if let Ok(mut guard) = self.session.lock() {
+            if let Some(session) = guard.as_mut() {
+                if session.origin == origin {
+                    session.tokens = None;
+                }
+            }
+        }
+    }
+
+    fn clear_session(&self) {
+        if let Ok(mut guard) = self.session.lock() {
             *guard = None;
         }
     }
 
     fn with_auth(&self, builder: RequestBuilder, origin: &str) -> RequestBuilder {
         let builder = builder.header("Origin", origin);
-        if let Some(token) = self.current_access_token() {
+        if let Some(token) = self.current_access_token_for(origin) {
             builder.bearer_auth(token)
         } else {
             builder
         }
     }
 
-    pub async fn try_refresh_tokens(&self, base: &str) -> bool {
-        let refresh_token = self.current_refresh_token();
+    pub async fn try_refresh_tokens(&self, base: &str, origin: &str, http: &Client) -> bool {
+        let refresh_token = self.current_refresh_token_for(origin);
         let endpoint = format!("{}/api/v1/auth/refresh", base);
-        let mut req = self.http.post(&endpoint).header("Origin", base);
+        let mut req = http.post(&endpoint).header("Origin", origin);
         if let Some(rt) = refresh_token {
             req = req.json(&serde_json::json!({ "refreshToken": rt }));
         }
@@ -184,11 +274,11 @@ impl LearningOsClient {
             return false;
         };
         if !resp.status().is_success() {
-            self.clear_tokens();
+            self.clear_tokens_for(origin);
             return false;
         }
         if let Ok(body) = resp.json::<AuthTokenResponse>().await {
-            self.store_tokens(body.access_token, body.refresh_token);
+            self.store_tokens_for(origin, body.access_token, body.refresh_token);
             return true;
         }
         false
@@ -197,8 +287,15 @@ impl LearningOsClient {
     pub async fn probe_health(&self, server_url: &str) -> Result<HealthStatus, String> {
         let base = normalize_server_url(server_url)?;
         let endpoint = format!("{}/api/v1/health", base);
+        // Health probe uses a fresh cookie-less request so probing another server never leaks or disturbs credentials.
+        let probe_client = Client::builder()
+            .connect_timeout(Duration::from_secs(5))
+            .timeout(Duration::from_secs(12))
+            .user_agent("LearningOS-Desktop/0.2.0")
+            .build()
+            .map_err(|err| format!("Failed to initialize HTTP client: {}", err))?;
 
-        match self.http.get(&endpoint).send().await {
+        match probe_client.get(&endpoint).send().await {
             Ok(resp) => {
                 let is_ok = resp.status().is_success();
                 let status_code = resp.status().as_u16();
@@ -235,10 +332,10 @@ impl LearningOsClient {
     }
 
     pub async fn get_session(&self, server_url: &str) -> Result<SessionState, String> {
-        let base = normalize_server_url(server_url)?;
+        let (base, origin, http) = self.ensure_origin_session(server_url)?;
         let endpoint = format!("{}/api/v1/auth/session", base);
         let resp = self
-            .with_auth(self.http.get(&endpoint), &base)
+            .with_auth(http.get(&endpoint), &origin)
             .send()
             .await
             .map_err(|err| format!("Failed to reach session endpoint: {}", err))?;
@@ -258,12 +355,11 @@ impl LearningOsClient {
         email: &str,
         password: &str,
     ) -> Result<SessionState, String> {
-        let base = normalize_server_url(server_url)?;
+        let (base, origin, http) = self.ensure_origin_session(server_url)?;
         let endpoint = format!("{}/api/v1/auth/login", base);
-        let resp = self
-            .http
+        let resp = http
             .post(&endpoint)
-            .header("Origin", &base)
+            .header("Origin", &origin)
             .json(&serde_json::json!({
                 "email": email.trim(),
                 "password": password,
@@ -288,58 +384,19 @@ impl LearningOsClient {
             .json::<AuthTokenResponse>()
             .await
             .map_err(|err| format!("Invalid login response: {}", err))?;
-        self.store_tokens(body.access_token, body.refresh_token);
+        self.store_tokens_for(&origin, body.access_token, body.refresh_token);
         Ok(body.session)
     }
 
-    pub async fn unlock_owner(
-        &self,
-        server_url: &str,
-        passcode: &str,
-    ) -> Result<SessionState, String> {
-        let base = normalize_server_url(server_url)?;
-        let endpoint = format!("{}/api/v1/auth/unlock", base);
-        let resp = self
-            .http
-            .post(&endpoint)
-            .header("Origin", &base)
-            .json(&serde_json::json!({ "passcode": passcode }))
-            .send()
-            .await
-            .map_err(|err| format!("Failed to contact unlock endpoint: {}", err))?;
-
-        if !resp.status().is_success() {
-            let status = resp.status().as_u16();
-            let detail = resp
-                .json::<ApiErrorBody>()
-                .await
-                .ok()
-                .and_then(|e| e.message.or(e.code))
-                .unwrap_or_else(|| format!("HTTP {}", status));
-            return Err(format!("Unlock failed: {}", detail));
-        }
-
-        let raw = resp
-            .text()
-            .await
-            .map_err(|err| format!("Invalid unlock response: {}", err))?;
-        if let Ok(token_resp) = serde_json::from_str::<AuthTokenResponse>(&raw) {
-            self.store_tokens(token_resp.access_token, token_resp.refresh_token);
-            return Ok(token_resp.session);
-        }
-        serde_json::from_str::<SessionState>(&raw)
-            .map_err(|err| format!("Invalid unlock response: {}", err))
-    }
-
     pub async fn logout_owner(&self, server_url: &str) -> Result<(), String> {
-        let base = normalize_server_url(server_url)?;
+        let (base, origin, http) = self.ensure_origin_session(server_url)?;
         let endpoint = format!("{}/api/v1/auth/logout", base);
         let resp = self
-            .with_auth(self.http.post(&endpoint), &base)
+            .with_auth(http.post(&endpoint), &origin)
             .send()
             .await
             .map_err(|err| format!("Failed to reach logout endpoint: {}", err))?;
-        self.clear_tokens();
+        self.clear_session();
 
         if !resp.status().is_success() {
             return Err(format!("Logout failed (HTTP {})", resp.status().as_u16()));
@@ -348,17 +405,17 @@ impl LearningOsClient {
     }
 
     pub async fn list_workspaces(&self, server_url: &str) -> Result<Vec<WorkspaceSummary>, String> {
-        let base = normalize_server_url(server_url)?;
+        let (base, origin, http) = self.ensure_origin_session(server_url)?;
         let endpoint = format!("{}/api/v1/workspaces", base);
         let mut resp = self
-            .with_auth(self.http.get(&endpoint), &base)
+            .with_auth(http.get(&endpoint), &origin)
             .send()
             .await
             .map_err(|err| format!("Failed to fetch workspaces: {}", err))?;
 
-        if resp.status().as_u16() == 401 && self.try_refresh_tokens(&base).await {
+        if resp.status().as_u16() == 401 && self.try_refresh_tokens(&base, &origin, &http).await {
             resp = self
-                .with_auth(self.http.get(&endpoint), &base)
+                .with_auth(http.get(&endpoint), &origin)
                 .send()
                 .await
                 .map_err(|err| format!("Failed to fetch workspaces: {}", err))?;
@@ -384,17 +441,17 @@ impl LearningOsClient {
         server_url: &str,
         workspace_id: &str,
     ) -> Result<Vec<KnowledgeNodeSummary>, String> {
-        let base = normalize_server_url(server_url)?;
+        let (base, origin, http) = self.ensure_origin_session(server_url)?;
         let endpoint = format!("{}/api/v1/workspaces/{}/tree", base, workspace_id);
         let mut resp = self
-            .with_auth(self.http.get(&endpoint), &base)
+            .with_auth(http.get(&endpoint), &origin)
             .send()
             .await
             .map_err(|err| format!("Failed to fetch knowledge tree: {}", err))?;
 
-        if resp.status().as_u16() == 401 && self.try_refresh_tokens(&base).await {
+        if resp.status().as_u16() == 401 && self.try_refresh_tokens(&base, &origin, &http).await {
             resp = self
-                .with_auth(self.http.get(&endpoint), &base)
+                .with_auth(http.get(&endpoint), &origin)
                 .send()
                 .await
                 .map_err(|err| format!("Failed to fetch knowledge tree: {}", err))?;
@@ -428,7 +485,7 @@ impl LearningOsClient {
         suggested_node: Option<&KnowledgeNodeSummary>,
         tags: Vec<String>,
     ) -> Result<InboxCaptureResult, String> {
-        let base = normalize_server_url(server_url)?;
+        let (base, origin, http) = self.ensure_origin_session(server_url)?;
         let endpoint = format!("{}/api/v1/workspaces/{}/inbox", base, workspace_id);
         let payload = CreateInboxTaskPayload {
             title,
@@ -437,15 +494,15 @@ impl LearningOsClient {
         };
 
         let mut resp = self
-            .with_auth(self.http.post(&endpoint), &base)
+            .with_auth(http.post(&endpoint), &origin)
             .json(&payload)
             .send()
             .await
             .map_err(|err| format!("Failed to capture task to Inbox: {}", err))?;
 
-        if resp.status().as_u16() == 401 && self.try_refresh_tokens(&base).await {
+        if resp.status().as_u16() == 401 && self.try_refresh_tokens(&base, &origin, &http).await {
             resp = self
-                .with_auth(self.http.post(&endpoint), &base)
+                .with_auth(http.post(&endpoint), &origin)
                 .json(&payload)
                 .send()
                 .await
@@ -532,5 +589,146 @@ mod tests {
         assert_eq!(flat[1].name, "Raft");
         assert_eq!(flat[1].parent_id.as_deref(), Some("root-1"));
         assert_eq!(flat[2].name, "Paxos");
+    }
+
+    #[test]
+    fn isolates_tokens_strictly_by_canonical_origin_across_host_port_and_scheme() {
+        let client = LearningOsClient::new().unwrap();
+        let (_, origin_a, _) = client
+            .ensure_origin_session("http://localhost:8089/subpath")
+            .unwrap();
+        assert_eq!(origin_a, "http://localhost:8089");
+
+        client.store_tokens_for(
+            &origin_a,
+            "access-token-a".to_string(),
+            "refresh-token-a".to_string(),
+        );
+        assert_eq!(
+            client.current_access_token_for("http://localhost:8089").as_deref(),
+            Some("access-token-a")
+        );
+        assert_eq!(
+            client.current_refresh_token_for("http://localhost:8089").as_deref(),
+            Some("refresh-token-a")
+        );
+
+        // Different port, scheme, or host must NEVER read origin A's credentials.
+        assert_eq!(client.current_access_token_for("http://localhost:8080"), None);
+        assert_eq!(client.current_access_token_for("https://localhost:8089"), None);
+        assert_eq!(
+            client.current_access_token_for("http://learning.example.com:8089"),
+            None
+        );
+
+        // Switching serverUrl to another port immediately clears previous origin's session.
+        let (_, origin_b, _) = client
+            .ensure_origin_session("http://localhost:8080")
+            .unwrap();
+        assert_eq!(origin_b, "http://localhost:8080");
+        assert_eq!(client.current_access_token_for("http://localhost:8080"), None);
+        assert_eq!(client.current_access_token_for("http://localhost:8089"), None);
+        assert_eq!(client.current_refresh_token_for("http://localhost:8089"), None);
+    }
+
+    #[test]
+    fn clear_if_origin_changed_clears_on_port_or_scheme_change_only() {
+        let client = LearningOsClient::new().unwrap();
+        let (_, origin, _) = client
+            .ensure_origin_session("https://learning.example.com:443/")
+            .unwrap();
+        client.store_tokens_for(&origin, "tok-1".to_string(), "rt-1".to_string());
+
+        // Same canonical origin (default port 443 omitted) keeps tokens intact.
+        client.clear_if_origin_changed("https://learning.example.com/workbench");
+        assert_eq!(
+            client
+                .current_access_token_for("https://learning.example.com")
+                .as_deref(),
+            Some("tok-1")
+        );
+
+        // Different scheme clears tokens immediately.
+        client.clear_if_origin_changed("http://learning.example.com");
+        assert_eq!(
+            client.current_access_token_for("https://learning.example.com"),
+            None
+        );
+    }
+
+    #[test]
+    fn never_leaks_bearer_or_cookies_when_switching_servers_over_http() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+        use std::sync::{Arc, Mutex as StdMutex};
+        use std::thread;
+
+        let listener_a = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port_a = listener_a.local_addr().unwrap().port();
+        let server_a = thread::spawn(move || {
+            let (mut stream, _) = listener_a.accept().unwrap();
+            let mut buf = [0u8; 4096];
+            let _ = stream.read(&mut buf);
+            let body = r#"{"session":{"authenticated":true,"authRequired":true},"accessToken":"secret-a-jwt","refreshToken":"secret-a-rt"}"#;
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nSet-Cookie: los_access_token=cookie-a; Path=/api; HttpOnly\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(),
+                body
+            );
+            let _ = stream.write_all(resp.as_bytes());
+        });
+
+        let listener_b = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port_b = listener_b.local_addr().unwrap().port();
+        let captured_b = Arc::new(StdMutex::new(String::new()));
+        let captured_b_clone = Arc::clone(&captured_b);
+        let server_b = thread::spawn(move || {
+            let (mut stream, _) = listener_b.accept().unwrap();
+            let mut buf = [0u8; 4096];
+            let n = stream.read(&mut buf).unwrap_or(0);
+            *captured_b_clone.lock().unwrap() = String::from_utf8_lossy(&buf[..n]).to_string();
+            let body = r#"{"authenticated":false,"authRequired":true}"#;
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(),
+                body
+            );
+            let _ = stream.write_all(resp.as_bytes());
+        });
+
+        tauri::async_runtime::block_on(async {
+            let client = LearningOsClient::new().unwrap();
+            let url_a = format!("http://127.0.0.1:{}", port_a);
+            let url_b = format!("http://127.0.0.1:{}", port_b);
+
+            let session_a = client
+                .login_account(&url_a, "user@example.com", "StrongPass123!")
+                .await
+                .unwrap();
+            assert!(session_a.authenticated);
+
+            // Switch to Server B on a different port of the same host (127.0.0.1)
+            let session_b = client.get_session(&url_b).await.unwrap();
+            assert!(!session_b.authenticated);
+        });
+
+        server_a.join().unwrap();
+        server_b.join().unwrap();
+
+        let req_to_b = captured_b.lock().unwrap().to_lowercase();
+        assert!(
+            !req_to_b.contains("authorization:"),
+            "Server B must not receive Authorization header from Server A: {}",
+            req_to_b
+        );
+        assert!(
+            !req_to_b.contains("cookie:"),
+            "Server B must not receive Cookie header from Server A: {}",
+            req_to_b
+        );
+        assert!(
+            !req_to_b.contains("secret-a-jwt") && !req_to_b.contains("cookie-a"),
+            "Server B must not receive any credential material from Server A"
+        );
     }
 }

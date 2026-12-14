@@ -2289,14 +2289,6 @@
         },
         "type" : "object"
       },
-      "UnlockRequest" : {
-        "properties" : {
-          "passcode" : {
-            "type" : "string"
-          }
-        },
-        "type" : "object"
-      },
       "UpdateCycleRequest" : {
         "properties" : {
           "endDate" : {
@@ -3237,34 +3229,6 @@
         } ],
         "responses" : {
           "200" : {
-            "description" : "OK"
-          }
-        },
-        "tags" : [ "auth-session-controller" ]
-      }
-    },
-    "/api/v1/auth/unlock" : {
-      "post" : {
-        "operationId" : "unlock",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/UnlockRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "type" : "object"
-                }
-              }
-            },
             "description" : "OK"
           }
         },

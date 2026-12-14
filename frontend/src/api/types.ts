@@ -396,10 +396,6 @@ export interface TrashedTaskItem {
   version: number
 }
 
-export interface UnlockRequest {
-  passcode: string
-}
-
 export interface LoginRequest {
   deviceLabel?: string | null
   email: string

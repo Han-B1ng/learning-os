@@ -23,7 +23,6 @@ import java.util.Set;
 class OwnerRequestConfig implements WebMvcConfigurer, HandlerInterceptor {
     private static final Set<String> WRITE_METHODS = Set.of("POST", "PUT", "PATCH", "DELETE");
     private static final Set<String> PUBLIC_AUTH_WRITES = Set.of(
-            "/api/v1/auth/unlock",
             "/api/v1/auth/login",
             "/api/v1/auth/register",
             "/api/v1/auth/refresh",

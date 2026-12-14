@@ -3,6 +3,7 @@ package com.learningos.common.identity;
 import com.learningos.common.web.UnauthorizedException;
 
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Provides the active user identity for the current request/execution context.
@@ -11,6 +12,10 @@ import java.util.Optional;
 public interface CurrentUserProvider {
 
     Optional<CurrentUser> getCurrentUser();
+
+    default Optional<UUID> getCurrentSessionId() {
+        return Optional.empty();
+    }
 
     default CurrentUser requireCurrentUser() {
         return RequestActorContext.get()

@@ -12,7 +12,6 @@ import type {
   RegisterRequest,
   RevokeOthersResponse,
   SessionState,
-  UnlockRequest,
   UpdateProfileRequest,
   UpdateUserStatusRequest,
 } from './types'
@@ -30,7 +29,6 @@ export type {
   RegisterRequest,
   RevokeOthersResponse,
   SessionState,
-  UnlockRequest,
   UpdateProfileRequest,
   UpdateUserStatusRequest,
 }
@@ -57,11 +55,6 @@ export async function registerWithInvite(payload: RegisterRequest): Promise<Auth
 export async function refreshAuthSession(): Promise<AuthTokenResponse> {
   const { data } = await apiClient.post<AuthTokenResponse>('/api/v1/auth/refresh')
   return data
-}
-
-export async function unlockOwnerSession(passcode: string): Promise<void> {
-  const payload: UnlockRequest = { passcode }
-  await apiClient.post('/api/v1/auth/unlock', payload)
 }
 
 export async function logoutOwnerSession(): Promise<void> {

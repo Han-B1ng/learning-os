@@ -15,7 +15,7 @@ PR 检查运行前后端测试和镜像构建。合入 `main` 后，CI 发布两
    ORDER BY id;
    ```
 
-4. 在服务器创建 `/opt/learning-os`，按 [.env.example](.env.example) 创建部署账号所有、权限为 `0600` 的 `.env`。用独立随机值生成口令和会话签名密钥，例如分别使用 `openssl rand -hex 18` 和 `openssl rand -hex 32`。把口令交给主人并留存在密码管理器里。稳定保管签名密钥，修改它会使既有会话失效。如需启用 Notion 等外部集成的 `AES-256-GCM` 凭据加密，可额外配置 `INTEGRATION_ENCRYPTION_KEY`（例如 `openssl rand -base64 32`，留空不影响基础启动，更换会导致既有加密凭据需重新绑定）。服务器仅保存 `learning_os_app.<project_ref>` 的 Transaction Pooler 凭据，端口 `6543`，JDBC 参数 `sslmode=require&prepareThreshold=0`。数据库 schema 就绪后再部署，迁移在服务器外由单独授权的连接执行。
+4. 在服务器创建 `/opt/learning-os`，按 [.env.example](.env.example) 创建部署账号所有、权限为 `0600` 的 `.env`。使用 `openssl rand -hex 32` 生成独立的 `AUTH_JWT_SECRET`（至少 32 位，稳定保管，修改会使既有会话失效）；首次空库部署可设置一次性的 `AUTH_BOOTSTRAP_ADMIN_PASSWORD`（例如 `openssl rand -hex 18`），管理员登录后改密即可清空该环境变量（已有 `password_hash` 时环境变量绝不参与登录校验，也不会覆盖已修改的密码）。如需启用 Notion 等外部集成的 `AES-256-GCM` 凭据加密，可额外配置 `INTEGRATION_ENCRYPTION_KEY`（例如 `openssl rand -base64 32`，留空不影响基础启动，更换会导致既有加密凭据需重新绑定）。服务器仅保存 `learning_os_app.<project_ref>` 的 Transaction Pooler 凭据，端口 `6543`，JDBC 参数 `sslmode=require&prepareThreshold=0`。数据库 schema 就绪后再部署，迁移在服务器外由单独授权的连接执行。
 5. 使用现有入口代理接新的 HTTPS 域名。Nginx 可按 [host-site.conf.example](nginx/host-site.conf.example) 增加独立站点，先配置证书，再运行 `nginx -t` 并 reload。Caddy 可在现有 Caddyfile 添加独立域名块，`reverse_proxy 127.0.0.1:8089`，在代理块内将 `X-Real-IP` 显式覆写为 `{remote_host}` 并删除 `Forwarded`，用 `caddy validate` 检查后 reload。若入口前另有代理，先按实际拓扑配置可信代理后再使用客户端 IP。保持应用发布端口仅监听回环地址。
 6. 在 GitHub 配置 `production` Environment，仅授权从 `main` 部署。套餐支持时加 Required reviewers `Han-B1ng` 并允许唯一审批人审批自己触发的发布。使用 `gh secret set --env production` 标准输入安全写入 `PRODUCTION_SSH_HOST`、`PRODUCTION_SSH_USER`、`PRODUCTION_SSH_KEY` 和 `PRODUCTION_SSH_KNOWN_HOSTS`，非默认端口另设置 `PRODUCTION_SSH_PORT`。从受信渠道取得 SSH 主机公钥并本地核对指纹。以 root 安装 `scripts/ssh-command.sh` 到 `/opt/learning-os/scripts/ssh-command.sh`，权限 `0700`，给部署专用公钥设置 `restrict,command="/opt/learning-os/scripts/ssh-command.sh"`。该密钥只能运行发布命令及传输经过审批的发布产物。服务器需有 Docker Compose、curl、python3、timeout、flock 和 tar。
 
@@ -27,7 +27,7 @@ PR 检查运行前后端测试和镜像构建。合入 `main` 后，CI 发布两
 
 - HTTP 应返回 `301`，HTTPS 证书应匹配发布域名。
 - 未认证的 `GET /api/v1/workspaces` 应返回 `401`，`GET /api/v1/health` 应返回 `200` 且 `database` 为 `UP`。
-- 浏览器通过邮箱与密码（或首次部署时的 `OWNER_EMAIL` + `OWNER_AUTH_PASSCODE` 初始管理员凭据）登录后，验证 `los_access_token`（`Path=/api`）与 `los_refresh_token`（`Path=/api/v1/auth`）两个 `HttpOnly` Cookie 标志，并核对原有学习空间、图谱、仪表盘、动态及“账号与安全 / 用户与邀请管理”页签。V008 迁移完成后，如使用 Supabase RLS，请重新执行 `deploy/supabase/00_init_roles_and_hardening.sql` 第 3 段为新表 `auth_refresh_sessions`、`user_invites` 启用 RLS 与角色权限。
+- 浏览器通过邮箱与密码（首次部署时使用 `OWNER_EMAIL` + `AUTH_BOOTSTRAP_ADMIN_PASSWORD` 登录并建议立即修改密码）登录后，验证 `los_access_token`（`Path=/api`）与 `los_refresh_token`（`Path=/api/v1/auth`）两个 `HttpOnly` Cookie 标志，并核对原有学习空间、图谱、仪表盘、动态及“账号与安全 / 用户与邀请管理”页签。V008 迁移完成后，如使用 Supabase RLS，请重新执行 `deploy/supabase/00_init_roles_and_hardening.sql` 第 3 段为新表 `auth_refresh_sessions`、`user_invites` 启用 RLS 与角色权限。
 - 用 MCP 客户端确认无令牌的请求返回 `401`，用现有授权令牌完成初始化并调用 `tools/list`，核对 19 项工具。令牌仅保留在本机受保护的客户端配置。
 
 首次发布失败时，脚本会移除本次创建的 Learning OS 容器。上线后至少有两个不同的健康版本才可完成真实的一键回退验收。

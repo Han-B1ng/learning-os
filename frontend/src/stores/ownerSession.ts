@@ -1,12 +1,16 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { normalizeApiError } from '@/api/client'
+import {
+  broadcastAuthLogout,
+  normalizeApiError,
+  runCoordinatedRefresh,
+  subscribeAuthBroadcast,
+} from '@/api/client'
 import {
   fetchOwnerSession,
   loginWithPassword,
   logoutOwnerSession,
   registerWithInvite,
-  unlockOwnerSession,
   type CurrentUser,
 } from '@/api/ownerAuth'
 
@@ -23,8 +27,19 @@ export const useOwnerSessionStore = defineStore('ownerSession', () => {
   const unlockError = ref('')
   const lockError = ref('')
   const retryAfterSeconds = ref(0)
+  const userInitiatedLogout = ref(false)
 
   let retryTimer: ReturnType<typeof setInterval> | null = null
+
+  subscribeAuthBroadcast({
+    onLogout: () => {
+      userInitiatedLogout.value = true
+      user.value = null
+      currentSessionId.value = null
+      unlockError.value = ''
+      phase.value = 'locked'
+    },
+  })
 
   const isAdmin = computed(() => user.value?.systemRole === 'admin')
 
@@ -58,12 +73,19 @@ export const useOwnerSessionStore = defineStore('ownerSession', () => {
     currentSessionId.value = session.currentSessionId ?? null
     user.value = session.user ?? null
     phase.value = session.authenticated === true ? 'unlocked' : 'locked'
+    return session
   }
 
   async function checkSession() {
     phase.value = 'checking'
     try {
-      await readSession()
+      const session = await readSession()
+      if (!session.authenticated && session.authRequired && !userInitiatedLogout.value) {
+        const refreshed = await runCoordinatedRefresh()
+        if (refreshed) {
+          await readSession()
+        }
+      }
     } catch {
       phase.value = 'unavailable'
     }
@@ -86,6 +108,7 @@ export const useOwnerSessionStore = defineStore('ownerSession', () => {
     unlockError.value = ''
     startCooldown(0)
     try {
+      userInitiatedLogout.value = false
       await loginWithPassword({ email: email.trim(), password })
       await readSession()
       if (phase.value === 'locked') {
@@ -114,6 +137,7 @@ export const useOwnerSessionStore = defineStore('ownerSession', () => {
     unlockError.value = ''
     startCooldown(0)
     try {
+      userInitiatedLogout.value = false
       await registerWithInvite({
         email: email.trim(),
         displayName: displayName.trim(),
@@ -141,32 +165,6 @@ export const useOwnerSessionStore = defineStore('ownerSession', () => {
     }
   }
 
-  async function unlock(passcode: string) {
-    if (phase.value !== 'locked' || unlocking.value) return
-    unlocking.value = true
-    unlockError.value = ''
-    startCooldown(0)
-    try {
-      await unlockOwnerSession(passcode)
-      await readSession()
-      if (phase.value === 'locked') {
-        unlockError.value = '浏览器未能建立会话，请确认已允许此站点保存 Cookie。'
-      }
-    } catch (error) {
-      const normalized = normalizeApiError(error)
-      if (normalized.status === 429) {
-        startCooldown(normalized.retryAfterSeconds ?? 60)
-        unlockError.value = '尝试次数过多，请稍后再试。'
-      } else if (normalized.status === 401) {
-        unlockError.value = '解锁口令不正确。'
-      } else {
-        unlockError.value = '暂时无法解锁，请稍后重试。'
-      }
-    } finally {
-      unlocking.value = false
-    }
-  }
-
   async function lock() {
     if (phase.value !== 'unlocked' || !authRequired.value || locking.value) return
     await logout()
@@ -178,10 +176,12 @@ export const useOwnerSessionStore = defineStore('ownerSession', () => {
     lockError.value = ''
     try {
       await logoutOwnerSession()
+      userInitiatedLogout.value = true
       user.value = null
       currentSessionId.value = null
       unlockError.value = ''
       phase.value = 'locked'
+      broadcastAuthLogout()
     } catch {
       lockError.value = '暂时无法退出登录，请重试。'
     } finally {
@@ -206,7 +206,6 @@ export const useOwnerSessionStore = defineStore('ownerSession', () => {
     setUserProfile,
     login,
     register,
-    unlock,
     lock,
     logout,
   }

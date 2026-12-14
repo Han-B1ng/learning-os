@@ -1,5 +1,6 @@
 package com.learningos.workspace.service;
 
+import com.learningos.common.event.AuthSessionInvalidatedEvent;
 import com.learningos.common.event.WorkspaceChangedEvent;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -162,5 +163,51 @@ class WorkspaceEventBroadcasterTest {
 
         created.get(0).complete();
         assertThat(broadcaster.activeSubscriptionCount(ws)).isEqualTo(0);
+    }
+
+    @Test
+    void closesMatchingSseStreamsImmediatelyOnSessionInvalidationEvents() {
+        List<RecordingEmitter> created = new ArrayList<>();
+        WorkspaceEventBroadcaster broadcaster = new WorkspaceEventBroadcaster(() -> {
+            RecordingEmitter emitter = new RecordingEmitter();
+            created.add(emitter);
+            return emitter;
+        });
+
+        UUID ws1 = UUID.randomUUID();
+        UUID ws2 = UUID.randomUUID();
+        UUID userA = UUID.randomUUID();
+        UUID userB = UUID.randomUUID();
+        UUID sessionA1 = UUID.randomUUID();
+        UUID sessionA2 = UUID.randomUUID();
+        UUID sessionA3 = UUID.randomUUID();
+        UUID sessionB1 = UUID.randomUUID();
+
+        broadcaster.subscribe(ws1, userA, sessionA1); // created[0]
+        broadcaster.subscribe(ws1, userA, sessionA2); // created[1]
+        broadcaster.subscribe(ws1, userA, sessionA3); // created[2]
+        broadcaster.subscribe(ws2, userB, sessionB1); // created[3]
+
+        // 1. Single-session revoke closes only sessionA1
+        broadcaster.onAuthSessionInvalidated(AuthSessionInvalidatedEvent.singleSession(userA, sessionA1));
+        assertThat(created.get(0).completed.get()).isTrue();
+        assertThat(created.get(1).completed.get()).isFalse();
+        assertThat(created.get(2).completed.get()).isFalse();
+        assertThat(created.get(3).completed.get()).isFalse();
+        assertThat(broadcaster.activeSubscriptionCount(ws1)).isEqualTo(2);
+
+        // 2. Revoke-others keeping sessionA2 closes sessionA3, keeps sessionA2 and userB untouched
+        broadcaster.onAuthSessionInvalidated(AuthSessionInvalidatedEvent.allOtherSessions(userA, sessionA2));
+        assertThat(created.get(1).completed.get()).isFalse();
+        assertThat(created.get(2).completed.get()).isTrue();
+        assertThat(created.get(3).completed.get()).isFalse();
+        assertThat(broadcaster.activeSubscriptionCount(ws1)).isEqualTo(1);
+
+        // 3. All-user-sessions revoke (e.g. admin disable) closes remaining sessionA2, leaves userB untouched
+        broadcaster.onAuthSessionInvalidated(AuthSessionInvalidatedEvent.allUserSessions(userA));
+        assertThat(created.get(1).completed.get()).isTrue();
+        assertThat(created.get(3).completed.get()).isFalse();
+        assertThat(broadcaster.activeSubscriptionCount(ws1)).isEqualTo(0);
+        assertThat(broadcaster.activeSubscriptionCount(ws2)).isEqualTo(1);
     }
 }

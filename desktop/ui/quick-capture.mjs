@@ -97,7 +97,7 @@ async function refreshContext() {
     const msg = String(err);
     if (msg.includes('UNAUTHORIZED')) {
       els.unlockBar.classList.remove('hidden');
-      els.status.textContent = 'Owner session locked — enter passcode to unlock';
+      els.status.textContent = 'Sign in required — enter email and password';
     } else {
       els.status.textContent = `Connection issue: ${msg}`;
     }
@@ -142,15 +142,14 @@ async function submitCapture() {
 
 async function unlockInline() {
   const email = els.email?.value.trim() ?? '';
-  const passcode = els.passcode.value;
-  if (!passcode) return;
+  const password = els.passcode.value;
+  if (!email || !password) {
+    els.status.textContent = 'Please enter both email and password';
+    return;
+  }
   els.unlockBtn.disabled = true;
   try {
-    if (email) {
-      await invoke('login_server', { email, password: passcode });
-    } else {
-      await invoke('unlock_server', { passcode });
-    }
+    await invoke('login_server', { email, password });
     els.passcode.value = '';
     els.unlockBar.classList.add('hidden');
     await refreshContext();

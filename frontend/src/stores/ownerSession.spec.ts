@@ -2,12 +2,13 @@ import { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getMcpEndpoint } from '@/api/aiConnections'
-import { apiClient, watchUnauthorizedRequests } from '@/api/client'
+import { apiClient, runCoordinatedRefresh, watchUnauthorizedRequests } from '@/api/client'
 import { useOwnerSessionStore } from './ownerSession'
 
 const originalAdapter = apiClient.defaults.adapter
 const sessionPath = '/api/v1/auth/session'
-const unlockPath = '/api/v1/auth/unlock'
+const loginPath = '/api/v1/auth/login'
+const refreshPath = '/api/v1/auth/refresh'
 const logoutPath = '/api/v1/auth/logout'
 const workspacePath = '/api/v1/workspaces'
 
@@ -20,18 +21,24 @@ function failure(config: InternalAxiosRequestConfig, status: number) {
 }
 
 beforeEach(() => setActivePinia(createPinia()))
-afterEach(() => { apiClient.defaults.adapter = originalAdapter })
+afterEach(() => {
+  apiClient.defaults.adapter = originalAdapter
+  vi.unstubAllGlobals()
+})
 
 describe('owner workbench session', () => {
-  it('requires a verified session before unlocking and clears it on logout', async () => {
+  it('requires a verified session before unlocking via login and clears it on logout', async () => {
     const session = useOwnerSessionStore()
     const paths: (string | undefined)[] = []
     let cookieAccepted = false
     apiClient.defaults.adapter = async (config) => {
       paths.push(config.url)
       expect(config.withCredentials).toBe(true)
-      if (config.url === unlockPath) {
-        expect(JSON.parse(config.data)).toEqual({ passcode: 'test-input' })
+      if (config.url === refreshPath) {
+        throw failure(config, 401)
+      }
+      if (config.url === loginPath) {
+        expect(JSON.parse(config.data)).toEqual({ email: 'owner@learningos.local', password: 'test-password' })
         cookieAccepted = true
         return response(config, 200)
       }
@@ -45,21 +52,82 @@ describe('owner workbench session', () => {
     expect(session.phase).toBe('checking')
     await session.checkSession()
     expect(session.phase).toBe('locked')
-    await session.unlock('test-input')
+    await session.login('owner@learningos.local', 'test-password')
     expect(session.phase).toBe('unlocked')
     expect(session.authRequired).toBe(true)
     await session.lock()
     expect(session.phase).toBe('locked')
-    expect(paths).toEqual([sessionPath, unlockPath, sessionPath, logoutPath])
+    expect(paths).toEqual([sessionPath, refreshPath, loginPath, sessionPath, logoutPath])
+  })
+
+  it('silently refreshes on cold open when access token expired but refresh cookie is valid', async () => {
+    const session = useOwnerSessionStore()
+    const paths: (string | undefined)[] = []
+    let refreshed = false
+    const activeUser = {
+      id: '01900000-0000-7000-8000-000000000010',
+      email: 'cold@learningos.local',
+      displayName: 'Cold Open User',
+      systemRole: 'user' as const,
+    }
+
+    apiClient.defaults.adapter = async (config) => {
+      paths.push(config.url)
+      if (config.url === refreshPath) {
+        refreshed = true
+        return response(config, 200, { session: { authenticated: true, authRequired: true, user: activeUser } })
+      }
+      return response(config, 200, {
+        authenticated: refreshed,
+        authRequired: true,
+        currentSessionId: refreshed ? '01900000-0000-7000-8000-000000000099' : null,
+        user: refreshed ? activeUser : null,
+      })
+    }
+
+    await session.checkSession()
+    expect(session.phase).toBe('unlocked')
+    expect(session.user?.email).toBe('cold@learningos.local')
+    expect(paths).toEqual([sessionPath, refreshPath, sessionPath])
+  })
+
+  it('does not silently refresh right after explicit logout', async () => {
+    const session = useOwnerSessionStore()
+    let refreshCalls = 0
+    let authenticated = true
+
+    apiClient.defaults.adapter = async (config) => {
+      if (config.url === refreshPath) {
+        refreshCalls += 1
+        authenticated = true
+        return response(config, 200)
+      }
+      if (config.url === logoutPath) {
+        authenticated = false
+        return response(config, 204)
+      }
+      return response(config, 200, { authenticated, authRequired: true, user: null })
+    }
+
+    await session.checkSession()
+    expect(session.phase).toBe('unlocked')
+    await session.logout()
+    expect(session.phase).toBe('locked')
+
+    await session.checkSession()
+    expect(session.phase).toBe('locked')
+    expect(refreshCalls).toBe(0)
   })
 
   it('does not open the workbench when the browser does not retain the cookie', async () => {
     const session = useOwnerSessionStore()
-    apiClient.defaults.adapter = async (config) =>
-      response(config, 200, { authenticated: false, authRequired: true, user: null })
+    apiClient.defaults.adapter = async (config) => {
+      if (config.url === refreshPath) throw failure(config, 401)
+      return response(config, 200, { authenticated: false, authRequired: true, user: null })
+    }
 
     await session.checkSession()
-    await session.unlock('test-input')
+    await session.login('owner@learningos.local', 'test-password')
     expect(session.phase).toBe('locked')
     expect(session.unlockError).toContain('Cookie')
   })
@@ -76,29 +144,30 @@ describe('owner workbench session', () => {
     expect(adapter).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps the gate closed for invalid session responses and rate-limited unlocks', async () => {
+  it('keeps the gate closed for invalid session responses and rate-limited logins', async () => {
     const session = useOwnerSessionStore()
     apiClient.defaults.adapter = async (config) => response(config, 200, '<html>')
     await session.checkSession()
     expect(session.phase).toBe('unavailable')
 
     apiClient.defaults.adapter = async (config) => {
-      if (config.url === unlockPath) throw failure(config, 429)
+      if (config.url === refreshPath) throw failure(config, 401)
+      if (config.url === loginPath) throw failure(config, 429)
       return response(config, 200, { authenticated: false, authRequired: true, user: null })
     }
     await session.checkSession()
-    await session.unlock('test-input')
+    await session.login('owner@learningos.local', 'test-password')
     expect(session.phase).toBe('locked')
-    expect(session.unlockError).toContain('尝试次数过多')
+    expect(session.unlockError).toContain('冷却')
   })
 
-  it('does not treat a rejected unlock as a session expiry', async () => {
+  it('does not treat a rejected login as a session expiry', async () => {
     const unauthorized = vi.fn()
     const stop = watchUnauthorizedRequests(unauthorized)
     apiClient.defaults.adapter = async (config) => { throw failure(config, 401) }
 
     try {
-      await expect(apiClient.post(unlockPath)).rejects.toMatchObject({ response: { status: 401 } })
+      await expect(apiClient.post(loginPath)).rejects.toMatchObject({ response: { status: 401 } })
       expect(unauthorized).not.toHaveBeenCalled()
       await expect(apiClient.get(workspacePath)).rejects.toMatchObject({ response: { status: 401 } })
       expect(unauthorized).toHaveBeenCalledOnce()
@@ -138,7 +207,10 @@ describe('owner workbench session', () => {
     let activeUser: { id: string; email: string; displayName: string; systemRole: 'admin' | 'user' } | null = null
 
     apiClient.defaults.adapter = async (config) => {
-      if (config.url === '/api/v1/auth/login') {
+      if (config.url === refreshPath) {
+        throw failure(config, 401)
+      }
+      if (config.url === loginPath) {
         const body = JSON.parse(config.data)
         expect(body).toEqual({ email: 'admin@learningos.local', password: 'secret-password' })
         activeUser = {
@@ -196,7 +268,7 @@ describe('owner workbench session', () => {
     let refreshCalls = 0
 
     apiClient.defaults.adapter = async (config) => {
-      if (config.url === '/api/v1/auth/refresh') {
+      if (config.url === refreshPath) {
         refreshCalls += 1
         await new Promise((r) => setTimeout(r, 15))
         refreshed = true
@@ -222,5 +294,27 @@ describe('owner workbench session', () => {
     } finally {
       stop()
     }
+  })
+
+  it('coordinates refresh via Web Locks API when available', async () => {
+    const lockRequest = vi.fn(async (_name: string, callback: () => Promise<boolean>) => callback())
+    vi.stubGlobal('navigator', {
+      ...globalThis.navigator,
+      locks: { request: lockRequest },
+    })
+
+    let refreshCalls = 0
+    apiClient.defaults.adapter = async (config) => {
+      if (config.url === refreshPath) {
+        refreshCalls += 1
+        return response(config, 200, { session: { authenticated: true, authRequired: true, user: null } })
+      }
+      return response(config, 200, { authenticated: true, authRequired: true, user: null })
+    }
+
+    const ok = await runCoordinatedRefresh()
+    expect(ok).toBe(true)
+    expect(lockRequest).toHaveBeenCalledWith('learning-os-auth-refresh', expect.any(Function))
+    expect(refreshCalls).toBe(1)
   })
 })

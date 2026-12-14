@@ -7,6 +7,7 @@ import com.learningos.common.identity.CurrentUserProvider;
 import com.learningos.common.identity.FixedTestIdentityProperties;
 import com.learningos.common.identity.JwtTokenService;
 import com.learningos.common.identity.OwnerAuthProperties;
+import com.learningos.identity.mapper.AuthRefreshSessionMapper;
 import com.learningos.identity.mapper.UserMapper;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -39,6 +40,7 @@ public class JwtCurrentUserProvider implements CurrentUserProvider {
     private final FixedTestIdentityProperties devIdentityProperties;
     private final Environment environment;
     private final UserMapper userMapper;
+    private final AuthRefreshSessionMapper refreshSessionMapper;
     private final JwtTokenService jwtTokenService;
 
     public JwtCurrentUserProvider(
@@ -46,12 +48,14 @@ public class JwtCurrentUserProvider implements CurrentUserProvider {
             FixedTestIdentityProperties devIdentityProperties,
             Environment environment,
             UserMapper userMapper,
+            AuthRefreshSessionMapper refreshSessionMapper,
             ObjectMapper objectMapper
     ) {
         this.authProperties = authProperties;
         this.devIdentityProperties = devIdentityProperties;
         this.environment = environment;
         this.userMapper = userMapper;
+        this.refreshSessionMapper = refreshSessionMapper;
         this.jwtTokenService = new JwtTokenService(
                 authProperties.jwtSecret(),
                 Duration.ofMinutes(authProperties.accessTtlMinutes()),
@@ -80,6 +84,7 @@ public class JwtCurrentUserProvider implements CurrentUserProvider {
         return context.map(AuthenticatedContext::user);
     }
 
+    @Override
     public Optional<UUID> getCurrentSessionId() {
         return resolveAuthenticatedContext().flatMap(ctx -> Optional.ofNullable(ctx.sessionId()));
     }
@@ -143,6 +148,10 @@ public class JwtCurrentUserProvider implements CurrentUserProvider {
             return Optional.empty();
         }
         if (row.getTokenVersion() != claims.tokenVersion()) {
+            return Optional.empty();
+        }
+        if (claims.sessionId() != null
+                && !refreshSessionMapper.isActiveSession(claims.sessionId(), row.getId())) {
             return Optional.empty();
         }
         CurrentUser user = new CurrentUser(

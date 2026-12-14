@@ -66,6 +66,19 @@ pub fn normalize_server_url(raw: &str) -> Result<String, String> {
     Ok(normalized)
 }
 
+/// Extracts the canonical RFC 6454 origin (`scheme://host[:port]`) for a validated server URL.
+/// Used to strictly isolate in-memory JWTs, refresh tokens, and cookie stores per server origin.
+pub fn canonical_origin(raw: &str) -> Result<String, String> {
+    let normalized = normalize_server_url(raw)?;
+    let parsed = Url::parse(&normalized)
+        .map_err(|err| format!("Invalid server URL '{}': {}", normalized, err))?;
+    let origin = parsed.origin().ascii_serialization();
+    if origin == "null" || origin.is_empty() {
+        return Err(format!("Could not determine origin for '{}'", normalized));
+    }
+    Ok(origin)
+}
+
 pub fn normalize_shortcut(raw: &str) -> Result<String, String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
@@ -146,6 +159,34 @@ mod tests {
         assert!(normalize_server_url("https://user:pass@example.com").is_err());
         assert!(normalize_server_url("https://example.com?token=1").is_err());
         assert!(normalize_server_url("https://example.com#frag").is_err());
+    }
+
+    #[test]
+    fn extracts_canonical_origin_with_scheme_host_and_non_default_port() {
+        assert_eq!(
+            canonical_origin("HTTP://LOCALHOST:8089/subpath/").unwrap(),
+            "http://localhost:8089"
+        );
+        assert_eq!(
+            canonical_origin("http://learning.example.com:80/api").unwrap(),
+            "http://learning.example.com"
+        );
+        assert_eq!(
+            canonical_origin("https://learning.example.com:443/").unwrap(),
+            "https://learning.example.com"
+        );
+        assert_eq!(
+            canonical_origin("https://learning.example.com:8443/").unwrap(),
+            "https://learning.example.com:8443"
+        );
+        assert_ne!(
+            canonical_origin("http://localhost:8089").unwrap(),
+            canonical_origin("http://localhost:8080").unwrap()
+        );
+        assert_ne!(
+            canonical_origin("http://learning.example.com").unwrap(),
+            canonical_origin("https://learning.example.com").unwrap()
+        );
     }
 
     #[test]

@@ -80,7 +80,13 @@ public class AdminBootstrapRunner implements ApplicationRunner {
     }
 
     private void bootstrapAdmin(UUID userId, String email, String displayName, String encodedPassword) {
+        UserMapper.UserRow existing = userMapper.findById(userId);
         userMapper.upsertBootstrapAdmin(userId, email.trim(), displayName.trim(), encodedPassword);
-        log.info("Ensured bootstrap admin account exists for {}", email.trim());
+        if (encodedPassword == null && (existing == null || existing.getPasswordHash() == null)) {
+            log.warn("Bootstrap admin {} has no password_hash configured; set AUTH_BOOTSTRAP_ADMIN_PASSWORD for initial login setup.",
+                    email.trim());
+        } else {
+            log.info("Ensured bootstrap admin account exists for {}", email.trim());
+        }
     }
 }
