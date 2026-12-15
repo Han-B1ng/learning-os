@@ -815,3 +815,25 @@ export interface NotionArchiveResultResponse {
   taskId: UUID
   title: string
 }
+
+export interface SessionSnapshot {
+  authenticated: boolean
+  authRequired: boolean
+  currentSessionId?: UUID | null
+  registrationMode?: string | null
+  user?: CurrentUser | null
+}
+
+export interface WorkspaceBootstrapData {
+  inbox: InboxTaskResponse[]
+  statuses: WorkflowStatusResponse[]
+  tree: KnowledgeTreeNodeResponse[]
+  views: SavedViewResponse[]
+}
+
+export interface BootstrapResponse {
+  activeWorkspaceId: UUID | null
+  bootstrapData: WorkspaceBootstrapData | null
+  session: SessionSnapshot
+  workspaces: WorkspaceResponse[]
+}

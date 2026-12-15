@@ -16,6 +16,7 @@ import { iconCatalog, iconColorValue, parseIcon } from '@/modules/workbench/icon
 import CommandPalette from '@/modules/workbench/CommandPalette.vue'
 import { openWorkspaceCreateKey, personalNavigation, themeOptions, workspaceNavigation } from '@/modules/workbench/navigation'
 import WorkspaceSwitcher from '@/modules/workspace/WorkspaceSwitcher.vue'
+import { prefetchRouteByName } from '@/router/routeLoaders'
 import { useOwnerSessionStore } from '@/stores/ownerSession'
 import { clampSidebar, useWorkbenchStore } from '@/stores/workbench'
 
@@ -193,7 +194,14 @@ useHotkeys({
       </div>
 
       <nav class="wb-sidebar-navigation" aria-label="工作台导航">
-        <RouterLink v-for="item in personalNavigation" :key="item.name" class="wb-row" :to="item.to">
+        <RouterLink
+          v-for="item in personalNavigation"
+          :key="item.name"
+          class="wb-row"
+          :to="item.to"
+          @mouseenter="prefetchRouteByName(item.name)"
+          @focus="prefetchRouteByName(item.name)"
+        >
           <component :is="item.icon" class="size-4 shrink-0" />
           {{ item.label }}
           <span v-if="item.name === 'inbox' && inbox.data.value" class="ml-auto font-mono text-[11px] text-[var(--text-muted)]">{{ count }}</span>
@@ -204,10 +212,20 @@ useHotkeys({
             工作空间 <ChevronDown class="size-3.5" :class="{ '-rotate-90': !workspaceOpen }" />
           </button>
           <template v-if="workspaceOpen">
-            <RouterLink class="wb-row" :to="workspaceNavigation.dashboard.to">
+            <RouterLink
+              class="wb-row"
+              :to="workspaceNavigation.dashboard.to"
+              @mouseenter="prefetchRouteByName('dashboard')"
+              @focus="prefetchRouteByName('dashboard')"
+            >
               <component :is="workspaceNavigation.dashboard.icon" class="size-4" /> 仪表盘
             </RouterLink>
-            <RouterLink class="wb-row" :to="workspaceNavigation.planning.to">
+            <RouterLink
+              class="wb-row"
+              :to="workspaceNavigation.planning.to"
+              @mouseenter="prefetchRouteByName('planning')"
+              @focus="prefetchRouteByName('planning')"
+            >
               <component :is="workspaceNavigation.planning.icon" class="size-4" /> 规划与复习
             </RouterLink>
             <div class="flex items-center justify-between">
@@ -229,7 +247,12 @@ useHotkeys({
                 <button class="wb-button ml-5" type="button" @click="views.refetch()">重试加载视图</button>
               </li>
             </ul>
-            <RouterLink class="wb-row" :to="workspaceNavigation.trash.to">
+            <RouterLink
+              class="wb-row"
+              :to="workspaceNavigation.trash.to"
+              @mouseenter="prefetchRouteByName('trash')"
+              @focus="prefetchRouteByName('trash')"
+            >
               <component :is="workspaceNavigation.trash.icon" class="size-4" /> {{ workspaceNavigation.trash.label }}
             </RouterLink>
           </template>

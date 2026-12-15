@@ -7,6 +7,7 @@ import com.learningos.common.identity.CurrentUser;
 import com.learningos.common.identity.CurrentUserProvider;
 import com.learningos.common.web.ConflictException;
 import com.learningos.common.web.ResourceNotFoundException;
+import com.learningos.knowledge.api.KnowledgeTreeQueryApi;
 import com.learningos.knowledge.dto.CreateKnowledgeNodeRequest;
 import com.learningos.knowledge.dto.MoveKnowledgeNodeRequest;
 import com.learningos.knowledge.dto.NodeVersionRequest;
@@ -33,7 +34,7 @@ import java.util.Set;
 import java.util.UUID;
 
 @Service
-public class KnowledgeNodeService {
+public class KnowledgeNodeService implements KnowledgeTreeQueryApi {
 
     private final CurrentUserProvider currentUserProvider;
     private final WorkspaceAccessApi workspaceAccessApi;

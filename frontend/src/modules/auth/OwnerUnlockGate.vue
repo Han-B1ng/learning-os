@@ -1,20 +1,54 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
-import { KeyRound, LockKeyhole, UserPlus } from 'lucide-vue-next'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { ArrowLeft, BookOpen, KeyRound, LockKeyhole, UserPlus } from 'lucide-vue-next'
+import { RouterLink } from 'vue-router'
 import { useOwnerSessionStore } from '@/stores/ownerSession'
+import { useWorkbenchStore } from '@/stores/workbench'
 
 type AuthMode = 'login' | 'register'
 
+const props = withDefaults(
+  defineProps<{
+    initialMode?: AuthMode
+    initialInviteCode?: string
+    showNavLinks?: boolean
+  }>(),
+  {
+    initialMode: 'login',
+    initialInviteCode: '',
+    showNavLinks: true,
+  },
+)
+
+const emit = defineEmits<{
+  authenticated: []
+}>()
+
 const session = useOwnerSessionStore()
-const mode = ref<AuthMode>('login')
+const workbench = useWorkbenchStore()
+
+const normalizedInitialInvite = computed(() => props.initialInviteCode.trim().toUpperCase())
+const mode = ref<AuthMode>(normalizedInitialInvite.value ? 'register' : props.initialMode)
 
 const email = ref('')
 const password = ref('')
 const displayName = ref('')
-const inviteCode = ref('')
+const inviteCode = ref(normalizedInitialInvite.value)
 const localError = ref('')
 
 const emailInput = useTemplateRef<HTMLInputElement>('email-input')
+
+watch(
+  () => [props.initialMode, normalizedInitialInvite.value] as const,
+  ([nextMode, nextInvite]) => {
+    if (nextInvite) {
+      inviteCode.value = nextInvite
+      mode.value = 'register'
+    } else if (nextMode && !email.value && !password.value) {
+      mode.value = nextMode
+    }
+  },
+)
 
 const activeError = computed(() => localError.value || session.unlockError)
 const isCoolingDown = computed(() => session.retryAfterSeconds > 0)
@@ -42,8 +76,10 @@ async function submit() {
       localError.value = '请输入密码。'
       return
     }
-    await session.login(email.value, password.value)
-    if (session.phase === 'locked') {
+    await session.login(email.value, password.value, workbench.activeWorkspaceId)
+    if (session.phase === 'unlocked') {
+      emit('authenticated')
+    } else if (session.phase === 'locked') {
       password.value = ''
     }
     return
@@ -62,8 +98,16 @@ async function submit() {
     return
   }
 
-  await session.register(email.value, displayName.value, password.value, inviteCode.value)
-  if (session.phase === 'locked') {
+  await session.register(
+    email.value,
+    displayName.value,
+    password.value,
+    inviteCode.value,
+    workbench.activeWorkspaceId,
+  )
+  if (session.phase === 'unlocked') {
+    emit('authenticated')
+  } else if (session.phase === 'locked') {
     password.value = ''
   }
 }
@@ -80,10 +124,10 @@ async function submit() {
         </div>
       </div>
 
-      <p v-if="session.phase === 'checking'" role="status">正在检查会话…</p>
+      <p v-if="session.phase === 'checking'" role="status" class="text-sm text-[var(--text-secondary)]">正在检查会话…</p>
       <template v-else-if="session.phase === 'unavailable'">
-        <p role="alert">暂时无法检查会话。</p>
-        <button class="wb-button" type="button" @click="session.checkSession()">重试</button>
+        <p role="alert" class="text-sm text-[var(--text-secondary)]">暂时无法检查会话。</p>
+        <button class="wb-button" type="button" @click="session.checkSession(workbench.activeWorkspaceId)">重试</button>
       </template>
       <template v-else>
         <div class="auth-mode-tabs" role="tablist" aria-label="认证方式">
@@ -196,39 +240,40 @@ async function submit() {
           </button>
         </form>
       </template>
+
+      <footer v-if="showNavLinks" class="owner-footer">
+        <RouterLink class="owner-footer-link" to="/welcome">
+          <ArrowLeft :size="13" /> 返回产品介绍
+        </RouterLink>
+        <RouterLink class="owner-footer-link" to="/docs">
+          <BookOpen :size="13" /> 开发者文档
+        </RouterLink>
+      </footer>
     </section>
   </main>
 </template>
 
 <style scoped>
 .owner-gate {
-  color-scheme: dark;
-  --bg-app: var(--bg-app-dark);
-  --bg-surface: var(--bg-surface-dark);
-  --bg-surface-hover: var(--bg-surface-hover-dark);
-  --border-subtle: var(--border-subtle-dark);
-  --border-strong: var(--border-strong-dark);
-  --text-primary: var(--text-primary-dark);
-  --text-secondary: var(--text-secondary-dark);
-  --text-muted: var(--text-muted-dark);
-  --accent: var(--accent-dark);
   display: grid;
   place-items: center;
   min-height: 100%;
-  padding: 1.25rem;
-  background: var(--bg-app);
+  padding: 1.5rem 1.25rem;
+  background:
+    radial-gradient(ellipse 75% 45% at 50% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
+    var(--bg-app);
   color: var(--text-primary);
 }
 
 .owner-card {
-  width: min(100%, 25rem);
+  width: min(100%, 25.5rem);
   display: grid;
   gap: 1.125rem;
   padding: clamp(1.35rem, 5vw, 1.85rem);
   border: 1px solid var(--border-subtle);
   border-radius: 14px;
   background: var(--bg-surface);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.14);
 }
 
 .owner-header {
@@ -244,6 +289,7 @@ async function submit() {
   height: 2.35rem;
   border: 1px solid var(--border-strong);
   border-radius: 9px;
+  background: var(--bg-surface-subtle);
   color: var(--accent);
   flex-shrink: 0;
 }
@@ -268,7 +314,7 @@ async function submit() {
   padding: 0.25rem;
   border: 1px solid var(--border-subtle);
   border-radius: 9px;
-  background: var(--bg-app);
+  background: var(--bg-surface-subtle);
 }
 
 .auth-mode-tab {
@@ -288,8 +334,9 @@ async function submit() {
 }
 
 .auth-mode-tab.is-active {
-  background: var(--bg-surface-hover);
+  background: var(--bg-surface);
   color: var(--text-primary);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
 .owner-form {
@@ -312,12 +359,36 @@ async function submit() {
 .owner-card .owner-submit {
   justify-content: center;
   margin-top: 0.35rem;
-  color: var(--bg-app);
-  background: var(--accent);
-  font-weight: 650;
+  color: #ffffff;
+  background: var(--accent-button);
+  border-color: transparent;
+  font-weight: 600;
 }
 
 .owner-card .owner-submit:hover:not(:disabled) {
-  background: var(--text-primary);
+  filter: brightness(1.08);
+}
+
+.owner-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.owner-footer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.owner-footer-link:hover {
+  color: var(--text-primary);
 }
 </style>

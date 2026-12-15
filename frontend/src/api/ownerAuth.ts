@@ -3,6 +3,7 @@ import type {
   ActiveSessionView,
   AdminUserView,
   AuthTokenResponse,
+  BootstrapResponse,
   ChangePasswordRequest,
   ChangePasswordResponse,
   CreateInviteRequest,
@@ -20,6 +21,7 @@ export type {
   ActiveSessionView,
   AdminUserView,
   AuthTokenResponse,
+  BootstrapResponse,
   ChangePasswordRequest,
   ChangePasswordResponse,
   CreateInviteRequest,
@@ -38,6 +40,20 @@ export async function fetchOwnerSession(): Promise<OwnerSession> {
   const { data } = await apiClient.get<OwnerSession>('/api/v1/auth/session')
   if (typeof data?.authenticated !== 'boolean' || typeof data?.authRequired !== 'boolean') {
     throw new Error('会话接口返回了无效响应。')
+  }
+  return data
+}
+
+export async function fetchBootstrap(workspaceId?: string | null): Promise<BootstrapResponse> {
+  const params = workspaceId ? { workspaceId } : undefined
+  const { data } = await apiClient.get<BootstrapResponse>('/api/v1/bootstrap', { params })
+  if (
+    !data ||
+    typeof data !== 'object' ||
+    typeof data.session?.authenticated !== 'boolean' ||
+    typeof data.session?.authRequired !== 'boolean'
+  ) {
+    throw new Error('初始化接口返回了无效响应。')
   }
   return data
 }

@@ -317,6 +317,7 @@ public class AuthService {
         AuthIssuedResult issued = issueSessionForUser(user, session.getTokenFamilyId(), session.getDeviceLabel(), request);
         UUID newSessionId = issued.body().session().currentSessionId();
         refreshSessionMapper.markReplaced(session.getId(), newSessionId);
+        jwtCurrentUserProvider.evictSession(session.getId(), session.getUserId());
         return issued;
     }
 
@@ -356,6 +357,7 @@ public class AuthService {
             throw new IllegalArgumentException("Display name must be 1 to 80 characters");
         }
         userMapper.updateDisplayName(current.id(), displayName);
+        jwtCurrentUserProvider.evictUser(current.id());
         UserMapper.UserRow updated = userMapper.findById(current.id());
         if (updated == null) {
             throw new ResourceNotFoundException("User not found");
@@ -378,6 +380,7 @@ public class AuthService {
 
         String newHash = passwordEncoder.encode(newPassword);
         userMapper.updatePasswordAndBumpVersion(user.getId(), newHash);
+        jwtCurrentUserProvider.evictUser(user.getId());
 
         UUID currentSessionId = jwtCurrentUserProvider.getCurrentSessionId().orElse(null);
         if (currentSessionId != null) {

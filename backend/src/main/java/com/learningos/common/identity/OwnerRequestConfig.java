@@ -43,7 +43,12 @@ class OwnerRequestConfig implements WebMvcConfigurer, HandlerInterceptor {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(this)
                 .addPathPatterns("/api/v1/**")
-                .excludePathPatterns("/api/v1/health", "/api/v1/auth/session");
+                .excludePathPatterns(
+                        "/api/v1/health",
+                        "/api/v1/auth/session",
+                        "/api/v1/bootstrap",
+                        "/api/v1/openapi.json"
+                );
     }
 
     @Override

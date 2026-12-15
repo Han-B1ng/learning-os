@@ -7,10 +7,11 @@ import {
   subscribeAuthBroadcast,
 } from '@/api/client'
 import {
-  fetchOwnerSession,
+  fetchBootstrap,
   loginWithPassword,
   logoutOwnerSession,
   registerWithInvite,
+  type BootstrapResponse,
   type CurrentUser,
 } from '@/api/ownerAuth'
 
@@ -22,6 +23,7 @@ export const useOwnerSessionStore = defineStore('ownerSession', () => {
   const registrationMode = ref<string>('invite_only')
   const currentSessionId = ref<string | null>(null)
   const user = ref<CurrentUser | null>(null)
+  const bootstrapPayload = ref<BootstrapResponse | null>(null)
   const unlocking = ref(false)
   const locking = ref(false)
   const unlockError = ref('')
@@ -36,6 +38,7 @@ export const useOwnerSessionStore = defineStore('ownerSession', () => {
       userInitiatedLogout.value = true
       user.value = null
       currentSessionId.value = null
+      bootstrapPayload.value = null
       unlockError.value = ''
       phase.value = 'locked'
     },
@@ -66,27 +69,30 @@ export const useOwnerSessionStore = defineStore('ownerSession', () => {
     }, 1000)
   }
 
-  async function readSession() {
-    const session = await fetchOwnerSession()
+  async function readBootstrap(preferredWorkspaceId?: string | null) {
+    const payload = await fetchBootstrap(preferredWorkspaceId)
+    const session = payload.session
     authRequired.value = session.authRequired
     registrationMode.value = session.registrationMode ?? 'invite_only'
     currentSessionId.value = session.currentSessionId ?? null
     user.value = session.user ?? null
+    bootstrapPayload.value = session.authenticated === true ? payload : null
     phase.value = session.authenticated === true ? 'unlocked' : 'locked'
-    return session
+    return payload
   }
 
-  async function checkSession() {
+  async function checkSession(preferredWorkspaceId?: string | null) {
     phase.value = 'checking'
     try {
-      const session = await readSession()
-      if (!session.authenticated && session.authRequired && !userInitiatedLogout.value) {
+      const payload = await readBootstrap(preferredWorkspaceId)
+      if (!payload.session.authenticated && payload.session.authRequired && !userInitiatedLogout.value) {
         const refreshed = await runCoordinatedRefresh()
         if (refreshed) {
-          await readSession()
+          await readBootstrap(preferredWorkspaceId)
         }
       }
     } catch {
+      bootstrapPayload.value = null
       phase.value = 'unavailable'
     }
   }
@@ -94,6 +100,7 @@ export const useOwnerSessionStore = defineStore('ownerSession', () => {
   function expireSession() {
     user.value = null
     currentSessionId.value = null
+    bootstrapPayload.value = null
     unlockError.value = '会话已失效，请重新登录。'
     phase.value = 'locked'
   }
@@ -102,7 +109,7 @@ export const useOwnerSessionStore = defineStore('ownerSession', () => {
     user.value = updated
   }
 
-  async function login(email: string, password: string) {
+  async function login(email: string, password: string, preferredWorkspaceId?: string | null) {
     if (phase.value !== 'locked' || unlocking.value) return
     unlocking.value = true
     unlockError.value = ''
@@ -110,7 +117,7 @@ export const useOwnerSessionStore = defineStore('ownerSession', () => {
     try {
       userInitiatedLogout.value = false
       await loginWithPassword({ email: email.trim(), password })
-      await readSession()
+      await readBootstrap(preferredWorkspaceId)
       if (phase.value === 'locked') {
         unlockError.value = '浏览器未能建立会话，请确认已允许此站点保存 Cookie。'
       }
@@ -131,7 +138,13 @@ export const useOwnerSessionStore = defineStore('ownerSession', () => {
     }
   }
 
-  async function register(email: string, displayName: string, password: string, inviteCode: string) {
+  async function register(
+    email: string,
+    displayName: string,
+    password: string,
+    inviteCode: string,
+    preferredWorkspaceId?: string | null,
+  ) {
     if (phase.value !== 'locked' || unlocking.value) return
     unlocking.value = true
     unlockError.value = ''
@@ -144,7 +157,7 @@ export const useOwnerSessionStore = defineStore('ownerSession', () => {
         password,
         inviteCode: inviteCode.trim().toUpperCase(),
       })
-      await readSession()
+      await readBootstrap(preferredWorkspaceId)
       if (phase.value === 'locked') {
         unlockError.value = '注册成功但浏览器未能建立会话，请确认已允许 Cookie。'
       }
@@ -179,6 +192,7 @@ export const useOwnerSessionStore = defineStore('ownerSession', () => {
       userInitiatedLogout.value = true
       user.value = null
       currentSessionId.value = null
+      bootstrapPayload.value = null
       unlockError.value = ''
       phase.value = 'locked'
       broadcastAuthLogout()
@@ -195,6 +209,7 @@ export const useOwnerSessionStore = defineStore('ownerSession', () => {
     registrationMode,
     currentSessionId,
     user,
+    bootstrapPayload,
     isAdmin,
     unlocking,
     locking,

@@ -3,6 +3,7 @@ package com.learningos.task.service;
 import com.learningos.activity.api.ActivityLogApi;
 import com.learningos.common.identity.CurrentUser;
 import com.learningos.common.identity.CurrentUserProvider;
+import com.learningos.task.api.TaskInboxQueryApi;
 import com.learningos.task.dto.CreateInboxTaskRequest;
 import com.learningos.task.entity.TaskEntity;
 import com.learningos.task.mapper.TaskMapper;
@@ -18,7 +19,7 @@ import java.util.Map;
 import java.util.UUID;
 
 @Service
-public class InboxService {
+public class InboxService implements TaskInboxQueryApi {
 
     private final CurrentUserProvider currentUserProvider;
     private final WorkspaceAccessApi workspaceAccessApi;
@@ -73,6 +74,11 @@ public class InboxService {
                 Map.of("identifier", allocated.identifier(), "title", entity.getTitle(), "inbox", true)
         );
         return toResponse(taskMapper.findTaskViewById(entity.getId(), workspaceId));
+    }
+
+    @Override
+    public List<InboxTaskResponse> listDefaultInbox(UUID workspaceId) {
+        return listInbox(workspaceId, false, null);
     }
 
     public List<InboxTaskResponse> listInbox(UUID workspaceId, boolean includeSnoozed, String priority) {

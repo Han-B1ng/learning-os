@@ -292,6 +292,28 @@
         },
         "type" : "object"
       },
+      "BootstrapResponse" : {
+        "description" : "Aggregated 1-RTT initial application bootstrap payload",
+        "properties" : {
+          "activeWorkspaceId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "bootstrapData" : {
+            "$ref" : "#/components/schemas/WorkspaceBootstrapData"
+          },
+          "session" : {
+            "$ref" : "#/components/schemas/SessionSnapshot"
+          },
+          "workspaces" : {
+            "items" : {
+              "$ref" : "#/components/schemas/WorkspaceResponse"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
       "ChangePasswordRequest" : {
         "properties" : {
           "currentPassword" : {
@@ -1915,6 +1937,27 @@
         },
         "type" : "object"
       },
+      "SessionSnapshot" : {
+        "properties" : {
+          "authRequired" : {
+            "type" : "boolean"
+          },
+          "authenticated" : {
+            "type" : "boolean"
+          },
+          "currentSessionId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "registrationMode" : {
+            "type" : "string"
+          },
+          "user" : {
+            "$ref" : "#/components/schemas/CurrentUser"
+          }
+        },
+        "type" : "object"
+      },
       "SessionState" : {
         "properties" : {
           "authRequired" : {
@@ -2722,6 +2765,36 @@
         "required" : [ "category", "color", "name" ],
         "type" : "object"
       },
+      "WorkspaceBootstrapData" : {
+        "description" : "Initial data bundle for the active workspace",
+        "properties" : {
+          "inbox" : {
+            "items" : {
+              "$ref" : "#/components/schemas/InboxTaskResponse"
+            },
+            "type" : "array"
+          },
+          "statuses" : {
+            "items" : {
+              "$ref" : "#/components/schemas/WorkflowStatusResponse"
+            },
+            "type" : "array"
+          },
+          "tree" : {
+            "items" : {
+              "$ref" : "#/components/schemas/KnowledgeTreeNodeResponse"
+            },
+            "type" : "array"
+          },
+          "views" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SavedViewResponse"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
       "WorkspaceGraphResponse" : {
         "description" : "Workspace knowledge graph payload with subtree-aggregated node statistics and reference links",
         "properties" : {
@@ -2800,9 +2873,9 @@
     }
   },
   "info" : {
-    "description" : "REST API contract for Learning OS backend (Stage 1: Workspace, Knowledge Tree, Inbox).",
+    "description" : "REST API contract for Learning OS V3.1 (Workspaces, Knowledge Tree, Tasks, Cycles, Reviews, Multi-user Auth, MCP & Bootstrap).",
     "title" : "Learning OS API",
-    "version" : "0.1.0"
+    "version" : "3.1.0"
   },
   "openapi" : "3.1.0",
   "paths" : {
@@ -3235,6 +3308,34 @@
         "tags" : [ "auth-session-controller" ]
       }
     },
+    "/api/v1/bootstrap" : {
+      "get" : {
+        "operationId" : "bootstrap",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "workspaceId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BootstrapResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Load current session, workspaces, and active workspace initial data in one request",
+        "tags" : [ "Bootstrap" ]
+      }
+    },
     "/api/v1/health" : {
       "get" : {
         "operationId" : "health",
@@ -3252,6 +3353,26 @@
           }
         },
         "summary" : "Check backend service and database connectivity",
+        "tags" : [ "System" ]
+      }
+    },
+    "/api/v1/openapi.json" : {
+      "get" : {
+        "operationId" : "openApiJson",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Download the public OpenAPI 3 specification JSON",
         "tags" : [ "System" ]
       }
     },
@@ -6527,6 +6648,9 @@
     "description" : "MCP Streamable HTTP (JSON-RPC 2.0) endpoint for external AI connections",
     "name" : "MCP"
   }, {
+    "description" : "Service health and public API contract endpoints",
+    "name" : "System"
+  }, {
     "description" : "Workspace-level quick capture for unassigned tasks",
     "name" : "Inbox"
   }, {
@@ -6538,6 +6662,9 @@
   }, {
     "description" : "One-way on-demand Notion read and task archiving adapter",
     "name" : "Integrations"
+  }, {
+    "description" : "1-RTT cold-start application bootstrap endpoint",
+    "name" : "Bootstrap"
   }, {
     "description" : "Intra-workspace reference links between knowledge nodes",
     "name" : "Knowledge Links"
