@@ -15,6 +15,8 @@ const AUTH_NO_REFRESH_PATHS = new Set([
   '/api/v1/auth/refresh',
   '/api/v1/auth/session',
   '/api/v1/auth/logout',
+  '/api/v1/bootstrap',
+  '/api/v1/openapi.json',
 ])
 
 const AUTH_REFRESH_LOCK_NAME = 'learning-os-auth-refresh'

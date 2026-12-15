@@ -54,6 +54,7 @@ macOS（`.dmg`）与 Windows（`.msi` / `.exe`）安装包由 GitHub Actions `De
 
 ## 文档导航
 
+- 线上公开入口：产品介绍页（`/welcome`）、邀请码注册/登录（`/login`、`/register?invite=...`）、公开开发者文档与交互式 OpenAPI 接口字典（`/docs`、`/docs/auth`、`/docs/mcp`、`/docs/api`，以及 `GET /api/v1/openapi.json`）
 - [AGENTS.md](AGENTS.md) — 工程协作规则、领域不变量与安全红线
 - [docs/PRODUCT_AND_DOMAIN.md](docs/PRODUCT_AND_DOMAIN.md) — 产品原则、领域建模与交互设计取舍
 - [docs/ARCHITECTURE_BASELINE.md](docs/ARCHITECTURE_BASELINE.md) — V3 生效架构基线

@@ -28,7 +28,7 @@
 - **多用户 JWT + 可吊销 Refresh Session（`V008` / V3.0.1 加固）**：
   - 使用标准 RFC 7519 `HS256` Access JWT（默认 15 分钟，`HttpOnly; SameSite=Lax; Path=/api` 与 `Authorization: Bearer` 双通道）与数据库持久化可吊销 Refresh Session（默认 30 天，`Path=/api/v1/auth`，库内仅存 SHA-256 摘要，支持 Rotation 轮换、极短 8 秒并发宽限期防多标签页误杀，以及超宽限期重放攻击整族 `token_family_id` 熔断）；
   - 密码采用 `BCryptPasswordEncoder(10)` 哈希；彻底移除 legacy 环境变量口令直登接口（`/api/v1/auth/unlock`），`AUTH_BOOTSTRAP_ADMIN_PASSWORD`（及兼容回退 `OWNER_AUTH_PASSCODE`）仅用于首次空库引导且绝不覆盖已有 `password_hash`；
-  - 每次验签 Access JWT 实时核验用户 `status == 'active'`、`token_version` 以及 JWT `sid` 对应的 `auth_refresh_sessions` 活跃状态（`revoked_at IS NULL AND expires_at > NOW()`），单设备踢下线、退出其他设备、改密或管理员停用账号均 0 秒生效，并通过 `common.event.AuthSessionInvalidatedEvent` 实时断开对应的 `/api/v1/workspaces/{id}/events` SSE 长连接，同时阻断被停用用户的 MCP AI 令牌；
+  - 每次验签 Access JWT 实时核验用户 `status == 'active'`、`token_version` 以及 JWT `sid` 对应的 `auth_refresh_sessions` 活跃状态（`revoked_at IS NULL AND expires_at > NOW()`），并采用请求级去重 + 容量有界短 TTL 内存热缓存（30s）与 `WorkspaceService` 所有权缓存（60s）消除跨境重复查库；单设备踢下线、退出其他设备、改密、重放熔断或管理员停用账号均通过同步事件监听 + 事务提交后双保险 0ms 驱逐热缓存，同时经 `common.event.AuthSessionInvalidatedEvent` 实时断开对应 SSE 长连接并阻断被停用用户的 MCP AI 令牌；
   - 新用户注册采用邀请制（`user_invites` 原子扣减次数）并自动初始化独立个人学习空间；登录与注册接口均按 IP + 邮箱双维度滑动窗口限流（`429` + `Retry-After`），注册接口严格遵循“先限流 → 再验邀请码 → 最后查邮箱”顺序以杜绝邮箱枚举；写请求在 Cookie 模式下严格校验可信 `Origin`/`Referer`。
 - **开发测试身份隔离（`dev` / `test`）**：`FixedTestCurrentUserProvider` 严格限定 `@Profile("(dev | test) & !prod")`，生产环境绝不装配；`JwtCurrentUserProvider` 仅在非 `prod` 且未显式携带 JWT/登出标记时允许回退本地开发身份。
 - **REST 与 MCP 通道隔离**：`AiTokenRestRejectionFilter` 拒绝携带 `los_ai_` 令牌访问常规 REST 接口；MCP 端点拒绝浏览器会话 Cookie。
@@ -43,8 +43,9 @@
 
 ## 五、前端与 Tauri v2 轻量桌面壳架构
 
-- **状态分层（Vue 3 + TypeScript + Vite）**：
-  - **TanStack Vue Query**（`src/api/queries.ts`）是唯一服务端数据缓存源，统一管理失效刷新与乐观更新；
+- **状态分层与冷启动加速（Vue 3 + TypeScript + Vite）**：
+  - **公开门户与 1-RTT 聚合启动**：`/welcome`、`/login`、`/register`（支持 `?invite=` 与 `?redirect=`）与 `/docs/:section?`（含实时 `/api/v1/openapi.json` 交互式接口浏览器）为免登录 0ms 直出公开路由且不加载 AntV G6；已登录冷启动经 `GET /api/v1/bootstrap` 一次往返预填 `workspaces`、`tree`、`inbox`、`views`、`statuses` 缓存；
+  - **TanStack Vue Query**（`src/api/queries.ts`）是唯一服务端数据缓存源，在 SSE 实时失效与本地 mutation 失效护航下默认 `staleTime = 120s`、`refetchOnWindowFocus = false`，并配合工作台空闲/悬停路由分包预取（隔离 AntV G6 按需加载）；
   - **Pinia**（`src/stores/`）仅保存纯客户端 UI 状态与会话壳状态，禁止直接导入业务实体 API 请求模块。
 - **契约与模块边界**：
   - `axios` 仅允许在 `src/api/client.ts` 导入；视图、模块与组件禁止裸调 `fetch('/api/...')`；

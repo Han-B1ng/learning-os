@@ -1,12 +1,15 @@
+import { QueryClient } from '@tanstack/vue-query'
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getMcpEndpoint } from '@/api/aiConnections'
 import { apiClient, runCoordinatedRefresh, watchUnauthorizedRequests } from '@/api/client'
+import { hydrateBootstrapCache, queryKeys } from '@/api/queries'
+import type { BootstrapResponse } from '@/api/types'
 import { useOwnerSessionStore } from './ownerSession'
 
 const originalAdapter = apiClient.defaults.adapter
-const sessionPath = '/api/v1/auth/session'
+const bootstrapPath = '/api/v1/bootstrap'
 const loginPath = '/api/v1/auth/login'
 const refreshPath = '/api/v1/auth/refresh'
 const logoutPath = '/api/v1/auth/logout'
@@ -20,6 +23,18 @@ function failure(config: InternalAxiosRequestConfig, status: number) {
   return new AxiosError('Request failed', undefined, config, undefined, response(config, status))
 }
 
+function bootstrapReply(
+  session: BootstrapResponse['session'],
+  extra: Partial<Omit<BootstrapResponse, 'session'>> = {},
+): BootstrapResponse {
+  return {
+    session,
+    workspaces: extra.workspaces ?? [],
+    activeWorkspaceId: extra.activeWorkspaceId ?? null,
+    bootstrapData: extra.bootstrapData ?? null,
+  }
+}
+
 beforeEach(() => setActivePinia(createPinia()))
 afterEach(() => {
   apiClient.defaults.adapter = originalAdapter
@@ -27,7 +42,7 @@ afterEach(() => {
 })
 
 describe('owner workbench session', () => {
-  it('requires a verified session before unlocking via login and clears it on logout', async () => {
+  it('requires a verified bootstrap session before unlocking via login and clears it on logout', async () => {
     const session = useOwnerSessionStore()
     const paths: (string | undefined)[] = []
     let cookieAccepted = false
@@ -46,7 +61,7 @@ describe('owner workbench session', () => {
         cookieAccepted = false
         return response(config, 204)
       }
-      return response(config, 200, { authenticated: cookieAccepted, authRequired: true, user: null })
+      return response(config, 200, bootstrapReply({ authenticated: cookieAccepted, authRequired: true, user: null }))
     }
 
     expect(session.phase).toBe('checking')
@@ -57,13 +72,14 @@ describe('owner workbench session', () => {
     expect(session.authRequired).toBe(true)
     await session.lock()
     expect(session.phase).toBe('locked')
-    expect(paths).toEqual([sessionPath, refreshPath, loginPath, sessionPath, logoutPath])
+    expect(paths).toEqual([bootstrapPath, refreshPath, loginPath, bootstrapPath, logoutPath])
   })
 
-  it('silently refreshes on cold open when access token expired but refresh cookie is valid', async () => {
+  it('silently refreshes on cold open when access token expired and hydrates 1-RTT bootstrap cache', async () => {
     const session = useOwnerSessionStore()
     const paths: (string | undefined)[] = []
     let refreshed = false
+    const wsId = '01900000-0000-7000-8000-000000000055'
     const activeUser = {
       id: '01900000-0000-7000-8000-000000000010',
       email: 'cold@learningos.local',
@@ -77,18 +93,65 @@ describe('owner workbench session', () => {
         refreshed = true
         return response(config, 200, { session: { authenticated: true, authRequired: true, user: activeUser } })
       }
-      return response(config, 200, {
-        authenticated: refreshed,
-        authRequired: true,
-        currentSessionId: refreshed ? '01900000-0000-7000-8000-000000000099' : null,
-        user: refreshed ? activeUser : null,
-      })
+      return response(
+        config,
+        200,
+        bootstrapReply(
+          {
+            authenticated: refreshed,
+            authRequired: true,
+            currentSessionId: refreshed ? '01900000-0000-7000-8000-000000000099' : null,
+            user: refreshed ? activeUser : null,
+          },
+          refreshed
+            ? {
+                workspaces: [
+                  {
+                    id: wsId,
+                    name: 'My Study',
+                    icon: null,
+                    issuePrefix: 'STD',
+                    version: 1,
+                    createdAt: '2026-12-15T00:00:00Z',
+                    updatedAt: '2026-12-15T00:00:00Z',
+                  },
+                ],
+                activeWorkspaceId: wsId,
+                bootstrapData: {
+                  tree: [],
+                  inbox: [],
+                  views: [],
+                  statuses: [
+                    {
+                      id: '01900000-0000-7000-8000-000000000077',
+                      scopeNodeId: null,
+                      name: 'Todo',
+                      color: '#64748b',
+                      category: 'todo',
+                      sort: 1,
+                      isDefault: true,
+                    },
+                  ],
+                },
+              }
+            : {},
+        ),
+      )
     }
 
-    await session.checkSession()
+    await session.checkSession(wsId)
     expect(session.phase).toBe('unlocked')
     expect(session.user?.email).toBe('cold@learningos.local')
-    expect(paths).toEqual([sessionPath, refreshPath, sessionPath])
+    expect(session.bootstrapPayload?.activeWorkspaceId).toBe(wsId)
+    expect(paths).toEqual([bootstrapPath, refreshPath, bootstrapPath])
+
+    const queryClient = new QueryClient()
+    hydrateBootstrapCache(queryClient, session.bootstrapPayload!)
+    expect(queryClient.getQueryData(queryKeys.workspaces)).toHaveLength(1)
+    expect(queryClient.getQueryData(queryKeys.tree(wsId, false))).toEqual([])
+    expect(queryClient.getQueryData(queryKeys.inbox(wsId, {}))).toEqual([])
+    expect(queryClient.getQueryData(['workspaces', wsId, 'views', null])).toEqual([])
+    expect(queryClient.getQueryData(queryKeys.statuses(wsId))).toHaveLength(1)
   })
 
   it('does not silently refresh right after explicit logout', async () => {
@@ -106,7 +169,7 @@ describe('owner workbench session', () => {
         authenticated = false
         return response(config, 204)
       }
-      return response(config, 200, { authenticated, authRequired: true, user: null })
+      return response(config, 200, bootstrapReply({ authenticated, authRequired: true, user: null }))
     }
 
     await session.checkSession()
@@ -123,7 +186,7 @@ describe('owner workbench session', () => {
     const session = useOwnerSessionStore()
     apiClient.defaults.adapter = async (config) => {
       if (config.url === refreshPath) throw failure(config, 401)
-      return response(config, 200, { authenticated: false, authRequired: true, user: null })
+      return response(config, 200, bootstrapReply({ authenticated: false, authRequired: true, user: null }))
     }
 
     await session.checkSession()
@@ -135,7 +198,8 @@ describe('owner workbench session', () => {
   it('opens a verified development session with no lock action', async () => {
     const session = useOwnerSessionStore()
     const adapter = vi.fn(async (config: InternalAxiosRequestConfig) =>
-      response(config, 200, { authenticated: true, authRequired: false, user: null }))
+      response(config, 200, bootstrapReply({ authenticated: true, authRequired: false, user: null })),
+    )
     apiClient.defaults.adapter = adapter
 
     await session.checkSession()
@@ -153,7 +217,7 @@ describe('owner workbench session', () => {
     apiClient.defaults.adapter = async (config) => {
       if (config.url === refreshPath) throw failure(config, 401)
       if (config.url === loginPath) throw failure(config, 429)
-      return response(config, 200, { authenticated: false, authRequired: true, user: null })
+      return response(config, 200, bootstrapReply({ authenticated: false, authRequired: true, user: null }))
     }
     await session.checkSession()
     await session.login('owner@learningos.local', 'test-password')
@@ -236,12 +300,16 @@ describe('owner workbench session', () => {
         activeUser = null
         return response(config, 204)
       }
-      return response(config, 200, {
-        authenticated: activeUser !== null,
-        authRequired: true,
-        registrationMode: 'invite_only',
-        user: activeUser,
-      })
+      return response(
+        config,
+        200,
+        bootstrapReply({
+          authenticated: activeUser !== null,
+          authRequired: true,
+          registrationMode: 'invite_only',
+          user: activeUser,
+        }),
+      )
     }
 
     await session.checkSession()

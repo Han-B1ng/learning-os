@@ -13,7 +13,7 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .info(new Info()
                         .title("Learning OS API")
-                        .version("0.1.0")
-                        .description("REST API contract for Learning OS backend (Stage 1: Workspace, Knowledge Tree, Inbox)."));
+                        .version("3.1.0")
+                        .description("REST API contract for Learning OS V3.1 (Workspaces, Knowledge Tree, Tasks, Cycles, Reviews, Multi-user Auth, MCP & Bootstrap)."));
     }
 }

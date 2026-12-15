@@ -57,6 +57,7 @@ import type {
   ActivityLogResponse,
   ActivityPageResponse,
   ArchiveTaskToNotionRequest,
+  BootstrapResponse,
   CreateInboxTaskRequest,
   CreateKnowledgeNodeRequest,
   CreateNodeWorkflowOverrideRequest,
@@ -99,6 +100,27 @@ export const queryKeys = {
     ['workspaces', workspaceId, 'tasks', params ?? {}] as const,
 }
 
+export const DEFAULT_READ_STALE_TIME_MS = 120_000
+
+export function hydrateBootstrapCache(
+  queryClient: ReturnType<typeof useQueryClient>,
+  payload: BootstrapResponse,
+) {
+  queryClient.setQueryData(queryKeys.workspaces, payload.workspaces)
+  const wsId = payload.activeWorkspaceId
+  const data = payload.bootstrapData
+  if (!wsId || !data) return
+
+  queryClient.setQueryData(queryKeys.tree(wsId, false), data.tree)
+  queryClient.setQueryData(queryKeys.inbox(wsId, {}), data.inbox)
+  queryClient.setQueryData(['workspaces', wsId, 'views', null] as const, data.views)
+  queryClient.setQueryData([...queryKeys.statuses(wsId), 'all'] as const, data.statuses)
+  queryClient.setQueryData(
+    queryKeys.statuses(wsId),
+    data.statuses.filter((status) => status.scopeNodeId === null),
+  )
+}
+
 export function useHealthQuery() {
   return useQuery({
     queryKey: queryKeys.health,
@@ -112,7 +134,7 @@ export function useWorkspacesQuery() {
   return useQuery({
     queryKey: queryKeys.workspaces,
     queryFn: listWorkspaces,
-    staleTime: 15_000,
+    staleTime: DEFAULT_READ_STALE_TIME_MS,
   })
 }
 
@@ -149,7 +171,7 @@ export function useKnowledgeTreeQuery(
       queryKey: queryKeys.tree(id, includeArchived),
       queryFn: () => getKnowledgeTree(id, { includeArchived }),
       enabled: Boolean(id),
-      staleTime: 10_000,
+      staleTime: DEFAULT_READ_STALE_TIME_MS,
     }
   }))
 }
@@ -165,7 +187,7 @@ export function useWorkspaceGraphQuery(
       queryKey: queryKeys.graph(id, includeArchived),
       queryFn: () => getWorkspaceGraph(id, { includeArchived }),
       enabled: Boolean(id),
-      staleTime: 10_000,
+      staleTime: DEFAULT_READ_STALE_TIME_MS,
     }
   }))
 }
@@ -227,7 +249,7 @@ export function useInboxQuery(
       queryKey: queryKeys.inbox(id, filters),
       queryFn: () => listInboxTasks(id, filters),
       enabled: Boolean(id),
-      staleTime: 10_000,
+      staleTime: DEFAULT_READ_STALE_TIME_MS,
     }
   }))
 }
@@ -258,7 +280,7 @@ export function useWorkflowStatusesQuery(
     ),
     queryFn: () => listWorkflowStatuses(toValue(workspaceId) ?? '', includeAllScopes),
     enabled: computed(() => Boolean(toValue(workspaceId))),
-    staleTime: 60_000,
+    staleTime: DEFAULT_READ_STALE_TIME_MS,
   })
 }
 
@@ -277,7 +299,7 @@ export function useEffectiveNodeWorkflowQuery(
       queryKey: ['workspaces', ws, 'effective-workflow', node] as const,
       queryFn: () => getEffectiveNodeWorkflow(ws, node),
       enabled: Boolean(ws && node),
-      staleTime: 30_000,
+      staleTime: DEFAULT_READ_STALE_TIME_MS,
     }
   }))
 }
@@ -352,7 +374,7 @@ export function useNodeTemplatesQuery(
       queryKey: ['workspaces', ws, 'templates', { nodeId: node }] as const,
       queryFn: () => listTemplates(ws, node),
       enabled: Boolean(ws),
-      staleTime: 30_000,
+      staleTime: DEFAULT_READ_STALE_TIME_MS,
     }
   }))
 }
@@ -364,7 +386,7 @@ export function useNotionIntegrationStatusQuery(workspaceId: MaybeRefOrGetter<UU
       queryKey: ['workspaces', ws, 'integrations', 'notion'] as const,
       queryFn: () => getNotionIntegrationStatus(ws),
       enabled: Boolean(ws),
-      staleTime: 30_000,
+      staleTime: DEFAULT_READ_STALE_TIME_MS,
     }
   }))
 }
@@ -421,7 +443,7 @@ export function useTasksQuery(
     queryKey: computed(() => queryKeys.tasks(toValue(workspaceId) ?? '', toValue(params))),
     queryFn: ({ queryKey }) => listTasks(queryKey[1], queryKey[3]),
     enabled: computed(() => Boolean(toValue(workspaceId))),
-    staleTime: 10_000,
+    staleTime: DEFAULT_READ_STALE_TIME_MS,
   })
 }
 
@@ -500,7 +522,7 @@ function useWorkspaceQuery<Params, Data>(
       queryKey: ['workspaces', id, resource, values] as const,
       queryFn: () => load(id, values),
       enabled: Boolean(id) && toValue(available),
-      staleTime: 10_000,
+      staleTime: DEFAULT_READ_STALE_TIME_MS,
     }
   }))
 }
@@ -692,7 +714,7 @@ export function useEntityActivitiesQuery(workspaceId: WorkspaceId, kind: Activit
       },
       getNextPageParam: (page: ActivityPageResponse) => page.hasMore ? page.nextCursor ?? undefined : undefined,
       retry: false,
-      staleTime: 10_000,
+      staleTime: DEFAULT_READ_STALE_TIME_MS,
     }
   }))
 }

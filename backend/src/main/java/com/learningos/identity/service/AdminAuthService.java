@@ -27,6 +27,7 @@ public class AdminAuthService {
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final CurrentUserProvider currentUserProvider;
+    private final JwtCurrentUserProvider jwtCurrentUserProvider;
     private final UserMapper userMapper;
     private final UserInviteMapper userInviteMapper;
     private final AuthRefreshSessionMapper refreshSessionMapper;
@@ -35,6 +36,7 @@ public class AdminAuthService {
 
     public AdminAuthService(
             CurrentUserProvider currentUserProvider,
+            JwtCurrentUserProvider jwtCurrentUserProvider,
             UserMapper userMapper,
             UserInviteMapper userInviteMapper,
             AuthRefreshSessionMapper refreshSessionMapper,
@@ -42,6 +44,7 @@ public class AdminAuthService {
             ApplicationEventPublisher eventPublisher
     ) {
         this.currentUserProvider = currentUserProvider;
+        this.jwtCurrentUserProvider = jwtCurrentUserProvider;
         this.userMapper = userMapper;
         this.userInviteMapper = userInviteMapper;
         this.refreshSessionMapper = refreshSessionMapper;
@@ -146,6 +149,7 @@ public class AdminAuthService {
         }
 
         userMapper.updateStatus(targetUserId, status);
+        jwtCurrentUserProvider.evictUser(targetUserId);
         if ("disabled".equals(status)) {
             refreshSessionMapper.revokeAllByUser(targetUserId);
             eventPublisher.publishEvent(AuthSessionInvalidatedEvent.allUserSessions(targetUserId));

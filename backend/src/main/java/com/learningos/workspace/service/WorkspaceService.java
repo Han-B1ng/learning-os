@@ -18,17 +18,21 @@ import com.learningos.workspace.vo.WorkspaceResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 @Service
 public class WorkspaceService implements WorkspaceAccessApi {
 
     private static final Pattern ISSUE_PREFIX_PATTERN = Pattern.compile("^[A-Z0-9]{2,12}$");
+    private static final int MAX_OWNERSHIP_CACHE_ENTRIES = 2048;
+    private static final long OWNERSHIP_CACHE_TTL_NANOS = Duration.ofSeconds(60).toNanos();
 
     private final CurrentUserProvider currentUserProvider;
     private final UserIdentityApi userIdentityApi;
@@ -36,6 +40,10 @@ public class WorkspaceService implements WorkspaceAccessApi {
     private final TaskTemplateApi taskTemplateApi;
     private final ActivityLogApi activityLogApi;
     private final WorkspaceMapper workspaceMapper;
+    private final ConcurrentHashMap<WorkspaceOwnerKey, Long> ownershipCache = new ConcurrentHashMap<>();
+
+    private record WorkspaceOwnerKey(UUID workspaceId, UUID userId) {
+    }
 
     public WorkspaceService(
             CurrentUserProvider currentUserProvider,
@@ -79,12 +87,17 @@ public class WorkspaceService implements WorkspaceAccessApi {
                 entity.getId(),
                 Map.of("name", entity.getName(), "issuePrefix", issuePrefix)
         );
+        cacheOwnership(entity.getId(), user.id());
         return toResponse(entity);
     }
 
     public List<WorkspaceResponse> listWorkspaces() {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        return workspaceMapper.findActiveByOwner(user.id()).stream()
+        List<WorkspaceEntity> owned = workspaceMapper.findActiveByOwner(user.id());
+        for (WorkspaceEntity ws : owned) {
+            cacheOwnership(ws.getId(), user.id());
+        }
+        return owned.stream()
                 .filter(ws -> RequestActorContext.get()
                         .map(actor -> actor.isWorkspaceAllowed(ws.getId()))
                         .orElse(true))
@@ -130,6 +143,7 @@ public class WorkspaceService implements WorkspaceAccessApi {
                 workspaceId,
                 Map.of("name", result.getName())
         );
+        evictOwnership(workspaceId, user.id());
         return toResponse(result);
     }
 
@@ -140,10 +154,46 @@ public class WorkspaceService implements WorkspaceAccessApi {
                 throw new ResourceNotFoundException("Workspace not found");
             }
         });
+        if (isOwnershipCached(workspaceId, userId)) {
+            return;
+        }
         WorkspaceEntity existing = workspaceMapper.findActiveByIdAndOwner(workspaceId, userId);
         if (existing == null) {
             throw new ResourceNotFoundException("Workspace not found");
         }
+        cacheOwnership(workspaceId, userId);
+    }
+
+    public void evictOwnership(UUID workspaceId, UUID userId) {
+        if (workspaceId != null && userId != null) {
+            ownershipCache.remove(new WorkspaceOwnerKey(workspaceId, userId));
+        } else if (workspaceId != null) {
+            ownershipCache.keySet().removeIf(k -> workspaceId.equals(k.workspaceId()));
+        }
+    }
+
+    private boolean isOwnershipCached(UUID workspaceId, UUID userId) {
+        WorkspaceOwnerKey key = new WorkspaceOwnerKey(workspaceId, userId);
+        Long expiresAt = ownershipCache.get(key);
+        if (expiresAt == null) {
+            return false;
+        }
+        if (System.nanoTime() <= expiresAt) {
+            return true;
+        }
+        ownershipCache.remove(key, expiresAt);
+        return false;
+    }
+
+    private void cacheOwnership(UUID workspaceId, UUID userId) {
+        long now = System.nanoTime();
+        if (ownershipCache.size() >= MAX_OWNERSHIP_CACHE_ENTRIES) {
+            ownershipCache.entrySet().removeIf(e -> now > e.getValue());
+            if (ownershipCache.size() >= MAX_OWNERSHIP_CACHE_ENTRIES) {
+                ownershipCache.clear();
+            }
+        }
+        ownershipCache.put(new WorkspaceOwnerKey(workspaceId, userId), now + OWNERSHIP_CACHE_TTL_NANOS);
     }
 
     @Override

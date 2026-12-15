@@ -1,32 +1,69 @@
 <script setup lang="ts">
 import { useQueryClient } from '@tanstack/vue-query'
 import { X } from 'lucide-vue-next'
-import { onMounted, watch } from 'vue'
-import { RouterView } from 'vue-router'
+import { computed, defineAsyncComponent, onMounted, watch } from 'vue'
+import { RouterView, useRoute, useRouter } from 'vue-router'
 import { watchUnauthorizedRequests } from '@/api/client'
+import { hydrateBootstrapCache } from '@/api/queries'
 import OwnerUnlockGate from '@/modules/auth/OwnerUnlockGate.vue'
+import { scheduleWorkbenchIdlePrefetch } from '@/router/routeLoaders'
 import { useOwnerSessionStore } from '@/stores/ownerSession'
-import { useWorkbenchStore } from '@/stores/workbench'
+import { readDefaultHome, useWorkbenchStore } from '@/stores/workbench'
+
+const WelcomeView = defineAsyncComponent(() => import('@/views/WelcomeView.vue'))
 
 const session = useOwnerSessionStore()
 const workbench = useWorkbenchStore()
 const queryClient = useQueryClient()
+const route = useRoute()
+const router = useRouter()
 
 workbench.initThemeSync()
 
-watch(() => session.phase, (phase, previous, onCleanup) => {
-  if (phase === 'unlocked') {
-    onCleanup(watchUnauthorizedRequests(session.expireSession))
-  } else if (previous === 'unlocked') {
-    queryClient.clear()
-  }
-}, { flush: 'sync' })
+const isPublicRoute = computed(() => Boolean(route.meta.public))
+const showGuestLanding = computed(
+  () => !isPublicRoute.value && route.path === '/' && session.phase === 'locked',
+)
 
-onMounted(session.checkSession)
+watch(
+  () => session.bootstrapPayload,
+  (payload) => {
+    if (!payload) return
+    hydrateBootstrapCache(queryClient, payload)
+    if (payload.activeWorkspaceId && payload.activeWorkspaceId !== workbench.activeWorkspaceId) {
+      workbench.setActiveWorkspaceId(payload.activeWorkspaceId)
+    }
+  },
+  { flush: 'sync' },
+)
+
+watch(
+  () => session.phase,
+  (phase, previous, onCleanup) => {
+    if (phase === 'unlocked') {
+      onCleanup(watchUnauthorizedRequests(session.expireSession))
+      scheduleWorkbenchIdlePrefetch()
+      if (route.path === '/') {
+        const home = readDefaultHome()
+        if (home !== '/') {
+          void router.replace(home)
+        }
+      }
+    } else if (previous === 'unlocked') {
+      queryClient.clear()
+    }
+  },
+  { flush: 'sync' },
+)
+
+onMounted(() => {
+  void session.checkSession(workbench.activeWorkspaceId)
+})
 </script>
 
 <template>
-  <RouterView v-if="session.phase === 'unlocked'" />
+  <RouterView v-if="isPublicRoute || session.phase === 'unlocked'" />
+  <WelcomeView v-else-if="showGuestLanding" />
   <OwnerUnlockGate v-else />
 
   <div class="wb-toasts" aria-live="polite">

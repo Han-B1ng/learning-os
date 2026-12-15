@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { CircleHelp, LogOut, Palette, Send, Settings, UserRound, Zap } from 'lucide-vue-next'
+import { BookOpen, CircleHelp, LogOut, Palette, Send, Settings, UserRound, Zap } from 'lucide-vue-next'
 import { useRouter } from 'vue-router'
 import AnchoredPopover from '@/components/AnchoredPopover.vue'
 import { useOwnerSessionStore } from '@/stores/ownerSession'
@@ -93,6 +93,10 @@ async function handleLogout(close: () => void) {
           </button>
 
           <div class="mt-1 border-t border-[var(--border-subtle)] pt-1">
+            <button type="button" class="wb-row min-h-8 w-full" @click="navigate('/docs', close)">
+              <BookOpen class="size-4 shrink-0" />
+              <span class="min-w-0 flex-1 truncate text-left">开发者文档</span>
+            </button>
             <button type="button" class="wb-row min-h-8 w-full" @click="navigate('/settings/about', close)">
               <CircleHelp class="size-4 shrink-0" />
               <span class="min-w-0 flex-1 truncate text-left">快捷键与状态</span>

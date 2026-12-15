@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   Activity,
   ArrowLeft,
+  BookOpen,
   Building2,
   Check,
   Layers,
@@ -228,6 +229,15 @@ async function saveWorkspace() {
           :class="{ 'is-active': section.id === item.id }"
         >
           <component :is="item.icon" class="size-4 shrink-0" /> {{ item.label }}
+        </RouterLink>
+      </div>
+
+      <div class="los-settings-nav-group">
+        <div class="los-settings-group-header">
+          <span>开发者资源</span>
+        </div>
+        <RouterLink class="wb-row" to="/docs">
+          <BookOpen class="size-4 shrink-0" /> 开发者文档 (/docs)
         </RouterLink>
       </div>
     </nav>
