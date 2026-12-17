@@ -26,6 +26,13 @@ function navigateToTarget() {
   void router.replace(targetAfterAuth.value)
 }
 
+function handleModeChange(nextMode: 'login' | 'register') {
+  const targetPath = nextMode === 'register' ? '/register' : '/login'
+  if (route.path !== targetPath) {
+    void router.replace({ path: targetPath, query: route.query })
+  }
+}
+
 watch(
   () => session.phase,
   (phase) => {
@@ -42,5 +49,6 @@ watch(
     :initial-mode="initialMode"
     :initial-invite-code="inviteCode"
     @authenticated="navigateToTarget"
+    @mode-change="handleModeChange"
   />
 </template>

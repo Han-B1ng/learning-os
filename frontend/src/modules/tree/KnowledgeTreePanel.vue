@@ -2,14 +2,17 @@
 import IconColorPicker from '@/components/IconColorPicker.vue'
 import { iconCatalog, parseIcon } from '@/modules/workbench/iconCatalog'
 import ChoiceMenu from '@/components/ChoiceMenu.vue'
+import { useQueryClient } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
 import { Archive, ChevronDown, Plus, Star } from 'lucide-vue-next'
 import { useRouter } from 'vue-router'
 import { normalizeApiError } from '@/api/client'
 import {
+  prefetchNodeData,
   useArchiveNodeMutation, useCreateNodeMutation, useKnowledgeTreeQuery, useMoveNodeMutation,
   useTrashNodeMutation, useUnarchiveNodeMutation, useUpdateNodeMutation, useWorkspaceGraphQuery,
 } from '@/api/queries'
+import { prefetchRouteByName } from '@/router/routeLoaders'
 import type { KnowledgeTreeNodeResponse, UUID } from '@/api/types'
 import BaseModal from '@/components/BaseModal.vue'
 import { useWorkbenchStore } from '@/stores/workbench'
@@ -21,6 +24,12 @@ const props = defineProps<{ workspaceId: UUID }>()
 
 const router = useRouter()
 const store = useWorkbenchStore()
+const queryClient = useQueryClient()
+
+function prefetchNode(node: KnowledgeTreeNodeResponse) {
+  prefetchRouteByName('node')
+  prefetchNodeData(queryClient, props.workspaceId, node.id, Boolean(node.children?.length))
+}
 const showArchived = ref(false)
 const tree = useKnowledgeTreeQuery(() => props.workspaceId, computed(() => ({ includeArchived: showArchived.value })))
 const graph = useWorkspaceGraphQuery(() => props.workspaceId, computed(() => ({ includeArchived: showArchived.value })))
@@ -157,7 +166,13 @@ defineExpose({ openCreate: () => choose('create') })
     </button>
     <ul v-if="favoritesOpen">
       <li v-for="{ node, pathLabel } in favorites" :key="node.id" class="tree-row group">
-        <RouterLink class="wb-row min-w-0 flex-1" :to="{ name: 'node', params: { nodeId: node.id } }" :title="pathLabel">
+        <RouterLink
+          class="wb-row min-w-0 flex-1"
+          :to="{ name: 'node', params: { nodeId: node.id } }"
+          :title="pathLabel"
+          @mouseenter="prefetchNode(node)"
+          @focus="prefetchNode(node)"
+        >
           <component :is="iconCatalog[parseIcon(node.icon, 'box').iconKey]" class="size-4 shrink-0"
             :style="{ color: treeIconColor(colors.get(node.id) ?? 'gray', parseIcon(node.icon, 'box').colorKey) }"
             role="img" :aria-label="treeColorLabels[colors.get(node.id) ?? 'gray']" />
@@ -195,7 +210,15 @@ defineExpose({ openCreate: () => choose('create') })
         知识树加载失败 <button type="button" class="wb-button" @click="tree.refetch()">重试</button>
       </div>
       <ul v-else>
-        <KnowledgeTreeItem v-for="node in rows" :key="node.id" :node="node" :depth="0" :colors="colors" @action="choose" />
+        <KnowledgeTreeItem
+          v-for="node in rows"
+          :key="node.id"
+          :node="node"
+          :depth="0"
+          :colors="colors"
+          :workspace-id="workspaceId"
+          @action="choose"
+        />
         <li v-if="!rows.length" class="wb-nav-hint">暂无知识板块</li>
       </ul>
     </template>

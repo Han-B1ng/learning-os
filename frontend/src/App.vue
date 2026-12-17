@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useQueryClient } from '@tanstack/vue-query'
 import { X } from 'lucide-vue-next'
-import { computed, defineAsyncComponent, onMounted, watch } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import { watchUnauthorizedRequests } from '@/api/client'
 import { hydrateBootstrapCache } from '@/api/queries'
@@ -9,8 +9,7 @@ import OwnerUnlockGate from '@/modules/auth/OwnerUnlockGate.vue'
 import { scheduleWorkbenchIdlePrefetch } from '@/router/routeLoaders'
 import { useOwnerSessionStore } from '@/stores/ownerSession'
 import { readDefaultHome, useWorkbenchStore } from '@/stores/workbench'
-
-const WelcomeView = defineAsyncComponent(() => import('@/views/WelcomeView.vue'))
+import WelcomeView from '@/views/WelcomeView.vue'
 
 const session = useOwnerSessionStore()
 const workbench = useWorkbenchStore()
@@ -22,7 +21,10 @@ workbench.initThemeSync()
 
 const isPublicRoute = computed(() => Boolean(route.meta.public))
 const showGuestLanding = computed(
-  () => !isPublicRoute.value && route.path === '/' && session.phase === 'locked',
+  () =>
+    !isPublicRoute.value &&
+    route.path === '/' &&
+    (session.phase === 'locked' || session.phase === 'checking'),
 )
 
 watch(
@@ -34,7 +36,7 @@ watch(
       workbench.setActiveWorkspaceId(payload.activeWorkspaceId)
     }
   },
-  { flush: 'sync' },
+  { immediate: true, flush: 'sync' },
 )
 
 watch(
@@ -53,7 +55,7 @@ watch(
       queryClient.clear()
     }
   },
-  { flush: 'sync' },
+  { immediate: true, flush: 'sync' },
 )
 
 onMounted(() => {

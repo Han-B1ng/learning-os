@@ -5,6 +5,7 @@ import com.learningos.common.identity.CurrentUser;
 import com.learningos.common.identity.CurrentUserProvider;
 import com.learningos.common.web.ConflictException;
 import com.learningos.common.web.ResourceNotFoundException;
+import com.learningos.planning.api.PlanningCycleQueryApi;
 import com.learningos.planning.dto.AttachTasksRequest;
 import com.learningos.planning.dto.CreateCycleRequest;
 import com.learningos.planning.dto.RolloverCycleRequest;
@@ -32,7 +33,7 @@ import java.util.Set;
 import java.util.UUID;
 
 @Service
-public class CycleService {
+public class CycleService implements PlanningCycleQueryApi {
 
     private static final Set<String> VALID_STATUSES = Set.of("upcoming", "active", "completed");
 
@@ -56,6 +57,7 @@ public class CycleService {
         this.activityLogApi = activityLogApi;
     }
 
+    @Override
     public List<LearningCycleResponse> listCycles(UUID workspaceId) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
         workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());

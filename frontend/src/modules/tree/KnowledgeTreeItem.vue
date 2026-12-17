@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import { useQueryClient } from '@tanstack/vue-query'
 import { computed, ref, useId } from 'vue'
 import { ChevronDown, ChevronRight, MoreHorizontal } from 'lucide-vue-next'
+import { prefetchNodeData } from '@/api/queries'
 import type { GraphColorKey, KnowledgeTreeNodeResponse, UUID } from '@/api/types'
+import { prefetchRouteByName } from '@/router/routeLoaders'
 import { useWorkbenchStore } from '@/stores/workbench'
 import { iconCatalog, parseIcon } from '@/modules/workbench/iconCatalog'
 import { treeColorLabels, treeIconColor } from './treeColors'
@@ -12,10 +15,17 @@ const props = defineProps<{
   node: KnowledgeTreeNodeResponse
   depth: number
   colors: ReadonlyMap<UUID, GraphColorKey>
+  workspaceId?: UUID
 }>()
 const emit = defineEmits<{ action: [action: TreeAction, node: KnowledgeTreeNodeResponse] }>()
 
 const store = useWorkbenchStore()
+const queryClient = useQueryClient()
+
+function prefetchCurrentNode() {
+  prefetchRouteByName('node')
+  prefetchNodeData(queryClient, props.workspaceId ?? store.activeWorkspaceId, props.node.id, hasChildren.value)
+}
 const menuId = useId()
 const menu = ref<HTMLDivElement | null>(null)
 const icon = computed(() => parseIcon(props.node.icon, 'box'))
@@ -59,6 +69,8 @@ function run(action: TreeAction) {
         :class="{ 'opacity-60': isArchived }"
         :to="{ name: 'node', params: { nodeId: node.id } }"
         :title="isArchived ? `${node.name}（已归档）` : node.name"
+        @mouseenter="prefetchCurrentNode"
+        @focus="prefetchCurrentNode"
       >
         <component :is="iconCatalog[icon.iconKey]" class="size-4 shrink-0"
           :style="{ color: treeIconColor(color, icon.colorKey) }" role="img" :aria-label="treeColorLabels[color]" />
@@ -97,6 +109,7 @@ function run(action: TreeAction) {
         :node="child"
         :depth="depth + 1"
         :colors="colors"
+        :workspace-id="workspaceId"
         @action="(action, target) => emit('action', action, target)"
       />
     </ul>

@@ -46,10 +46,14 @@ class BootstrapAndPublicApiIntegrationTest extends AbstractPostgresIntegrationTe
 
     @Test
     void publicOpenApiAndBootstrapEndpointsWorkForGuestsAndAuthenticatedUsers() throws Exception {
-        // 1. Public OpenAPI JSON is accessible without authentication in prod profile
+        // 1. Public OpenAPI JSON is accessible without authentication in prod profile and supports ETag/304
         MvcResult openApiResult = mockMvc.perform(get("/api/v1/openapi.json"))
                 .andExpect(status().isOk())
                 .andReturn();
+        String etag = openApiResult.getResponse().getHeader(HttpHeaders.ETAG);
+        assertThat(etag).isNotBlank();
+        mockMvc.perform(get("/api/v1/openapi.json").header(HttpHeaders.IF_NONE_MATCH, etag))
+                .andExpect(status().isNotModified());
         JsonNode openApi = objectMapper.readTree(openApiResult.getResponse().getContentAsString());
         assertThat(openApi.path("openapi").asText()).startsWith("3.");
         assertThat(openApi.path("paths").has("/api/v1/auth/login")).isTrue();
@@ -76,15 +80,24 @@ class BootstrapAndPublicApiIntegrationTest extends AbstractPostgresIntegrationTe
         JsonNode loginJson = objectMapper.readTree(loginResult.getResponse().getContentAsString());
         String accessToken = loginJson.get("accessToken").asText();
 
-        // 4. Create two workspaces and seed a node + inbox task in the second one
+        // 4. Create two workspaces and seed a node, assigned task, inbox task, and learning cycle in the second one
         String ws1Id = createWorkspace(accessToken, "Space One", "ONE");
         String ws2Id = createWorkspace(accessToken, "Space Two", "TWO");
 
-        mockMvc.perform(post("/api/v1/workspaces/{id}/nodes", ws2Id)
+        MvcResult nodeResult = mockMvc.perform(post("/api/v1/workspaces/{id}/nodes", ws2Id)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
                         .header(HttpHeaders.ORIGIN, ORIGIN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Distributed Systems\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String nodeId = objectMapper.readTree(nodeResult.getResponse().getContentAsString()).get("id").asText();
+
+        mockMvc.perform(post("/api/v1/workspaces/{id}/tasks", ws2Id)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                        .header(HttpHeaders.ORIGIN, ORIGIN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Implement Raft leader election\",\"nodeId\":\"" + nodeId + "\"}"))
                 .andExpect(status().isCreated());
 
         mockMvc.perform(post("/api/v1/workspaces/{id}/inbox", ws2Id)
@@ -94,7 +107,14 @@ class BootstrapAndPublicApiIntegrationTest extends AbstractPostgresIntegrationTe
                         .content("{\"title\":\"Read Raft paper\"}"))
                 .andExpect(status().isCreated());
 
-        // 5. Authenticated bootstrap with requested workspaceId selects ws2 and returns tree/inbox/views/statuses
+        mockMvc.perform(post("/api/v1/workspaces/{id}/cycles", ws2Id)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                        .header(HttpHeaders.ORIGIN, ORIGIN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"W50 Consensus Sprint\",\"startDate\":\"2026-12-14\",\"endDate\":\"2026-12-20\",\"status\":\"active\"}"))
+                .andExpect(status().isCreated());
+
+        // 5. Authenticated parallel bootstrap with requested workspaceId selects ws2 and returns tree/inbox/views/statuses/tasks/cycles
         MvcResult bootstrapWs2 = mockMvc.perform(get("/api/v1/bootstrap")
                         .param("workspaceId", ws2Id)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
@@ -104,6 +124,8 @@ class BootstrapAndPublicApiIntegrationTest extends AbstractPostgresIntegrationTe
                 .andExpect(jsonPath("$.bootstrapData.tree[0].name").value("Distributed Systems"))
                 .andExpect(jsonPath("$.bootstrapData.inbox[0].title").value("Read Raft paper"))
                 .andExpect(jsonPath("$.bootstrapData.statuses").isNotEmpty())
+                .andExpect(jsonPath("$.bootstrapData.tasks[0].title").value("Implement Raft leader election"))
+                .andExpect(jsonPath("$.bootstrapData.cycles[0].name").value("W50 Consensus Sprint"))
                 .andReturn();
         JsonNode ws2Payload = objectMapper.readTree(bootstrapWs2.getResponse().getContentAsString());
         assertThat(ws2Payload.get("workspaces").size()).isGreaterThanOrEqualTo(2);

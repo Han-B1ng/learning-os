@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
+import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { createPinia, setActivePinia } from 'pinia'
 import { createApp, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { apiClient } from '@/api/client'
+import { clearPublicOpenApiCache } from '@/api/openapi'
+import App from '@/App.vue'
 import { resolveSafeRedirect } from '@/router'
+import { clearBootstrapSnapshot } from '@/stores/bootstrapSnapshot'
 import { useOwnerSessionStore } from '@/stores/ownerSession'
 import AuthView from './AuthView.vue'
 import DocsView from './DocsView.vue'
@@ -25,7 +29,11 @@ function createTestRouter() {
   })
 }
 
-async function mountAt(path: string, setupSession?: (store: ReturnType<typeof useOwnerSessionStore>) => void) {
+async function mountAt(
+  path: string,
+  setupSession?: (store: ReturnType<typeof useOwnerSessionStore>) => void,
+  useRootApp = false,
+) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const session = useOwnerSessionStore()
@@ -38,8 +46,9 @@ async function mountAt(path: string, setupSession?: (store: ReturnType<typeof us
 
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createApp({ template: '<RouterView />' })
+  const app = createApp(useRootApp ? App : { template: '<RouterView />' })
   app.use(pinia)
+  app.use(VueQueryPlugin, { queryClient: new QueryClient() })
   app.use(router)
   app.mount(host)
   await nextTick()
@@ -56,14 +65,38 @@ async function mountAt(path: string, setupSession?: (store: ReturnType<typeof us
 
 beforeEach(() => {
   document.body.innerHTML = ''
+  clearBootstrapSnapshot()
+  clearPublicOpenApiCache()
 })
 
 afterEach(() => {
+  clearBootstrapSnapshot()
+  clearPublicOpenApiCache()
   apiClient.defaults.adapter = originalAdapter
 })
 
 describe('Public Landing Page, Invite Auth, and /docs Developer Portal', () => {
-  it('renders WelcomeView with interactive preview stages and docs/auth links', async () => {
+  it('renders WelcomeView on Frame 1 for unauthenticated guest visiting / even while checking session', async () => {
+    // Hold bootstrap request pending so session stays in checking phase
+    apiClient.defaults.adapter = () => new Promise(() => {})
+
+    const { host, cleanup } = await mountAt(
+      '/',
+      (session) => {
+        session.phase = 'checking'
+      },
+      true,
+    )
+    try {
+      expect(host.textContent).toContain('Learning OS')
+      expect(host.textContent).toContain('凭邀请码注册')
+      expect(host.textContent).not.toContain('正在检查会话')
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('renders WelcomeView with interactive 3-column preview stages and docs/auth links', async () => {
     const { host, cleanup } = await mountAt('/welcome')
     try {
       expect(host.textContent).toContain('Learning OS')
@@ -71,12 +104,34 @@ describe('Public Landing Page, Invite Auth, and /docs Developer Portal', () => {
       expect(host.textContent).toContain('开发者文档')
 
       const mcpTab = Array.from(host.querySelectorAll('button[role="tab"]')).find((btn) =>
-        btn.textContent?.includes('MCP 实时同步'),
+        btn.textContent?.includes('AI MCP 联动'),
       ) as HTMLButtonElement | undefined
       expect(mcpTab).toBeTruthy()
       mcpTab?.click()
       await nextTick()
       expect(host.textContent).toContain('AI Agent 原生协作')
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('renders /login form immediately during checking phase with password visibility toggle', async () => {
+    const { host, cleanup } = await mountAt('/login', (session) => {
+      session.phase = 'checking'
+    })
+    try {
+      const emailInput = host.querySelector('#auth-email') as HTMLInputElement | null
+      const passwordInput = host.querySelector('#auth-password') as HTMLInputElement | null
+      const eyeBtn = host.querySelector('button[aria-label="显示密码"]') as HTMLButtonElement | null
+
+      expect(emailInput).not.toBeNull()
+      expect(passwordInput?.type).toBe('password')
+      expect(eyeBtn).not.toBeNull()
+      expect(host.textContent).not.toContain('正在检查会话')
+
+      eyeBtn?.click()
+      await nextTick()
+      expect(passwordInput?.type).toBe('text')
     } finally {
       cleanup()
     }
@@ -88,13 +143,15 @@ describe('Public Landing Page, Invite Auth, and /docs Developer Portal', () => {
       const inviteInput = host.querySelector('#auth-invite-code') as HTMLInputElement | null
       expect(inviteInput).not.toBeNull()
       expect(inviteInput?.value).toBe('LOS-AAAA-BBBB-CCCC')
+      expect(host.textContent).toContain('受邀加入 Learning OS')
+      expect(host.textContent).toContain('已自动预填')
       expect(host.textContent).toContain('注册并进入工作台')
     } finally {
       cleanup()
     }
   })
 
-  it('renders /docs/auth and /docs/api interactive OpenAPI explorer with search', async () => {
+  it('supports /docs global search across chapters, MCP tools, and OpenAPI endpoints', async () => {
     apiClient.defaults.adapter = async (config) => ({
       config,
       status: 200,
@@ -102,7 +159,7 @@ describe('Public Landing Page, Invite Auth, and /docs Developer Portal', () => {
       headers: {},
       data: {
         openapi: '3.0.1',
-        info: { title: 'Learning OS API', version: '3.1.0' },
+        info: { title: 'Learning OS API', version: '3.2.0' },
         paths: {
           '/api/v1/auth/login': {
             post: {
@@ -123,30 +180,42 @@ describe('Public Landing Page, Invite Auth, and /docs Developer Portal', () => {
       },
     })
 
-    const authMount = await mountAt('/docs/auth')
-    try {
-      expect(authMount.host.textContent).toContain('/api/v1/auth/register')
-      expect(authMount.host.textContent).toContain('/api/v1/auth/login')
-      expect(authMount.host.textContent).toContain('/api/v1/auth/refresh')
-    } finally {
-      authMount.cleanup()
-    }
-
-    const apiMount = await mountAt('/docs/api')
+    const { host, router, cleanup } = await mountAt('/docs/auth')
     try {
       await new Promise((r) => setTimeout(r, 10))
       await nextTick()
-      expect(apiMount.host.textContent).toContain('/api/v1/bootstrap')
-      expect(apiMount.host.textContent).toContain('/api/v1/auth/login')
 
-      const searchInput = apiMount.host.querySelector('input[aria-label="搜索 OpenAPI 接口"]') as HTMLInputElement
-      searchInput.value = 'bootstrap'
-      searchInput.dispatchEvent(new Event('input'))
+      expect(host.textContent).toContain('/api/v1/auth/register')
+      expect(host.textContent).toContain('/api/v1/auth/login')
+      expect(host.textContent).toContain('TypeScript (fetch)')
+
+      // Search for MCP tool capture_inbox
+      const globalSearch = host.querySelector('input[aria-label="搜索开发者文档"]') as HTMLInputElement
+      expect(globalSearch).not.toBeNull()
+      globalSearch.value = 'capture_inbox'
+      globalSearch.dispatchEvent(new Event('input'))
       await nextTick()
-      expect(apiMount.host.textContent).toContain('/api/v1/bootstrap')
-      expect(apiMount.host.textContent).not.toContain('/api/v1/auth/login')
+      expect(host.textContent).toContain('MCP 工具')
+      expect(host.textContent).toContain('capture_inbox')
+
+      // Search for OpenAPI endpoint bootstrap and click to navigate to /docs/api & expand
+      globalSearch.value = 'bootstrap'
+      globalSearch.dispatchEvent(new Event('input'))
+      await nextTick()
+
+      const bootstrapOption = Array.from(host.querySelectorAll('button[role="option"]')).find(
+        (btn) => btn.querySelector('.docs-search-item-title')?.textContent?.trim() === 'GET /api/v1/bootstrap',
+      ) as HTMLButtonElement | undefined
+      expect(bootstrapOption).toBeTruthy()
+      bootstrapOption?.click()
+      await new Promise((r) => setTimeout(r, 10))
+      await nextTick()
+
+      expect(router.currentRoute.value.path).toBe('/docs/api')
+      expect(host.textContent).toContain('/api/v1/bootstrap')
+      expect(host.textContent).toContain('请求代码示例')
     } finally {
-      apiMount.cleanup()
+      cleanup()
     }
   })
 

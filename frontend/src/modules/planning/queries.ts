@@ -1,5 +1,6 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { DEFAULT_READ_STALE_TIME_MS } from '@/api/queries'
 import type {
   AttachTasksRequest,
   CreateCycleRequest,
@@ -44,6 +45,8 @@ export function useCyclesQuery(workspaceId: MaybeRefOrGetter<UUID | null | undef
     queryKey: computed(() => planningQueryKeys.cycles(toValue(workspaceId) ?? '')),
     queryFn: () => listCycles(toValue(workspaceId)!),
     enabled: computed(() => Boolean(toValue(workspaceId))),
+    staleTime: DEFAULT_READ_STALE_TIME_MS,
+    placeholderData: keepPreviousData,
   })
 }
 
@@ -52,6 +55,8 @@ export function useMilestonesQuery(workspaceId: MaybeRefOrGetter<UUID | null | u
     queryKey: computed(() => planningQueryKeys.milestones(toValue(workspaceId) ?? '')),
     queryFn: () => listMilestones(toValue(workspaceId)!),
     enabled: computed(() => Boolean(toValue(workspaceId))),
+    staleTime: DEFAULT_READ_STALE_TIME_MS,
+    placeholderData: keepPreviousData,
   })
 }
 
@@ -63,6 +68,8 @@ export function useReviewsQuery(
     queryKey: computed(() => planningQueryKeys.reviews(toValue(workspaceId) ?? '', toValue(params))),
     queryFn: () => listReviews(toValue(workspaceId)!, toValue(params)),
     enabled: computed(() => Boolean(toValue(workspaceId))),
+    staleTime: DEFAULT_READ_STALE_TIME_MS,
+    placeholderData: keepPreviousData,
   })
 }
 
