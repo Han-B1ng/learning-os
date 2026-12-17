@@ -35,3 +35,23 @@ PR 检查运行前后端测试和镜像构建。合入 `main` 后，CI 发布两
 ## 回滚
 
 在 GitHub Actions 手动运行 `Deploy production` 的 `rollback`，查看健康检查和版本是否切回。服务器在部署目录维护 `.current_tag`、`.previous_tag` 与 `release_history.log`，回滚优先使用保留在本机的镜像。置换容器的耗时与应用启动、数据库响应有关。
+
+## 镜像分层与按需远程构建
+
+- `backend/Dockerfile` 使用 Spring Boot 3 分层提取（`dependencies` / `spring-boot-loader` / `snapshot-dependencies` / `application`），日常业务代码变更仅更新约数百 KB 的应用层，大幅缩短构建、推送与拉取耗时。
+- `frontend/Dockerfile` 通过 BuildKit 缓存挂载复用 npm 缓存（`--mount=type=cache,target=/root/.npm`）。
+- 除 GitHub Actions（`push: main` 或手动 `workflow_dispatch`）外，还可使用 `deploy/scripts/remote-build.sh` 通过 SSH 调用按需 Windows/Linux 构建机极速构建 `linux/amd64` 镜像并可选推送至 GHCR（所有主机与路径均通过环境变量或参数传入，零凭据落盘）：
+
+```bash
+# 1. 体检远程构建机（Docker Linux Engine、Buildx、磁盘与 WSL 数据盘位置）
+BUILDER_SSH_HOST=builder-host BUILDER_OS=windows BUILDER_REPO_DIR=D:/builds/learning-os \
+  ./deploy/scripts/remote-build.sh --check
+
+# 2. 仅在构建机本地产出镜像
+BUILDER_SSH_HOST=builder-host BUILDER_OS=windows BUILDER_REPO_DIR=D:/builds/learning-os \
+  ./deploy/scripts/remote-build.sh --commit <40位提交SHA>
+
+# 3. 构建并推送至 GHCR（通过本机 gh auth token 经 stdin 管道临时登录）
+BUILDER_SSH_HOST=builder-host BUILDER_OS=windows BUILDER_REPO_DIR=D:/builds/learning-os \
+  ./deploy/scripts/remote-build.sh --commit <40位提交SHA> --push
+```
