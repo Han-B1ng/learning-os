@@ -11,15 +11,18 @@ import {
   FileCode2,
   Info,
   KeyRound,
-  Layers,
-  Moon,
   Search,
   Server,
   ShieldCheck,
-  Sun,
 } from 'lucide-vue-next'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { fetchPublicOpenApi, getCachedPublicOpenApi, type OpenApiDocument } from '@/api/openapi'
+import '@/modules/portal/portal.css'
+import PortalFooter from '@/modules/portal/components/PortalFooter.vue'
+import PortalTopBar from '@/modules/portal/components/PortalTopBar.vue'
+import { useMotionBudget } from '@/modules/portal/composables/useMotionBudget'
+import { usePortalTheme } from '@/modules/portal/composables/usePortalTheme'
+import { moveSpotlight } from '@/modules/portal/composables/useSpotlight'
 import CodeBlock from '@/modules/docs/CodeBlock.vue'
 import OpenApiExplorer from '@/modules/docs/OpenApiExplorer.vue'
 import {
@@ -30,30 +33,18 @@ import {
   SELF_HOSTING_ENV_VARS,
   type DocsSectionId,
 } from '@/modules/docs/docsData'
-import { useOwnerSessionStore } from '@/stores/ownerSession'
-import { useWorkbenchStore } from '@/stores/workbench'
 
+const root = ref<HTMLElement>()
 const route = useRoute()
 const router = useRouter()
-const session = useOwnerSessionStore()
-const workbench = useWorkbenchStore()
+const { portalTheme } = usePortalTheme()
+const motionIdle = useMotionBudget(root)
 
-const isUnlocked = computed(() => session.phase === 'unlocked')
 const currentOrigin = computed(() =>
   typeof window !== 'undefined' && window.location?.origin
     ? window.location.origin
     : 'https://learning.example.com',
 )
-
-const isDark = computed(() => {
-  if (workbench.theme === 'dark') return true
-  if (workbench.theme === 'light') return false
-  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches
-})
-
-function toggleTheme() {
-  workbench.setTheme(isDark.value ? 'light' : 'dark')
-}
 
 const VALID_SECTIONS = new Set<DocsSectionId>(['overview', 'auth', 'mcp', 'api', 'self-hosting'])
 
@@ -72,6 +63,21 @@ const nextSection = computed(() =>
   activeSectionIndex.value < DOCS_NAV_ITEMS.length - 1 ? DOCS_NAV_ITEMS[activeSectionIndex.value + 1]! : null,
 )
 const activeToc = computed(() => DOCS_SECTION_TOC[activeSection.value] ?? [])
+
+const sectionSubtitle = computed(() => {
+  switch (activeSection.value) {
+    case 'auth':
+      return 'DOCS · AUTH & SESSIONS'
+    case 'mcp':
+      return 'DOCS · MCP & AI AGENT'
+    case 'api':
+      return 'DOCS · OPENAPI REFERENCE'
+    case 'self-hosting':
+      return 'DOCS · SELF-HOSTING'
+    default:
+      return 'DOCS · ARCHITECTURE'
+  }
+})
 
 const sectionIcons: Record<DocsSectionId, typeof BookOpen> = {
   overview: BookOpen,
@@ -171,7 +177,6 @@ const searchResultGroups = computed(() => {
 
   const groups: Array<{ label: string; items: SearchResultItem[] }> = []
 
-  // 1. Sections & Anchors
   const sectionHits: SearchResultItem[] = []
   for (const nav of DOCS_NAV_ITEMS) {
     const navMatch =
@@ -204,7 +209,6 @@ const searchResultGroups = computed(() => {
   }
   if (sectionHits.length) groups.push({ label: '文档章节与小节', items: sectionHits.slice(0, 6) })
 
-  // 2. Auth endpoints
   const authHits: SearchResultItem[] = AUTH_ENDPOINT_DOCS.filter((ep) =>
     `${ep.method} ${ep.path} ${ep.summary} ${ep.notes}`.toLowerCase().includes(q),
   )
@@ -220,13 +224,11 @@ const searchResultGroups = computed(() => {
     }))
   if (authHits.length) groups.push({ label: '认证与核心接口', items: authHits })
 
-  // 3. OpenAPI endpoints
   const oaHits = openApiSearchItems.value
     .filter((item) => `${item.title} ${item.subtitle} ${item.badge ?? ''}`.toLowerCase().includes(q))
     .slice(0, 8)
   if (oaHits.length) groups.push({ label: 'OpenAPI REST 接口', items: oaHits })
 
-  // 4. MCP Tools
   const mcpHits: SearchResultItem[] = MCP_TOOL_DOCS.filter((tool) =>
     `${tool.name} ${tool.description} ${tool.permissions.join(' ')} ${tool.requiredParams}`.toLowerCase().includes(q),
   )
@@ -242,7 +244,6 @@ const searchResultGroups = computed(() => {
     }))
   if (mcpHits.length) groups.push({ label: 'MCP 工具', items: mcpHits })
 
-  // 5. Env Vars
   const envHits: SearchResultItem[] = SELF_HOSTING_ENV_VARS.filter((env) =>
     `${env.name} ${env.description} ${env.example}`.toLowerCase().includes(q),
   )
@@ -340,7 +341,6 @@ onUnmounted(() => {
   window.removeEventListener('pointerdown', handleDocumentPointerDown)
 })
 
-// Right-column quick toolbox copy helpers
 const copiedToolboxKey = ref<'api' | 'mcp' | null>(null)
 async function copyToolboxUrl(kind: 'api' | 'mcp') {
   const url = kind === 'api' ? `${currentOrigin.value}/api/v1` : `${currentOrigin.value}/mcp`
@@ -430,21 +430,19 @@ npm --prefix desktop run tauri build`
 </script>
 
 <template>
-  <div class="docs-shell">
-    <header class="docs-topbar">
-      <div class="docs-topbar-inner">
-        <div class="flex items-center gap-3">
-          <RouterLink to="/welcome" class="docs-brand">
-            <span class="docs-brand-mark" aria-hidden="true"><Layers class="size-4" /></span>
-            <span>Learning OS</span>
-          </RouterLink>
-          <span class="docs-badge">Docs</span>
-        </div>
+  <div
+    ref="root"
+    class="portal-shell docs-portal-shell"
+    :data-portal-theme="portalTheme"
+    :class="{ 'is-motion-idle': motionIdle }"
+  >
+    <div class="atmosphere" aria-hidden="true" />
 
-        <!-- GLOBAL INSTANT SEARCH -->
+    <PortalTopBar :subtitle="sectionSubtitle" scrolled-subtitle="DEVELOPER DOCUMENTATION">
+      <template #center>
         <div ref="search-wrap" class="docs-search-wrap">
           <div class="docs-search">
-            <Search class="size-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+            <Search class="size-3.5 shrink-0 text-[var(--p-muted)]" aria-hidden="true" />
             <input
               ref="search-input"
               v-model="searchQuery"
@@ -496,28 +494,8 @@ npm --prefix desktop run tauri build`
             </template>
           </div>
         </div>
-
-        <div class="flex items-center gap-2">
-          <button
-            type="button"
-            class="docs-icon-btn"
-            :aria-label="isDark ? '切换为浅色主题' : '切换为深色主题'"
-            @click="toggleTheme"
-          >
-            <Sun v-if="isDark" class="size-4" />
-            <Moon v-else class="size-4" />
-          </button>
-
-          <RouterLink v-if="isUnlocked" to="/" class="docs-cta-btn">
-            <ArrowLeft class="size-3.5" /> 返回工作台
-          </RouterLink>
-          <template v-else>
-            <RouterLink to="/login" class="docs-ghost-btn">登录</RouterLink>
-            <RouterLink to="/register" class="docs-cta-btn">注册</RouterLink>
-          </template>
-        </div>
-      </div>
-    </header>
+      </template>
+    </PortalTopBar>
 
     <div class="docs-layout">
       <!-- LEFT SIDEBAR -->
@@ -542,7 +520,7 @@ npm --prefix desktop run tauri build`
         <!-- SECTION: OVERVIEW -->
         <article v-if="activeSection === 'overview'" class="docs-article">
           <header class="docs-header">
-            <span class="docs-kicker">Architecture &amp; Quick Start</span>
+            <span class="portal-micro">01 / ARCHITECTURE &amp; QUICK START</span>
             <h1>Learning OS V3.2 架构总览</h1>
             <p>
               Learning OS 是面向个人长期学习与 AI Agent 协作的知识任务操作系统。系统采用
@@ -551,8 +529,8 @@ npm --prefix desktop run tauri build`
             </p>
           </header>
 
-          <div class="docs-callout docs-callout-info">
-            <Info class="size-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+          <div class="portal-panel docs-callout">
+            <Info class="size-4 shrink-0 text-[var(--p-status-info)]" aria-hidden="true" />
             <div>
               <strong>V3.2 极速架构升级</strong>
               <p>
@@ -564,7 +542,7 @@ npm --prefix desktop run tauri build`
           <section id="overview-architecture" class="docs-section">
             <h2>1. 系统架构全景</h2>
             <div class="docs-grid-2">
-              <div class="docs-card">
+              <div class="portal-card docs-card" @pointermove="moveSpotlight">
                 <h3>后端 10 大业务模块 + common</h3>
                 <p>
                   <code>activity</code>、<code>graph</code>（严格只读）、<code>identity</code>、<code>integration</code>、
@@ -572,7 +550,7 @@ npm --prefix desktop run tauri build`
                   严格按包隔离，跨模块统一经 <code>.api.</code> 接口通信，由架构单测自动守护。
                 </p>
               </div>
-              <div class="docs-card">
+              <div class="portal-card docs-card" @pointermove="moveSpotlight">
                 <h3>全链路低延迟架构</h3>
                 <p>
                   <code>GET /api/v1/bootstrap</code> 并发 1-RTT 聚合返回会话、空间与工作台首屏数据；后端热缓存 + 0ms
@@ -599,22 +577,22 @@ npm --prefix desktop run tauri build`
           <section id="overview-quickstart" class="docs-section">
             <h2>3. 快速跳转</h2>
             <div class="docs-quick-links">
-              <button type="button" class="docs-quick-card" @click="goSection('auth')">
-                <KeyRound class="size-4 text-[var(--accent)]" />
+              <button type="button" class="portal-card docs-quick-card" @pointermove="moveSpotlight" @click="goSection('auth')">
+                <KeyRound class="size-4" />
                 <div>
                   <strong>注册、登录与会话安全接口</strong>
                   <span>查看 /auth/register、/auth/login、/auth/refresh 的 cURL &amp; TypeScript 示例</span>
                 </div>
               </button>
-              <button type="button" class="docs-quick-card" @click="goSection('mcp')">
-                <Cpu class="size-4 text-[var(--accent)]" />
+              <button type="button" class="portal-card docs-quick-card" @pointermove="moveSpotlight" @click="goSection('mcp')">
+                <Cpu class="size-4" />
                 <div>
                   <strong>MCP &amp; AI Agent 接入指南</strong>
                   <span>一键复制 Claude Code / Cursor / Codex 配置与 25 个 MCP 工具清单</span>
                 </div>
               </button>
-              <button type="button" class="docs-quick-card" @click="goSection('api')">
-                <FileCode2 class="size-4 text-[var(--accent)]" />
+              <button type="button" class="portal-card docs-quick-card" @pointermove="moveSpotlight" @click="goSection('api')">
+                <FileCode2 class="size-4" />
                 <div>
                   <strong>交互式 OpenAPI 接口字典</strong>
                   <span>0ms 浏览全部 REST 接口、JSON 负载结构并切换 cURL / fetch</span>
@@ -627,7 +605,7 @@ npm --prefix desktop run tauri build`
         <!-- SECTION: AUTH -->
         <article v-else-if="activeSection === 'auth'" class="docs-article">
           <header class="docs-header">
-            <span class="docs-kicker">Authentication &amp; Session Security</span>
+            <span class="portal-micro">02 / AUTHENTICATION &amp; SESSION SECURITY</span>
             <h1>注册、登录与会话安全接口</h1>
             <p>
               Learning OS 采用标准 <code>HS256</code> Access JWT（默认 15 分钟）+ 数据库可吊销 Refresh Session（默认 30
@@ -635,8 +613,8 @@ npm --prefix desktop run tauri build`
             </p>
           </header>
 
-          <div class="docs-callout docs-callout-security">
-            <ShieldCheck class="size-4 shrink-0 text-[var(--status-green)]" aria-hidden="true" />
+          <div class="portal-panel docs-callout">
+            <ShieldCheck class="size-4 shrink-0 text-[var(--p-status-ok)]" aria-hidden="true" />
             <div>
               <strong>安全提示 · Cookie 写请求 Origin 校验与 0ms 吊销</strong>
               <p>
@@ -688,16 +666,16 @@ npm --prefix desktop run tauri build`
                 v-for="ep in AUTH_ENDPOINT_DOCS"
                 :id="ep.anchorId"
                 :key="`${ep.method}-${ep.path}`"
-                class="docs-endpoint-card"
+                class="portal-panel docs-endpoint-card"
               >
                 <div class="docs-endpoint-head">
                   <span class="docs-method" :class="`docs-method--${ep.method.toLowerCase()}`">{{ ep.method }}</span>
                   <code class="docs-endpoint-path">{{ ep.path }}</code>
                   <span class="docs-auth-pill">{{ ep.auth }}</span>
                 </div>
-                <p class="mt-2 text-sm font-medium text-[var(--text-primary)]">{{ ep.summary }}</p>
-                <p class="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{{ ep.notes }}</p>
-                <p v-if="ep.rateLimit" class="mt-1.5 flex items-center gap-1.5 text-xs text-[var(--accent)]">
+                <p class="mt-2 text-sm font-medium">{{ ep.summary }}</p>
+                <p class="mt-1 text-xs leading-relaxed text-[var(--p-muted)]">{{ ep.notes }}</p>
+                <p v-if="ep.rateLimit" class="mt-1.5 flex items-center gap-1.5 text-xs text-[var(--p-status-ok)]">
                   <ShieldCheck class="size-3.5 shrink-0" /> {{ ep.rateLimit }}
                 </p>
 
@@ -761,7 +739,7 @@ npm --prefix desktop run tauri build`
         <!-- SECTION: MCP -->
         <article v-else-if="activeSection === 'mcp'" class="docs-article">
           <header class="docs-header">
-            <span class="docs-kicker">Model Context Protocol &amp; Realtime SSE</span>
+            <span class="portal-micro">03 / MODEL CONTEXT PROTOCOL &amp; REALTIME SSE</span>
             <h1>MCP &amp; AI Agent 接入指南</h1>
             <p>
               Learning OS 在 <code>{{ currentOrigin }}/mcp</code> 原生提供 Streamable HTTP JSON-RPC 2.0 端点，严禁暴露永久删除或授权变更工具。
@@ -812,7 +790,7 @@ npm --prefix desktop run tauri build`
 
           <section id="mcp-sse" class="docs-section">
             <h2>4. SSE 实时事件流</h2>
-            <p class="mb-2.5 text-sm text-[var(--text-secondary)]">
+            <p class="mb-2.5 text-sm text-[var(--p-muted)]">
               任意 Web、桌面端或 MCP 写操作提交事务后，服务端通过 <code>GET /api/v1/workspaces/{workspaceId}/events</code>
               推送 <code>workspace_changed</code> 事件，每 25 秒发送心跳注释保活。
             </p>
@@ -823,7 +801,7 @@ npm --prefix desktop run tauri build`
         <!-- SECTION: API -->
         <article v-else-if="activeSection === 'api'" class="docs-article">
           <header class="docs-header">
-            <span class="docs-kicker">Interactive OpenAPI 3 Reference</span>
+            <span class="portal-micro">04 / INTERACTIVE OPENAPI 3 REFERENCE</span>
             <h1>交互式 REST OpenAPI 接口字典</h1>
             <p>
               实时读取当前后端契约 <code>/api/v1/openapi.json</code>（内存预热缓存 + ETag 协商），支持按模块筛选、查看 JSON 请求/响应负载并切换 cURL / TypeScript (fetch)。
@@ -839,7 +817,7 @@ npm --prefix desktop run tauri build`
         <!-- SECTION: SELF-HOSTING -->
         <article v-else class="docs-article">
           <header class="docs-header">
-            <span class="docs-kicker">Local Development &amp; Self-Hosting</span>
+            <span class="portal-micro">05 / LOCAL DEVELOPMENT &amp; SELF-HOSTING</span>
             <h1>本地开发与私有化部署</h1>
             <p>
               以下示例均使用安全占位符（<code>https://learning.example.com</code>），生产部署时请替换为高熵随机密钥与你的私有域名。
@@ -889,7 +867,8 @@ npm --prefix desktop run tauri build`
           <button
             v-if="prevSection"
             type="button"
-            class="docs-pager-card"
+            class="portal-card docs-pager-card"
+            @pointermove="moveSpotlight"
             @click="goSection(prevSection.id)"
           >
             <span class="docs-pager-kicker"><ArrowLeft class="size-3.5" /> 上一章</span>
@@ -900,7 +879,8 @@ npm --prefix desktop run tauri build`
           <button
             v-if="nextSection"
             type="button"
-            class="docs-pager-card docs-pager-next"
+            class="portal-card docs-pager-card docs-pager-next"
+            @pointermove="moveSpotlight"
             @click="goSection(nextSection.id)"
           >
             <span class="docs-pager-kicker">下一章 <ArrowRight class="size-3.5" /></span>
@@ -922,15 +902,15 @@ npm --prefix desktop run tauri build`
           </ul>
         </div>
 
-        <div class="docs-toolbox">
+        <div class="portal-panel docs-toolbox">
           <p class="docs-toc-heading">快捷工具箱</p>
           <button type="button" class="docs-tool-btn" @click="copyToolboxUrl('api')">
-            <Check v-if="copiedToolboxKey === 'api'" class="size-3.5 text-[var(--status-green)]" />
+            <Check v-if="copiedToolboxKey === 'api'" class="size-3.5 text-[var(--p-status-ok)]" />
             <Copy v-else class="size-3.5" />
             <span>{{ copiedToolboxKey === 'api' ? '已复制 API Base URL' : '复制 API Base URL' }}</span>
           </button>
           <button type="button" class="docs-tool-btn" @click="copyToolboxUrl('mcp')">
-            <Check v-if="copiedToolboxKey === 'mcp'" class="size-3.5 text-[var(--status-green)]" />
+            <Check v-if="copiedToolboxKey === 'mcp'" class="size-3.5 text-[var(--p-status-ok)]" />
             <Copy v-else class="size-3.5" />
             <span>{{ copiedToolboxKey === 'mcp' ? '已复制 MCP Endpoint' : '复制 MCP Endpoint' }}</span>
           </button>
@@ -945,156 +925,119 @@ npm --prefix desktop run tauri build`
         </div>
       </aside>
     </div>
+
+    <PortalFooter />
   </div>
 </template>
 
 <style scoped>
-.docs-shell {
-  min-height: 100%;
-  background: var(--bg-app);
-  color: var(--text-primary);
+.docs-portal-shell {
+  --bg-app: var(--p-bg);
+  --bg-surface: var(--p-surface);
+  --bg-surface-subtle: var(--p-surface-elevated);
+  --bg-surface-hover: var(--p-glass-hover);
+  --border-subtle: var(--p-line);
+  --border-strong: var(--p-line-strong);
+  --text-primary: var(--p-text);
+  --text-secondary: var(--p-muted);
+  --text-muted: var(--p-faint);
+  --accent: var(--p-text);
+  --accent-soft: var(--p-glass-hover);
 }
 
-.docs-topbar {
-  position: sticky;
-  top: 0;
-  z-index: 30;
-  border-bottom: 1px solid var(--border-subtle);
-  background: color-mix(in srgb, var(--bg-app) 88%, transparent);
-  backdrop-filter: blur(12px);
-}
-
-.docs-topbar-inner {
-  width: min(1340px, calc(100% - 2rem));
-  margin-inline: auto;
-  min-height: 3.6rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.docs-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-weight: 650;
-  color: var(--text-primary);
-  text-decoration: none;
-}
-
-.docs-brand-mark {
-  display: grid;
-  place-items: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: 7px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg-surface);
-  color: var(--accent);
-}
-
-.docs-badge {
-  padding: 0.1rem 0.45rem;
-  border-radius: 6px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.72rem;
-  font-weight: 600;
-}
-
-/* GLOBAL SEARCH */
+/* GLOBAL SEARCH IN PORTAL TOPBAR */
 .docs-search-wrap {
   position: relative;
-  flex: 0 1 420px;
+  width: min(420px, 40vw);
 }
 
 .docs-search {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0 0.65rem;
-  min-height: 2.2rem;
+  gap: 8px;
+  padding: 0 11px;
+  min-height: 36px;
   border-radius: 9px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
-  transition: border-color 0.15s ease;
+  border: 1px solid var(--p-line-strong);
+  background: var(--p-surface);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .docs-search:focus-within {
-  border-color: var(--accent);
+  border-color: var(--p-muted);
+  box-shadow: 0 0 0 3px var(--p-line);
 }
 
 .docs-search-input {
   width: 100%;
   border: 0;
   background: transparent;
-  color: var(--text-primary);
-  font-size: 0.81rem;
+  color: var(--p-text);
+  font-size: 12.5px;
   outline: none;
 }
 
 .docs-search-kbd {
   display: inline-flex;
   align-items: center;
-  gap: 0.2rem;
+  gap: 3px;
   flex-shrink: 0;
 }
 
 .docs-search-kbd kbd {
-  padding: 0.08rem 0.34rem;
+  padding: 1px 5px;
   border-radius: 5px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface-subtle);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.66rem;
-  color: var(--text-muted);
+  border: 1px solid var(--p-line);
+  background: var(--p-bg);
+  font-family: var(--p-mono);
+  font-size: 10px;
+  color: var(--p-faint);
 }
 
 .docs-search-dropdown {
   position: absolute;
-  top: calc(100% + 0.45rem);
+  top: calc(100% + 8px);
   left: 0;
   right: 0;
   max-height: 26rem;
   overflow-y: auto;
-  padding: 0.45rem;
-  border-radius: 12px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg-surface);
-  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.22);
+  padding: 8px;
+  border-radius: 13px;
+  border: 1px solid var(--p-line-strong);
+  background: var(--p-surface-elevated);
+  box-shadow: var(--p-inset), 0 24px 60px var(--p-shadow);
   z-index: 40;
 }
 
 .docs-search-empty {
-  padding: 1rem;
+  padding: 16px;
   text-align: center;
-  font-size: 0.8rem;
-  color: var(--text-muted);
+  font-size: 12.5px;
+  color: var(--p-muted);
 }
 
 .docs-search-group + .docs-search-group {
-  margin-top: 0.45rem;
-  padding-top: 0.45rem;
-  border-top: 1px solid var(--border-subtle);
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--p-line);
 }
 
 .docs-search-group-label {
-  padding: 0.25rem 0.5rem;
-  font-size: 0.68rem;
-  font-weight: 650;
+  padding: 4px 8px;
+  font-family: var(--p-mono);
+  font-size: 10px;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-muted);
+  letter-spacing: 0.08em;
+  color: var(--p-faint);
 }
 
 .docs-search-item {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.46rem 0.55rem;
+  gap: 10px;
+  padding: 8px 10px;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -1104,129 +1047,100 @@ npm --prefix desktop run tauri build`
 
 .docs-search-item:hover,
 .docs-search-item.is-active {
-  background: var(--accent-soft);
+  background: var(--p-glass-hover);
 }
 
 .docs-search-item-title {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.78rem;
+  font-family: var(--p-mono);
+  font-size: 12px;
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--p-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .docs-search-item-sub {
-  margin-top: 0.1rem;
-  font-size: 0.73rem;
-  color: var(--text-secondary);
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--p-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .docs-search-item-badge {
-  padding: 0.1rem 0.42rem;
+  padding: 2px 7px;
   border-radius: 5px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface-subtle);
-  font-size: 0.66rem;
-  color: var(--text-muted);
+  border: 1px solid var(--p-line);
+  background: var(--p-surface);
+  font-family: var(--p-mono);
+  font-size: 10px;
+  color: var(--p-muted);
   flex-shrink: 0;
-}
-
-.docs-icon-btn {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 8px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.docs-cta-btn,
-.docs-ghost-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.4rem 0.78rem;
-  border-radius: 8px;
-  font-size: 0.8rem;
-  font-weight: 560;
-  text-decoration: none;
-}
-
-.docs-cta-btn {
-  background: var(--accent-button);
-  color: #ffffff;
-}
-
-.docs-ghost-btn {
-  border: 1px solid var(--border-subtle);
-  color: var(--text-secondary);
 }
 
 /* 3-COLUMN LAYOUT */
 .docs-layout {
-  width: min(1340px, calc(100% - 2rem));
+  width: min(1320px, calc(100% - 48px));
   margin-inline: auto;
+  flex: 1;
   display: grid;
-  grid-template-columns: 230px minmax(0, 1fr) 230px;
-  gap: 2rem;
-  padding: 1.85rem 0 4.5rem;
+  grid-template-columns: 224px minmax(0, 1fr) 224px;
+  gap: 32px;
+  padding: 32px 0 64px;
 }
 
 .docs-sidebar {
   position: sticky;
-  top: 4.8rem;
+  top: 96px;
   align-self: start;
   display: grid;
-  gap: 0.85rem;
+  gap: 14px;
 }
 
 .docs-nav-group {
   display: grid;
-  gap: 0.25rem;
+  gap: 4px;
 }
 
 .docs-nav-heading {
-  padding-inline: 0.65rem;
-  font-size: 0.7rem;
-  font-weight: 650;
+  padding-inline: 10px;
+  font-family: var(--p-mono);
+  font-size: 10px;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-muted);
+  letter-spacing: 0.08em;
+  color: var(--p-faint);
 }
 
 .docs-nav-item {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 9px;
   width: 100%;
-  padding: 0.5rem 0.68rem;
+  padding: 8px 11px;
   border-radius: 8px;
   border: 1px solid transparent;
   background: transparent;
-  color: var(--text-secondary);
-  font-size: 0.83rem;
+  color: var(--p-muted);
+  font-size: 13px;
   text-align: left;
   cursor: pointer;
+  transition: background 0.16s, color 0.16s, border-color 0.16s;
 }
 
 .docs-nav-item:hover {
-  background: var(--bg-surface-hover);
-  color: var(--text-primary);
+  background: var(--p-glass-hover);
+  color: var(--p-text);
 }
 
 .docs-nav-item.is-active {
-  background: var(--accent-soft);
-  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
-  color: var(--accent);
+  background: var(--p-surface-elevated);
+  border-color: var(--p-line-strong);
+  color: var(--p-text);
   font-weight: 580;
+  box-shadow: var(--p-inset);
 }
 
 .docs-main {
@@ -1235,178 +1149,148 @@ npm --prefix desktop run tauri build`
 
 .docs-article {
   display: grid;
-  gap: 2rem;
+  gap: 32px;
 }
 
 .docs-header h1 {
-  margin-top: 0.35rem;
-  font-size: clamp(1.6rem, 3vw, 2.15rem);
-  font-weight: 710;
+  margin-top: 8px;
+  font-size: clamp(24px, 3vw, 34px);
+  font-weight: 680;
   letter-spacing: -0.03em;
 }
 
 .docs-header p {
-  margin-top: 0.65rem;
-  font-size: 0.93rem;
-  line-height: 1.7;
-  color: var(--text-secondary);
-}
-
-.docs-kicker {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.74rem;
-  font-weight: 600;
-  color: var(--accent);
+  margin-top: 10px;
+  font-size: 14px;
+  line-height: 1.72;
+  color: var(--p-muted);
 }
 
 .docs-callout {
   display: flex;
   align-items: flex-start;
-  gap: 0.7rem;
-  padding: 0.9rem 1rem;
-  border-radius: 10px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
-  font-size: 0.83rem;
-  line-height: 1.6;
-}
-
-.docs-callout-info {
-  border-color: color-mix(in srgb, var(--accent) 32%, var(--border-subtle));
-  background: color-mix(in srgb, var(--accent-soft) 50%, var(--bg-surface));
-}
-
-.docs-callout-security {
-  border-color: color-mix(in srgb, var(--status-green) 35%, var(--border-subtle));
-  background: color-mix(in srgb, var(--status-green) 8%, var(--bg-surface));
+  gap: 12px;
+  padding: 15px 18px;
+  font-size: 13px;
+  line-height: 1.65;
 }
 
 .docs-callout p {
-  margin-top: 0.25rem;
-  color: var(--text-secondary);
+  margin-top: 4px;
+  color: var(--p-muted);
 }
 
 .docs-section {
-  scroll-margin-top: 4.8rem;
+  scroll-margin-top: 96px;
 }
 
 .docs-section h2 {
-  margin-bottom: 0.85rem;
-  font-size: 1.15rem;
-  font-weight: 660;
+  margin-bottom: 14px;
+  font-size: 18px;
+  font-weight: 620;
   letter-spacing: -0.02em;
 }
 
 .docs-grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.85rem;
+  gap: 14px;
 }
 
 .docs-card {
-  padding: 1rem 1.1rem;
-  border-radius: 10px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
+  padding: 18px 20px;
 }
 
 .docs-card h3 {
-  font-size: 0.92rem;
-  font-weight: 630;
+  font-size: 14.5px;
+  font-weight: 600;
 }
 
 .docs-card p {
-  margin-top: 0.4rem;
-  font-size: 0.83rem;
-  line-height: 1.62;
-  color: var(--text-secondary);
+  margin-top: 7px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--p-muted);
 }
 
 .docs-flow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.8rem 1rem;
-  border-radius: 10px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.78rem;
-  color: var(--text-muted);
+  gap: 7px;
+  padding: 13px 16px;
+  border-radius: 11px;
+  border: 1px solid var(--p-line);
+  background: var(--p-surface);
+  font-family: var(--p-mono);
+  font-size: 12px;
+  color: var(--p-faint);
 }
 
 .docs-flow span {
-  padding: 0.2rem 0.55rem;
+  padding: 3px 9px;
   border-radius: 6px;
-  background: var(--bg-surface-subtle);
-  color: var(--text-primary);
+  border: 1px solid var(--p-line);
+  background: var(--p-bg);
+  color: var(--p-text);
   font-weight: 600;
 }
 
 .docs-ul,
 .docs-ol {
-  margin-top: 0.85rem;
-  padding-left: 1.25rem;
+  margin-top: 14px;
+  padding-left: 20px;
   display: grid;
-  gap: 0.45rem;
-  font-size: 0.86rem;
-  line-height: 1.64;
-  color: var(--text-secondary);
+  gap: 7px;
+  font-size: 13.5px;
+  line-height: 1.68;
+  color: var(--p-muted);
 }
 
 .docs-quick-links {
   display: grid;
-  gap: 0.6rem;
+  gap: 10px;
 }
 
 .docs-quick-card {
   display: flex;
   align-items: center;
-  gap: 0.8rem;
-  padding: 0.85rem 1rem;
-  border-radius: 10px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
+  gap: 14px;
+  padding: 14px 16px;
   text-align: left;
   cursor: pointer;
 }
 
-.docs-quick-card:hover {
-  border-color: var(--border-strong);
-  background: var(--bg-surface-hover);
-}
-
 .docs-quick-card strong {
   display: block;
-  font-size: 0.88rem;
-  color: var(--text-primary);
+  font-size: 14px;
+  color: var(--p-text);
 }
 
 .docs-quick-card span {
   display: block;
-  margin-top: 0.15rem;
-  font-size: 0.78rem;
-  color: var(--text-muted);
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--p-muted);
 }
 
 .docs-table-wrap {
   overflow-x: auto;
-  border: 1px solid var(--border-subtle);
-  border-radius: 10px;
-  background: var(--bg-surface);
+  border: 1px solid var(--p-line);
+  border-radius: 12px;
+  background: var(--p-surface);
 }
 
 .docs-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.81rem;
+  font-size: 12.5px;
 }
 
 .docs-table th,
 .docs-table td {
-  padding: 0.62rem 0.78rem;
-  border-bottom: 1px solid var(--border-subtle);
+  padding: 10px 13px;
+  border-bottom: 1px solid var(--p-line);
   text-align: left;
   vertical-align: top;
 }
@@ -1417,128 +1301,117 @@ npm --prefix desktop run tauri build`
 
 .docs-table th {
   font-weight: 600;
-  color: var(--text-muted);
-  background: var(--bg-surface-subtle);
+  color: var(--p-faint);
+  background: var(--p-glass);
 }
 
 .docs-table code,
 .docs-article p code,
 .docs-ul code,
 .docs-ol code {
-  padding: 0.08rem 0.35rem;
+  padding: 1px 6px;
   border-radius: 5px;
-  background: var(--bg-surface-subtle);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.76rem;
+  border: 1px solid var(--p-line);
+  background: var(--p-bg);
+  font-family: var(--p-mono);
+  font-size: 11.5px;
 }
 
 .docs-endpoint-stack {
   display: grid;
-  gap: 1rem;
+  gap: 16px;
 }
 
 .docs-endpoint-card {
-  padding: 1.05rem 1.15rem;
-  border-radius: 12px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
-  scroll-margin-top: 4.8rem;
+  padding: 18px 20px;
+  scroll-margin-top: 96px;
 }
 
 .docs-endpoint-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.55rem;
+  gap: 9px;
 }
 
 .docs-method {
-  min-width: 3.6rem;
+  min-width: 56px;
   text-align: center;
-  padding: 0.14rem 0.42rem;
+  padding: 2px 7px;
   border-radius: 6px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.7rem;
+  font-family: var(--p-mono);
+  font-size: 10.5px;
   font-weight: 700;
 }
 
-.docs-method--get { background: color-mix(in srgb, var(--status-blue) 16%, transparent); color: var(--status-blue); }
-.docs-method--post { background: color-mix(in srgb, var(--status-green) 16%, transparent); color: var(--status-green); }
-.docs-method--patch { background: color-mix(in srgb, var(--status-yellow) 16%, transparent); color: var(--status-yellow); }
-.docs-method--delete { background: color-mix(in srgb, #ef4444 16%, transparent); color: #ef4444; }
+.docs-method--get { background: color-mix(in srgb, var(--p-status-info) 14%, transparent); color: var(--p-status-info); }
+.docs-method--post { background: color-mix(in srgb, var(--p-status-ok) 14%, transparent); color: var(--p-status-ok); }
+.docs-method--patch { background: color-mix(in srgb, var(--p-status-warn) 14%, transparent); color: var(--p-status-warn); }
+.docs-method--delete { background: color-mix(in srgb, var(--p-status-danger) 14%, transparent); color: var(--p-status-danger); }
 
 .docs-endpoint-path {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.84rem;
+  font-family: var(--p-mono);
+  font-size: 13px;
   font-weight: 600;
 }
 
 .docs-auth-pill {
   margin-left: auto;
-  padding: 0.12rem 0.48rem;
+  padding: 2px 8px;
   border-radius: 999px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface-subtle);
-  font-size: 0.7rem;
-  color: var(--text-muted);
+  border: 1px solid var(--p-line);
+  background: var(--p-surface);
+  font-size: 11px;
+  color: var(--p-muted);
 }
 
 .docs-code-switcher {
   display: grid;
-  gap: 0.45rem;
+  gap: 8px;
 }
 
 .docs-lang-tabs {
   display: inline-flex;
   justify-self: start;
-  padding: 0.16rem;
-  border-radius: 7px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface-subtle);
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid var(--p-line);
+  background: var(--p-bg);
 }
 
 .docs-lang-tab {
-  padding: 0.22rem 0.6rem;
+  padding: 4px 10px;
   border: 0;
-  border-radius: 5px;
+  border-radius: 6px;
   background: transparent;
-  color: var(--text-muted);
-  font-size: 0.73rem;
+  color: var(--p-muted);
+  font-size: 11.5px;
   font-weight: 560;
   cursor: pointer;
 }
 
 .docs-lang-tab.is-active {
-  background: var(--bg-surface);
-  color: var(--accent);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  background: var(--p-surface-elevated);
+  color: var(--p-text);
+  box-shadow: var(--p-inset);
 }
 
 /* CHAPTER PAGER */
 .docs-pager {
-  margin-top: 2.5rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--border-subtle);
+  margin-top: 40px;
+  padding-top: 24px;
+  border-top: 1px solid var(--p-line);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.85rem;
+  gap: 14px;
 }
 
 .docs-pager-card {
   display: grid;
-  gap: 0.25rem;
-  padding: 0.9rem 1.05rem;
-  border-radius: 10px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
+  gap: 4px;
+  padding: 15px 18px;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
-}
-
-.docs-pager-card:hover {
-  border-color: var(--border-strong);
-  background: var(--bg-surface-hover);
 }
 
 .docs-pager-next {
@@ -1549,89 +1422,88 @@ npm --prefix desktop run tauri build`
 .docs-pager-kicker {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  font-size: 0.74rem;
-  color: var(--text-muted);
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--p-faint);
 }
 
 .docs-pager-card strong {
-  font-size: 0.9rem;
-  color: var(--text-primary);
+  font-size: 14px;
+  color: var(--p-text);
 }
 
 /* RIGHT TOC */
 .docs-toc {
   position: sticky;
-  top: 4.8rem;
+  top: 96px;
   align-self: start;
   display: grid;
-  gap: 1.25rem;
+  gap: 20px;
 }
 
 .docs-toc-heading {
-  margin-bottom: 0.5rem;
-  font-size: 0.71rem;
-  font-weight: 650;
+  margin-bottom: 8px;
+  font-family: var(--p-mono);
+  font-size: 10px;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-muted);
+  letter-spacing: 0.08em;
+  color: var(--p-faint);
 }
 
 .docs-toc-list {
   list-style: none;
   margin: 0;
-  padding: 0 0 0 0.75rem;
-  border-left: 1px solid var(--border-subtle);
+  padding: 0 0 0 12px;
+  border-left: 1px solid var(--p-line);
   display: grid;
-  gap: 0.35rem;
+  gap: 6px;
 }
 
 .docs-toc-link {
-  padding: 0.12rem 0;
+  padding: 2px 0;
   border: 0;
   background: transparent;
-  color: var(--text-secondary);
-  font-size: 0.77rem;
+  color: var(--p-muted);
+  font-size: 12px;
   text-align: left;
   cursor: pointer;
 }
 
 .docs-toc-link:hover {
-  color: var(--accent);
+  color: var(--p-text);
 }
 
 .docs-toolbox {
-  padding: 0.85rem;
-  border-radius: 10px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
+  padding: 14px;
   display: grid;
-  gap: 0.45rem;
+  gap: 7px;
 }
 
 .docs-tool-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 7px;
   width: 100%;
-  padding: 0.42rem 0.6rem;
+  padding: 7px 10px;
   border-radius: 7px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface-subtle);
-  color: var(--text-secondary);
-  font-size: 0.74rem;
+  border: 1px solid var(--p-line);
+  background: var(--p-surface);
+  color: var(--p-muted);
+  font-size: 11.5px;
   text-decoration: none;
   cursor: pointer;
+  transition: border-color 0.16s, color 0.16s;
 }
 
 .docs-tool-btn:hover {
-  border-color: var(--border-strong);
-  color: var(--text-primary);
+  border-color: var(--p-line-strong);
+  color: var(--p-text);
 }
 
 @media (max-width: 1179px) {
   .docs-layout {
-    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-columns: 210px minmax(0, 1fr);
   }
   .docs-toc {
     display: none;
@@ -1648,6 +1520,10 @@ npm --prefix desktop run tauri build`
   .docs-grid-2,
   .docs-pager {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .docs-search-wrap {
+    width: 100%;
+    max-width: 240px;
   }
   .docs-search-kbd {
     display: none;

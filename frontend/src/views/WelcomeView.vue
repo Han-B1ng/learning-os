@@ -11,22 +11,26 @@ import {
   FolderTree,
   Inbox,
   KeyRound,
-  Layers,
-  Lock,
-  Moon,
   Network,
   ShieldCheck,
-  Sparkles,
-  Sun,
   Terminal,
   UserPlus,
 } from 'lucide-vue-next'
 import { RouterLink } from 'vue-router'
+import '@/modules/portal/portal.css'
+import ChapterHeading from '@/modules/portal/components/ChapterHeading.vue'
+import PortalFooter from '@/modules/portal/components/PortalFooter.vue'
+import PortalTopBar from '@/modules/portal/components/PortalTopBar.vue'
+import StatusBadge from '@/modules/portal/components/StatusBadge.vue'
+import { useMotionBudget } from '@/modules/portal/composables/useMotionBudget'
+import { usePortalTheme } from '@/modules/portal/composables/usePortalTheme'
+import { moveSpotlight } from '@/modules/portal/composables/useSpotlight'
 import { useOwnerSessionStore } from '@/stores/ownerSession'
-import { useWorkbenchStore } from '@/stores/workbench'
 
+const root = ref<HTMLElement>()
 const session = useOwnerSessionStore()
-const workbench = useWorkbenchStore()
+const { portalTheme } = usePortalTheme()
+const motionIdle = useMotionBudget(root)
 
 const isUnlocked = computed(() => session.phase === 'unlocked')
 const currentOrigin = computed(() =>
@@ -35,15 +39,13 @@ const currentOrigin = computed(() =>
     : 'https://learning.example.com',
 )
 
-const isDark = computed(() => {
-  if (workbench.theme === 'dark') return true
-  if (workbench.theme === 'light') return false
-  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches
-})
-
-function toggleTheme() {
-  workbench.setTheme(isDark.value ? 'light' : 'dark')
-}
+const topbarLinks = [
+  { label: '交互舞台', href: '#stage' },
+  { label: '核心能力', href: '#capabilities' },
+  { label: 'AI & MCP', href: '#ai-mcp' },
+  { label: '安全架构', href: '#security' },
+  { label: '开发者文档', to: '/docs' },
+]
 
 type PreviewStageId = 'inbox' | 'tree' | 'cycles' | 'feynman' | 'mcp'
 
@@ -52,7 +54,7 @@ interface PreviewStage {
   step: string
   label: string
   badge: string
-  colorVar: string
+  dotColor: string
   sidebarActive: string
   breadcrumb: string[]
   headline: string
@@ -62,14 +64,14 @@ interface PreviewStage {
     title: string
     tag: string
     meta: string
-    dotVar: string
+    dotColor: string
     active?: boolean
   }>
   inspector: {
     kind: string
     title: string
     badge: string
-    badgeColorVar: string
+    badgeColor: string
     excerpt: string
     metaRows: Array<{ label: string; value: string }>
     footerNote: string
@@ -82,9 +84,9 @@ const previewStages: PreviewStage[] = [
     step: '01',
     label: '全局捕获',
     badge: 'C / ⌘⇧Space',
-    colorVar: 'var(--status-gray)',
+    dotColor: 'var(--p-muted)',
     sidebarActive: 'inbox',
-    breadcrumb: ['工作台', '收件箱'],
+    breadcrumb: ['WORKBENCH', 'INBOX'],
     headline: '灵感 0 阻力入箱，不打断阅读与编码心流',
     summary: '浏览器按 C 键或桌面端全局呼出悬浮输入框，先把想法安全接住，稍后再从容归入知识树。',
     items: [
@@ -93,7 +95,7 @@ const previewStages: PreviewStage[] = [
         title: '精读 Raft 论文 §5.4 领导人完备性证明',
         tag: '高优',
         meta: '刚刚 · 桌面端捕获',
-        dotVar: 'var(--status-blue)',
+        dotColor: 'var(--p-status-info)',
         active: true,
       },
       {
@@ -101,21 +103,21 @@ const previewStages: PreviewStage[] = [
         title: '整理 PostgreSQL MVCC 与 Vacuum 笔记',
         tag: '待归类',
         meta: '12 分钟前',
-        dotVar: 'var(--status-gray)',
+        dotColor: 'var(--p-muted)',
       },
       {
         code: 'INB-12',
         title: '对比 HTTP/3 QUIC 0-RTT 重放防护边界',
         tag: '论文片段',
         meta: '今天 09:40',
-        dotVar: 'var(--status-yellow)',
+        dotColor: 'var(--p-status-warn)',
       },
     ],
     inspector: {
-      kind: '快速归类检查器',
+      kind: 'QUICK TRIAGE',
       title: '精读 Raft 论文 §5.4 领导人完备性证明',
       badge: '待归位',
-      badgeColorVar: 'var(--status-gray)',
+      badgeColor: 'var(--p-muted)',
       excerpt: '建议归入「分布式系统 / 共识协议」，并绑定到当前周冲刺周期 W48。',
       metaRows: [
         { label: '捕获来源', value: 'Desktop ⌘⇧Space' },
@@ -130,9 +132,9 @@ const previewStages: PreviewStage[] = [
     step: '02',
     label: '知识树 & 图谱',
     badge: '五色状态聚合',
-    colorVar: 'var(--status-blue)',
+    dotColor: 'var(--p-status-info)',
     sidebarActive: 'tree-consensus',
-    breadcrumb: ['知识树', '分布式系统', '共识协议'],
+    breadcrumb: ['KNOWLEDGE TREE', '分布式系统', '共识协议'],
     headline: '无限层级知识板块 + 五色进度自动聚合',
     summary: '将零散任务沉淀到长期学科骨架中，父节点自动向上汇总子树状态，全局进度一眼看穿。',
     items: [
@@ -141,7 +143,7 @@ const previewStages: PreviewStage[] = [
         title: '实现 Raft Leader Election 与心跳超时',
         tag: '进行中',
         meta: '6.824 Lab 2A',
-        dotVar: 'var(--status-blue)',
+        dotColor: 'var(--p-status-info)',
         active: true,
       },
       {
@@ -149,21 +151,21 @@ const previewStages: PreviewStage[] = [
         title: '梳理 LSM-Tree Compaction 写放大权衡',
         tag: '待复核',
         meta: '含 2 条双向链接',
-        dotVar: 'var(--status-yellow)',
+        dotColor: 'var(--p-status-warn)',
       },
       {
         code: 'SYS-03',
         title: 'TCP BBR 拥塞控制状态机推导',
         tag: '已完成',
         meta: '绿灯收敛',
-        dotVar: 'var(--status-green)',
+        dotColor: 'var(--p-status-ok)',
       },
     ],
     inspector: {
-      kind: '知识节点状态聚合',
+      kind: 'NODE AGGREGATION',
       title: '分布式系统 / 共识协议',
       badge: '进行中 · 蓝灯',
-      badgeColorVar: 'var(--status-blue)',
+      badgeColor: 'var(--p-status-info)',
       excerpt: '当前子树共 12 项有效任务：已完成 7 项、进行中 2 项、待复核 1 项，已关联 3 个双向知识节点。',
       metaRows: [
         { label: '聚合规则', value: '蓝 > 黄 > 绿 > 紫 > 灰' },
@@ -177,10 +179,10 @@ const previewStages: PreviewStage[] = [
     id: 'cycles',
     step: '03',
     label: '周期里程碑',
-    badge: 'Cycles',
-    colorVar: 'var(--status-purple)',
+    badge: 'CYCLES',
+    dotColor: 'var(--p-status-purple)',
     sidebarActive: 'planning',
-    breadcrumb: ['规划与复习', 'W48 · 数据库内核攻坚'],
+    breadcrumb: ['PLANNING', 'W48 · 数据库内核攻坚'],
     headline: '按学习周期从容推进，告别机械打卡焦虑',
     summary: '横向组织两周周期与关键里程碑，绝不打乱任务原有知识板块归属，未完成项支持一键顺延。',
     items: [
@@ -189,7 +191,7 @@ const previewStages: PreviewStage[] = [
         title: 'W48 · 数据库内核与共识攻坚',
         tag: '活跃周期',
         meta: '6 / 8 已完成 (75%)',
-        dotVar: 'var(--status-blue)',
+        dotColor: 'var(--p-status-info)',
         active: true,
       },
       {
@@ -197,21 +199,21 @@ const previewStages: PreviewStage[] = [
         title: '里程碑：独立通过 MIT 6.824 Lab 2B 全部单测',
         tag: '12月20日',
         meta: '关联 5 项任务',
-        dotVar: 'var(--status-purple)',
+        dotColor: 'var(--p-status-purple)',
       },
       {
         code: 'CYC-47',
         title: 'W47 · 存储引擎与索引结构',
         tag: '已归档',
         meta: '100% 达成',
-        dotVar: 'var(--status-green)',
+        dotColor: 'var(--p-status-ok)',
       },
     ],
     inspector: {
-      kind: '周期推进检查器',
+      kind: 'CYCLE PROGRESS',
       title: 'W48 · 数据库内核与共识攻坚',
       badge: '剩余 3 天',
-      badgeColorVar: 'var(--status-purple)',
+      badgeColor: 'var(--p-status-purple)',
       excerpt: '本周聚焦存储与共识主线，剩余 2 项任务均无前置阻塞，可平滑收官或顺延至 W49。',
       metaRows: [
         { label: '时间范围', value: '12-14 ~ 12-20' },
@@ -225,10 +227,10 @@ const previewStages: PreviewStage[] = [
     id: 'feynman',
     step: '04',
     label: '费曼复述',
-    badge: 'Review',
-    colorVar: 'var(--status-green)',
+    badge: 'REVIEW',
+    dotColor: 'var(--p-status-ok)',
     sidebarActive: 'feynman',
-    breadcrumb: ['分布式系统', '共识协议', '费曼复述'],
+    breadcrumb: ['DISTRIBUTED', '共识协议', 'FEYNMAN'],
     headline: '用自己的话讲清楚，才是真正掌握',
     summary: '独立 Markdown 复述记录与 Solid / Fuzzy / Revisit 掌握度自评，绝不污染或重置任务完成状态。',
     items: [
@@ -237,7 +239,7 @@ const previewStages: PreviewStage[] = [
         title: '为什么 Raft 不能直接提交前任任期的日志条目？',
         tag: 'Solid',
         meta: '下次复习 +14 天',
-        dotVar: 'var(--status-green)',
+        dotColor: 'var(--p-status-ok)',
         active: true,
       },
       {
@@ -245,21 +247,21 @@ const previewStages: PreviewStage[] = [
         title: 'B+Tree 并发 Latch Crabbing 如何避免死锁？',
         tag: 'Fuzzy',
         meta: '3 天后复盘',
-        dotVar: 'var(--status-yellow)',
+        dotColor: 'var(--p-status-warn)',
       },
       {
         code: 'REV-15',
         title: 'Write-Ahead Log 崩溃恢复的 Redo / Undo 顺序',
         tag: 'Revisit',
         meta: '今日到期温习',
-        dotVar: 'var(--status-purple)',
+        dotColor: 'var(--p-status-purple)',
       },
     ],
     inspector: {
-      kind: '费曼复述记录',
+      kind: 'FEYNMAN RECORD',
       title: 'Figure 8 日志提交安全性推演',
       badge: 'Solid · 已掌握',
-      badgeColorVar: 'var(--status-green)',
+      badgeColor: 'var(--p-status-ok)',
       excerpt: '“只有当当前任期的新日志被复制到多数派后，之前任期的日志才会通过日志匹配性质被间接安全提交……”',
       metaRows: [
         { label: '掌握度结论', value: 'Solid（清晰流畅）' },
@@ -274,9 +276,9 @@ const previewStages: PreviewStage[] = [
     step: '05',
     label: 'AI MCP 联动',
     badge: 'MCP + SSE',
-    colorVar: 'var(--accent)',
+    dotColor: 'var(--p-text)',
     sidebarActive: 'mcp',
-    breadcrumb: ['设置', 'AI 连接与 MCP', '实时事件流'],
+    breadcrumb: ['SETTINGS', 'AI CONNECTIONS', 'REALTIME SSE'],
     headline: 'AI Agent 原生协作，工作台毫秒级实时同步',
     summary: '在 Claude Code、Cursor 或 Codex 中直接读写你的知识树与复述记录，写入后浏览器零刷新生效。',
     items: [
@@ -285,7 +287,7 @@ const previewStages: PreviewStage[] = [
         title: 'capture_inbox("整理 Raft Snapshot 安装边界")',
         tag: '200 OK',
         meta: 'Claude Code · 18ms',
-        dotVar: 'var(--status-blue)',
+        dotColor: 'var(--p-status-info)',
         active: true,
       },
       {
@@ -293,21 +295,21 @@ const previewStages: PreviewStage[] = [
         title: 'record_learning_review(outcome="solid")',
         tag: '已写入',
         meta: 'Cursor Agent',
-        dotVar: 'var(--status-green)',
+        dotColor: 'var(--p-status-ok)',
       },
       {
         code: 'SSE',
         title: 'workspace_changed · 浏览器工作台已自动刷新',
         tag: '实时同步',
         meta: 'AI 已同步更新',
-        dotVar: 'var(--status-purple)',
+        dotColor: 'var(--p-status-purple)',
       },
     ],
     inspector: {
-      kind: 'MCP 实时同步检查器',
+      kind: 'MCP SYNC INSPECTOR',
       title: 'AI 已同步更新',
-      badge: 'SSE 在线',
-      badgeColorVar: 'var(--accent)',
+      badge: 'SSE ONLINE',
+      badgeColor: 'var(--p-status-ok)',
       excerpt: 'Claude Code 刚刚通过最小权限令牌写入了 1 条复述记录，当前工作区视图已在 40ms 内无感刷新。',
       metaRows: [
         { label: 'MCP 端点', value: '/mcp (Streamable HTTP)' },
@@ -320,11 +322,11 @@ const previewStages: PreviewStage[] = [
 ]
 
 const sidebarNodes = [
-  { id: 'inbox', label: '收件箱', count: '3', dotVar: 'var(--status-gray)' },
-  { id: 'planning', label: '规划与复习', count: 'W48', dotVar: 'var(--status-purple)' },
-  { id: 'tree-consensus', label: '分布式 / 共识协议', count: '7/12', dotVar: 'var(--status-blue)' },
-  { id: 'feynman', label: '费曼复述库', count: 'Solid', dotVar: 'var(--status-green)' },
-  { id: 'mcp', label: 'AI MCP 同步', count: 'Live', dotVar: 'var(--accent)' },
+  { id: 'inbox', label: '收件箱', count: '03', dotColor: 'var(--p-muted)' },
+  { id: 'planning', label: '规划与复习', count: 'W48', dotColor: 'var(--p-status-purple)' },
+  { id: 'tree-consensus', label: '分布式 / 共识协议', count: '7/12', dotColor: 'var(--p-status-info)' },
+  { id: 'feynman', label: '费曼复述库', count: 'Solid', dotColor: 'var(--p-status-ok)' },
+  { id: 'mcp', label: 'AI MCP 同步', count: 'LIVE', dotColor: 'var(--p-text)' },
 ]
 
 const activeStageId = ref<PreviewStageId>('tree')
@@ -343,18 +345,22 @@ function handleStageKeydown(event: KeyboardEvent) {
 
 const securityHighlights = [
   {
+    index: '01',
     label: '多用户 JWT + 可吊销会话',
     detail: 'HS256 Access JWT + 数据库持久化 Refresh Rotation 与重放整族熔断，Web 与桌面端双通道隔离。',
   },
   {
+    index: '02',
     label: '0ms 即时踢下线与缓存驱逐',
     detail: '登出、踢设备、改密、停用账号立即驱逐后端热缓存、清空本地快照并断开 SSE 长连接。',
   },
   {
+    index: '03',
     label: 'Modulith 边界与租户隔离',
     detail: 'Spring Boot 3.4 十大业务模块包边界受架构单测守护，PostgreSQL 复合外键防跨空间关联。',
   },
   {
+    index: '04',
     label: 'AES-256-GCM 凭据加密',
     detail: 'Notion 等外部集成凭据随机 IV 加密落库，出站请求严格校验 HTTPS 与域名白名单。',
   },
@@ -392,359 +398,291 @@ async function copyMcpConfig() {
 </script>
 
 <template>
-  <div class="lp-shell">
-    <header class="lp-nav">
-      <div class="lp-container lp-nav-inner">
-        <RouterLink class="lp-brand" to="/welcome">
-          <span class="lp-brand-mark" aria-hidden="true">
-            <Layers class="size-4" />
-          </span>
-          <span class="lp-brand-name">Learning OS</span>
-          <span class="lp-version-pill">V3.2</span>
-        </RouterLink>
+  <div
+    ref="root"
+    class="portal-shell"
+    :data-portal-theme="portalTheme"
+    :class="{ 'is-motion-idle': motionIdle }"
+  >
+    <div class="atmosphere" aria-hidden="true" />
 
-        <nav class="lp-nav-links" aria-label="主导航">
-          <a href="#preview" class="lp-nav-link">交互预览</a>
-          <a href="#bento" class="lp-nav-link">核心能力</a>
-          <a href="#ai-mcp" class="lp-nav-link">AI &amp; MCP</a>
-          <a href="#security" class="lp-nav-link">开发者与安全</a>
-          <RouterLink to="/docs" class="lp-nav-link lp-nav-link-accent">
-            <BookOpen class="size-3.5" /> 开发者文档
-          </RouterLink>
-        </nav>
+    <PortalTopBar
+      subtitle="PERSONAL LEARNING OS"
+      scrolled-subtitle="CAPTURE · GRAPH · CYCLES · MCP"
+      :nav-links="topbarLinks"
+    />
 
-        <div class="lp-nav-actions">
+    <main class="lp-main">
+      <!-- HERO & INTERACTIVE STAGE -->
+      <section id="stage" class="portal-layout lp-hero">
+        <div class="lp-hero-head">
+          <StatusBadge label="V3.2 · 0ms 首帧直出 · 原生 MCP 实时同步" tone="ok" />
+          <h1 class="lp-hero-title">
+            把每一次灵光乍现，<br />
+            沉淀为<span class="portal-mark">清晰可控的知识体系</span>
+          </h1>
+          <p class="lp-hero-desc">
+            面向长期学习者与 AI 伴学时代的个人学习操作系统。将秒级收件箱捕获、无限层级知识树、周期推进、费曼复述与 Claude Code / Cursor 原生 MCP 融为一体。
+          </p>
+
+          <div class="lp-hero-ctas">
+            <RouterLink v-if="isUnlocked" to="/" class="portal-btn-primary portal-btn-lg">
+              进入工作台 <ArrowRight class="size-4" />
+            </RouterLink>
+            <template v-else>
+              <RouterLink to="/register" class="portal-btn-primary portal-btn-lg">
+                <UserPlus class="size-4" /> 凭邀请码注册
+              </RouterLink>
+              <RouterLink to="/login" class="portal-btn-secondary portal-btn-lg">
+                <KeyRound class="size-4" /> 账号登录
+              </RouterLink>
+            </template>
+            <RouterLink to="/docs" class="portal-btn-ghost portal-btn-lg">
+              <BookOpen class="size-4" /> 开发者文档
+            </RouterLink>
+          </div>
+        </div>
+
+        <!-- 5-STAGE PILLS -->
+        <div
+          class="lp-stage-bar"
+          role="tablist"
+          aria-label="学习闭环交互演示切换"
+          @keydown="handleStageKeydown"
+        >
           <button
+            v-for="stage in previewStages"
+            :key="stage.id"
             type="button"
-            class="lp-icon-btn"
-            :aria-label="isDark ? '切换为浅色主题' : '切换为深色主题'"
-            :title="isDark ? '切换为浅色主题' : '切换为深色主题'"
-            @click="toggleTheme"
+            role="tab"
+            class="portal-pill"
+            :class="{ 'is-active': stage.id === activeStageId }"
+            :aria-selected="stage.id === activeStageId"
+            @click="activeStageId = stage.id"
           >
-            <Sun v-if="isDark" class="size-4" />
-            <Moon v-else class="size-4" />
+            <span class="lp-stage-step">{{ stage.step }}</span>
+            <span class="lp-dot" :style="{ backgroundColor: stage.dotColor }" aria-hidden="true" />
+            <span>{{ stage.label }}</span>
           </button>
-
-          <RouterLink v-if="isUnlocked" to="/" class="lp-btn lp-btn-primary">
-            进入工作台 <ArrowRight class="size-3.5" />
-          </RouterLink>
-          <template v-else>
-            <RouterLink to="/login" class="lp-btn lp-btn-ghost">登录</RouterLink>
-            <RouterLink to="/register" class="lp-btn lp-btn-primary">凭邀请码注册</RouterLink>
-          </template>
         </div>
-      </div>
-    </header>
 
-    <main>
-      <!-- HERO SECTION -->
-      <section id="preview" class="lp-hero">
-        <div class="lp-container">
-          <div class="lp-hero-header">
-            <div class="lp-eyebrow">
-              <Sparkles class="size-3.5" />
-              <span>面向长期学习者与 AI 伴学时代的个人学习操作系统</span>
+        <!-- BRUSHED METAL 3-COLUMN INTERACTIVE WORKBENCH STAGE -->
+        <div class="portal-stage-surface lp-stage-frame" aria-label="Learning OS 三栏工作台交互预览">
+          <div class="lp-window-bar">
+            <div class="lp-traffic-lights" aria-hidden="true">
+              <span /><span /><span />
             </div>
-            <h1 class="lp-hero-title">
-              把每一次灵光乍现，<br />
-              沉淀为<span class="lp-gradient-text">清晰可控的知识体系</span>
-            </h1>
-            <p class="lp-hero-desc">
-              从 0 阻力捕获碎片、搭建无限层级知识树，到按周期稳步推进、费曼复述检验真知，再与你的 AI 编程助手实时同步——让深度学习不再焦虑失控。
-            </p>
-
-            <div class="lp-hero-ctas">
-              <RouterLink v-if="isUnlocked" to="/" class="lp-btn lp-btn-primary lp-btn-lg">
-                进入工作台 <ArrowRight class="size-4" />
-              </RouterLink>
-              <template v-else>
-                <RouterLink to="/register" class="lp-btn lp-btn-primary lp-btn-lg">
-                  <UserPlus class="size-4" /> 凭邀请码注册
-                </RouterLink>
-                <RouterLink to="/login" class="lp-btn lp-btn-secondary lp-btn-lg">
-                  <KeyRound class="size-4" /> 账号登录
-                </RouterLink>
+            <div class="lp-window-breadcrumb">
+              <template v-for="(crumb, idx) in activeStage.breadcrumb" :key="crumb">
+                <ChevronRight v-if="idx > 0" class="size-3 opacity-45" />
+                <span :class="{ 'is-current': idx === activeStage.breadcrumb.length - 1 }">{{ crumb }}</span>
               </template>
-              <RouterLink to="/docs" class="lp-btn lp-btn-ghost lp-btn-lg">
-                <BookOpen class="size-4" /> 浏览开发者文档
-              </RouterLink>
             </div>
+            <span class="portal-micro lp-window-badge">{{ activeStage.badge }}</span>
           </div>
 
-          <!-- 5-STAGE PILL SWITCHER -->
-          <div
-            class="lp-stage-bar"
-            role="tablist"
-            aria-label="学习闭环交互演示切换"
-            @keydown="handleStageKeydown"
-          >
-            <button
-              v-for="stage in previewStages"
-              :key="stage.id"
-              type="button"
-              role="tab"
-              class="lp-stage-pill"
-              :class="{ 'is-active': stage.id === activeStageId }"
-              :aria-selected="stage.id === activeStageId"
-              @click="activeStageId = stage.id"
-            >
-              <span class="lp-stage-step">{{ stage.step }}</span>
-              <span class="lp-dot" :style="{ backgroundColor: stage.colorVar }" aria-hidden="true" />
-              <span>{{ stage.label }}</span>
-            </button>
-          </div>
-
-          <!-- INTERACTIVE 3-COLUMN MACOS APP FRAME -->
-          <div class="lp-app-frame" aria-label="Learning OS 三栏工作台交互预览">
-            <div class="lp-window-bar">
-              <div class="lp-traffic-lights" aria-hidden="true">
-                <span class="lp-tl-red" />
-                <span class="lp-tl-yellow" />
-                <span class="lp-tl-green" />
+          <div class="lp-stage-grid">
+            <!-- LEFT MINI SIDEBAR -->
+            <aside class="lp-mini-sidebar" aria-label="微缩知识树侧栏">
+              <div class="lp-mini-ws">
+                <span class="lp-mini-ws-mark">L</span>
+                <div class="min-w-0">
+                  <div class="truncate text-xs font-semibold">计算机科学主空间</div>
+                  <div class="portal-micro text-[9px]!">REALTIME · ONLINE</div>
+                </div>
               </div>
+              <div class="portal-micro px-1.5">WORKBENCH / TREE</div>
+              <ul class="lp-mini-nav">
+                <li v-for="node in sidebarNodes" :key="node.id">
+                  <button
+                    type="button"
+                    class="lp-mini-nav-item"
+                    :class="{ 'is-active': activeStage.sidebarActive === node.id }"
+                    @click="activeStageId = node.id === 'inbox' ? 'inbox' : node.id === 'planning' ? 'cycles' : node.id === 'feynman' ? 'feynman' : node.id === 'mcp' ? 'mcp' : 'tree'"
+                  >
+                    <span class="lp-dot" :style="{ backgroundColor: node.dotColor }" aria-hidden="true" />
+                    <span class="truncate">{{ node.label }}</span>
+                    <span class="lp-mini-count">{{ node.count }}</span>
+                  </button>
+                </li>
+              </ul>
+            </aside>
 
-              <div class="lp-window-breadcrumb">
-                <template v-for="(crumb, idx) in activeStage.breadcrumb" :key="crumb">
-                  <ChevronRight v-if="idx > 0" class="size-3 text-[var(--text-muted)]" />
-                  <span :class="{ 'text-[var(--text-primary)] font-medium': idx === activeStage.breadcrumb.length - 1 }">
-                    {{ crumb }}
-                  </span>
-                </template>
+            <!-- CENTER MAIN LIST -->
+            <div class="lp-mini-main">
+              <div class="lp-mini-main-head">
+                <h2>{{ activeStage.headline }}</h2>
+                <p>{{ activeStage.summary }}</p>
               </div>
-
-              <span class="lp-window-badge">{{ activeStage.badge }}</span>
+              <ul class="lp-mini-list">
+                <li
+                  v-for="item in activeStage.items"
+                  :key="`${item.code}-${item.title}`"
+                  class="lp-mini-row"
+                  :class="{ 'is-highlighted': item.active }"
+                >
+                  <span class="lp-dot" :style="{ backgroundColor: item.dotColor }" aria-hidden="true" />
+                  <span class="lp-mini-code">{{ item.code }}</span>
+                  <span class="lp-mini-title">{{ item.title }}</span>
+                  <span class="lp-mini-tag">{{ item.tag }}</span>
+                  <span class="lp-mini-meta">{{ item.meta }}</span>
+                </li>
+              </ul>
             </div>
 
-            <div class="lp-app-grid">
-              <!-- LEFT MINI SIDEBAR -->
-              <aside class="lp-mini-sidebar" aria-label="微缩知识树侧栏">
-                <div class="lp-mini-ws">
-                  <span class="lp-mini-ws-avatar">L</span>
-                  <div class="min-w-0">
-                    <div class="truncate text-xs font-semibold text-[var(--text-primary)]">计算机科学主空间</div>
-                    <div class="text-[10px] text-[var(--text-muted)]">实时同步 · 在线</div>
-                  </div>
-                </div>
-
-                <div class="lp-mini-group-label">工作台与知识树</div>
-                <ul class="lp-mini-nav">
-                  <li v-for="node in sidebarNodes" :key="node.id">
-                    <button
-                      type="button"
-                      class="lp-mini-nav-item"
-                      :class="{ 'is-active': activeStage.sidebarActive === node.id }"
-                      @click="activeStageId = node.id === 'inbox' ? 'inbox' : node.id === 'planning' ? 'cycles' : node.id === 'feynman' ? 'feynman' : node.id === 'mcp' ? 'mcp' : 'tree'"
-                    >
-                      <span class="lp-dot" :style="{ backgroundColor: node.dotVar }" aria-hidden="true" />
-                      <span class="truncate">{{ node.label }}</span>
-                      <span class="lp-mini-count">{{ node.count }}</span>
-                    </button>
-                  </li>
-                </ul>
-              </aside>
-
-              <!-- CENTER MAIN VIEW -->
-              <div class="lp-mini-main">
-                <div class="lp-mini-main-head">
-                  <h2>{{ activeStage.headline }}</h2>
-                  <p>{{ activeStage.summary }}</p>
-                </div>
-
-                <ul class="lp-mini-list">
-                  <li
-                    v-for="item in activeStage.items"
-                    :key="`${item.code}-${item.title}`"
-                    class="lp-mini-row"
-                    :class="{ 'is-highlighted': item.active }"
-                  >
-                    <span class="lp-dot" :style="{ backgroundColor: item.dotVar }" aria-hidden="true" />
-                    <span class="lp-mini-code">{{ item.code }}</span>
-                    <span class="lp-mini-title">{{ item.title }}</span>
-                    <span class="lp-mini-tag">{{ item.tag }}</span>
-                    <span class="lp-mini-meta">{{ item.meta }}</span>
-                  </li>
-                </ul>
+            <!-- RIGHT INSPECTOR -->
+            <aside class="lp-mini-inspector" aria-label="右侧详情检查器">
+              <div class="portal-micro">{{ activeStage.inspector.kind }}</div>
+              <div class="lp-insp-head">
+                <h3>{{ activeStage.inspector.title }}</h3>
+                <span class="lp-insp-pill" :style="{ color: activeStage.inspector.badgeColor }">
+                  {{ activeStage.inspector.badge }}
+                </span>
               </div>
-
-              <!-- RIGHT INSPECTOR -->
-              <aside class="lp-mini-inspector" aria-label="右侧详情检查器">
-                <div class="lp-insp-kicker">{{ activeStage.inspector.kind }}</div>
-                <div class="lp-insp-title-row">
-                  <h3>{{ activeStage.inspector.title }}</h3>
-                  <span
-                    class="lp-insp-pill"
-                    :style="{
-                      borderColor: `color-mix(in srgb, ${activeStage.inspector.badgeColorVar} 35%, transparent)`,
-                      color: activeStage.inspector.badgeColorVar,
-                    }"
-                  >
-                    {{ activeStage.inspector.badge }}
-                  </span>
+              <p class="lp-insp-excerpt">{{ activeStage.inspector.excerpt }}</p>
+              <dl class="lp-insp-meta">
+                <div v-for="row in activeStage.inspector.metaRows" :key="row.label" class="lp-insp-meta-row">
+                  <dt>{{ row.label }}</dt>
+                  <dd>{{ row.value }}</dd>
                 </div>
-                <p class="lp-insp-excerpt">{{ activeStage.inspector.excerpt }}</p>
-
-                <dl class="lp-insp-meta">
-                  <div v-for="row in activeStage.inspector.metaRows" :key="row.label" class="lp-insp-meta-row">
-                    <dt>{{ row.label }}</dt>
-                    <dd>{{ row.value }}</dd>
-                  </div>
-                </dl>
-
-                <p class="lp-insp-foot">{{ activeStage.inspector.footerNote }}</p>
-              </aside>
-            </div>
+              </dl>
+              <p class="lp-insp-foot">{{ activeStage.inspector.footerNote }}</p>
+            </aside>
           </div>
         </div>
       </section>
 
-      <!-- BENTO GRID CAPABILITIES -->
-      <section id="bento" class="lp-section">
-        <div class="lp-container">
-          <div class="lp-section-head">
-            <span class="lp-section-kicker">核心体验</span>
-            <h2>克制、高密度、为深度学习打磨的四大闭环模块</h2>
-            <p>没有花哨冗余的功能堆砌，每一个视图都围绕“降低认知摩擦、沉淀真实掌握”而设计。</p>
-          </div>
+      <!-- CHAPTER 01: CORE CAPABILITIES BENTO -->
+      <section id="capabilities" class="portal-layout portal-chapter">
+        <ChapterHeading index="01" label="CAPTURE · GRAPH · CYCLES · REVIEW" title="克制、高密度的四大深度学习闭环">
+          <span class="portal-micro">ZERO BLOAT · FULL OWNERSHIP</span>
+        </ChapterHeading>
 
-          <div class="lp-bento-grid">
-            <!-- BENTO 1: LARGE CARD (7 cols) - Quick Capture -->
-            <article class="lp-bento-card lp-bento-wide-left">
-              <div class="lp-bento-head">
-                <span class="lp-bento-icon"><Inbox class="size-4" /></span>
-                <span class="lp-bento-badge">全局速记</span>
+        <div class="lp-bento-grid">
+          <article class="portal-card lp-bento-card lp-col-7" @pointermove="moveSpotlight">
+            <div class="lp-bento-top">
+              <span class="lp-bento-icon"><Inbox class="size-4" /></span>
+              <span class="portal-micro">01 / QUICK CAPTURE</span>
+            </div>
+            <h3>秒级捕获，随时接住阅读与编码中的灵光</h3>
+            <p>
+              浏览器按 <code>C</code> 键，或在 Tauri 桌面端任意界面呼出全局悬浮输入框，零切换成本入箱，稍后再统一归位。
+            </p>
+            <div class="lp-visual-capture" aria-hidden="true">
+              <div class="lp-kbd-row">
+                <kbd class="lp-kbd">⌘</kbd>
+                <kbd class="lp-kbd">⇧</kbd>
+                <kbd class="lp-kbd lp-kbd-space">Space</kbd>
+                <span class="portal-micro">GLOBAL OVERLAY</span>
               </div>
-              <h3>秒级捕获，随时接住阅读与编码中的灵光</h3>
-              <p>
-                浏览器内按 <code>C</code> 键，或在 Tauri 桌面端任意界面按下全局快捷键即可呼出悬浮输入框，零切换成本入箱，稍后再统一归位。
-              </p>
+              <div class="lp-capture-box">
+                <span class="lp-dot" style="background: var(--p-status-ok)" />
+                <span class="truncate">整理 Raft §5.4 领导人完备性反证法推导</span>
+                <span class="lp-capture-enter">↵ 入箱</span>
+              </div>
+            </div>
+          </article>
 
-              <div class="lp-visual-capture" aria-hidden="true">
-                <div class="lp-kbd-row">
-                  <kbd class="lp-kbd">⌘</kbd>
-                  <kbd class="lp-kbd">⇧</kbd>
-                  <kbd class="lp-kbd lp-kbd-space">Space</kbd>
-                  <span class="text-xs text-[var(--text-muted)]">全局悬浮捕获</span>
-                </div>
-                <div class="lp-capture-box">
-                  <span class="lp-dot" style="background: var(--accent)" />
-                  <span class="lp-capture-text">整理 Raft §5.4 领导人完备性反证法推导</span>
-                  <span class="lp-capture-enter">↵ 入箱</span>
-                </div>
+          <article class="portal-card lp-bento-card lp-col-5" @pointermove="moveSpotlight">
+            <div class="lp-bento-top">
+              <span class="lp-bento-icon"><FolderTree class="size-4" /></span>
+              <span class="portal-micro">02 / KNOWLEDGE TREE</span>
+            </div>
+            <h3>五色状态呼吸灯聚合</h3>
+            <p>无限层级学科板块，子任务推进自动向上点亮父节点状态灯，兼顾局部深入与全局视野。</p>
+            <div class="lp-visual-tree" aria-hidden="true">
+              <div class="lp-vtree-row">
+                <span class="lp-dot" style="background: var(--p-status-info)" />
+                <span class="font-medium">分布式系统</span>
+                <span class="ml-auto portal-micro" style="color: var(--p-status-info)">IN PROGRESS</span>
               </div>
-            </article>
+              <div class="lp-vtree-row lp-vtree-indent">
+                <span class="lp-dot" style="background: var(--p-status-warn)" />
+                <span>共识协议 · Raft</span>
+                <span class="ml-auto portal-micro" style="color: var(--p-status-warn)">REVIEW</span>
+              </div>
+              <div class="lp-vtree-row lp-vtree-indent">
+                <span class="lp-dot" style="background: var(--p-status-ok)" />
+                <span>网络协议 · TCP</span>
+                <span class="ml-auto portal-micro" style="color: var(--p-status-ok)">DONE</span>
+              </div>
+            </div>
+          </article>
 
-            <!-- BENTO 2: MEDIUM CARD (5 cols) - Five-Color Tree -->
-            <article class="lp-bento-card lp-bento-narrow-right">
-              <div class="lp-bento-head">
-                <span class="lp-bento-icon"><FolderTree class="size-4" /></span>
-                <span class="lp-bento-badge">五色状态机</span>
+          <article class="portal-card lp-bento-card lp-col-5" @pointermove="moveSpotlight">
+            <div class="lp-bento-top">
+              <span class="lp-bento-icon"><CalendarRange class="size-4" /></span>
+              <span class="portal-micro">03 / FEYNMAN REVIEW</span>
+            </div>
+            <h3>独立复述检验，追踪真实掌握度</h3>
+            <p>用自己的话写下核心推演，独立标记 Solid / Fuzzy / Revisit 并排期下次温习，绝不污染任务完成态。</p>
+            <div class="lp-visual-mastery" aria-hidden="true">
+              <div class="lp-mastery-bar">
+                <span style="width: 56%; background: var(--p-status-ok)" />
+                <span style="width: 28%; background: var(--p-status-warn)" />
+                <span style="width: 16%; background: var(--p-status-purple)" />
               </div>
-              <h3>知识树状态呼吸灯聚合</h3>
-              <p>无限层级学科板块，子任务推进自动向上点亮父节点五色状态灯，兼顾局部深入与全局视野。</p>
+              <div class="lp-mastery-legend">
+                <span><i style="background: var(--p-status-ok)" /> Solid 56%</span>
+                <span><i style="background: var(--p-status-warn)" /> Fuzzy 28%</span>
+                <span><i style="background: var(--p-status-purple)" /> Revisit 16%</span>
+              </div>
+            </div>
+          </article>
 
-              <div class="lp-visual-tree" aria-hidden="true">
-                <div class="lp-vtree-row">
-                  <span class="lp-pulse-dot" style="--dot-color: var(--status-blue)" />
-                  <span class="font-medium text-[var(--text-primary)]">分布式系统</span>
-                  <span class="ml-auto font-mono text-[11px] text-[var(--status-blue)]">进行中</span>
-                </div>
-                <div class="lp-vtree-row lp-vtree-indent">
-                  <span class="lp-dot" style="background: var(--status-yellow)" />
-                  <span>共识协议 · Raft</span>
-                  <span class="ml-auto font-mono text-[11px] text-[var(--status-yellow)]">待复核</span>
-                </div>
-                <div class="lp-vtree-row lp-vtree-indent">
-                  <span class="lp-dot" style="background: var(--status-green)" />
-                  <span>网络协议 · TCP</span>
-                  <span class="ml-auto font-mono text-[11px] text-[var(--status-green)]">已收敛</span>
-                </div>
-                <div class="lp-vtree-row lp-vtree-indent">
-                  <span class="lp-dot" style="background: var(--status-purple)" />
-                  <span>存储引擎 · LSM</span>
-                  <span class="ml-auto font-mono text-[11px] text-[var(--status-purple)]">部分完成</span>
-                </div>
+          <article class="portal-card lp-bento-card lp-col-7" @pointermove="moveSpotlight">
+            <div class="lp-bento-top">
+              <span class="lp-bento-icon"><Cpu class="size-4" /></span>
+              <span class="portal-micro">04 / AI NATIVE MCP</span>
+            </div>
+            <h3>与 Claude Code / Cursor 双向协作，实时同步</h3>
+            <p>写代码或读论文时直接让 AI Agent 检索知识树、写入费曼复述或创建待办，工作台经 SSE 实时自动刷新。</p>
+            <div class="lp-visual-mcp" aria-hidden="true">
+              <div class="lp-mcp-node">
+                <Terminal class="size-4" />
+                <span>Claude Code / Cursor</span>
               </div>
-            </article>
-
-            <!-- BENTO 3: MEDIUM CARD (5 cols) - Feynman Mastery -->
-            <article class="lp-bento-card lp-bento-narrow-left">
-              <div class="lp-bento-head">
-                <span class="lp-bento-icon"><CalendarRange class="size-4" /></span>
-                <span class="lp-bento-badge">费曼复述</span>
+              <div class="lp-mcp-wire">
+                <span class="portal-micro">/mcp · JSON-RPC &amp; SSE</span>
+                <div class="lp-mcp-track"><span class="lp-mcp-pulse" /></div>
               </div>
-              <h3>独立复述检验，追踪真实掌握度</h3>
-              <p>用自己的语言写下核心推演，独立标记掌握程度并自动安排下次温习，绝不污染或回退任务完成态。</p>
-
-              <div class="lp-visual-mastery" aria-hidden="true">
-                <div class="lp-mastery-bar">
-                  <span class="lp-mastery-seg lp-m-solid" style="width: 56%" />
-                  <span class="lp-mastery-seg lp-m-fuzzy" style="width: 28%" />
-                  <span class="lp-mastery-seg lp-m-revisit" style="width: 16%" />
-                </div>
-                <div class="lp-mastery-legend">
-                  <span><i style="background: var(--status-green)" /> Solid 56%</span>
-                  <span><i style="background: var(--status-yellow)" /> Fuzzy 28%</span>
-                  <span><i style="background: var(--status-purple)" /> Revisit 16%</span>
-                </div>
+              <div class="lp-mcp-node">
+                <Network class="size-4" style="color: var(--p-status-ok)" />
+                <span>Learning OS</span>
               </div>
-            </article>
-
-            <!-- BENTO 4: WIDE CARD (7 cols) - AI & MCP Bidirectional Pulse -->
-            <article class="lp-bento-card lp-bento-wide-right">
-              <div class="lp-bento-head">
-                <span class="lp-bento-icon"><Cpu class="size-4" /></span>
-                <span class="lp-bento-badge">原生 MCP</span>
-              </div>
-              <h3>与 Claude Code / Cursor 双向协作，实时同步</h3>
-              <p>
-                在写代码或读论文时，直接让 AI Agent 帮你检索知识树、记录费曼复述或创建待办，工作台通过 SSE 实时流自动更新。
-              </p>
-
-              <div class="lp-visual-mcp" aria-hidden="true">
-                <div class="lp-mcp-node">
-                  <Terminal class="size-4 text-[var(--accent)]" />
-                  <span>Claude Code / Cursor</span>
-                </div>
-                <div class="lp-mcp-wire">
-                  <span class="lp-mcp-wire-label">/mcp · JSON-RPC &amp; SSE</span>
-                  <div class="lp-mcp-wire-track">
-                    <span class="lp-mcp-pulse" />
-                  </div>
-                </div>
-                <div class="lp-mcp-node">
-                  <Network class="size-4 text-[var(--status-green)]" />
-                  <span>Learning OS 工作台</span>
-                </div>
-              </div>
-            </article>
-          </div>
+            </div>
+          </article>
         </div>
       </section>
 
-      <!-- AI & MCP QUICK SNIPPET -->
-      <section id="ai-mcp" class="lp-section lp-section-subtle">
-        <div class="lp-container lp-mcp-grid">
-          <div class="lp-mcp-copy">
-            <span class="lp-section-kicker">AI &amp; MCP 原生接入</span>
-            <h2>一行配置，把你的知识库接入任意 AI 编程助手</h2>
+      <!-- CHAPTER 02: AI & MCP STAGE -->
+      <section id="ai-mcp" class="portal-layout portal-chapter">
+        <ChapterHeading index="02" label="AI NATIVE MCP & OPENAPI" title="一行配置，把知识库接入任意 AI 助手">
+          <RouterLink to="/docs/mcp" class="portal-btn-ghost">查看完整接入指南 →</RouterLink>
+        </ChapterHeading>
+
+        <div class="lp-mcp-grid">
+          <div class="portal-panel lp-mcp-copy">
+            <span class="portal-micro">STREAMABLE HTTP · 25 SCOPED TOOLS</span>
+            <h3>最小权限令牌 + SSE 毫秒级同步</h3>
             <p>
               在工作台 <code>/settings/ai-connections</code> 签发绑定工作区与最小权限的
-              <code>los_mcp_*</code> 令牌，无需部署任何中转桥接即可直接连接。
+              <code>los_mcp_*</code> 令牌，无需部署任何中转桥接即可直接接入 Claude Code、Cursor 或 Codex。
             </p>
             <div class="lp-mcp-actions">
-              <RouterLink to="/docs/mcp" class="lp-btn lp-btn-primary">
-                <Terminal class="size-4" /> 查看完整 MCP 接入指南
+              <RouterLink to="/docs/mcp" class="portal-btn-primary">
+                <Terminal class="size-4" /> MCP 接入文档
               </RouterLink>
-              <RouterLink to="/docs/api" class="lp-btn lp-btn-secondary">
-                浏览交互式 OpenAPI 字典
+              <RouterLink to="/docs/api" class="portal-btn-secondary">
+                浏览 OpenAPI 字典
               </RouterLink>
             </div>
           </div>
 
-          <div class="lp-code-card">
+          <div class="portal-stage-surface lp-code-stage">
             <div class="lp-code-head">
-              <span class="font-mono text-xs text-[var(--text-muted)]">mcp.json · 自动适配当前站点域名</span>
-              <button type="button" class="lp-copy-btn" @click="copyMcpConfig">
+              <span class="portal-micro">mcp.json · AUTO ORIGIN</span>
+              <button type="button" class="portal-pill" @click="copyMcpConfig">
                 <Check v-if="copiedMcp" class="size-3.5" />
                 <Copy v-else class="size-3.5" />
                 {{ copiedMcp ? '已复制' : '复制配置' }}
@@ -755,436 +693,200 @@ async function copyMcpConfig() {
         </div>
       </section>
 
-      <!-- DEVELOPER & SECURITY ARCHITECTURE -->
-      <section id="security" class="lp-section">
-        <div class="lp-container">
-          <div class="lp-section-head">
-            <span class="lp-section-kicker">开发者与安全架构</span>
-            <h2>面向多用户与自托管场景的零信任工程基线</h2>
-            <p>基于 Spring Boot 3.4 模块化单体、PostgreSQL 16 与并发聚合启动架构，全链路契约受自动化测试守护。</p>
-          </div>
+      <!-- CHAPTER 03: SECURITY & ARCHITECTURE -->
+      <section id="security" class="portal-layout portal-chapter">
+        <ChapterHeading index="03" label="SECURITY & MODULITH ARCHITECTURE" title="面向多用户与自托管的零信任工程基线">
+          <span class="portal-micro">SPRING BOOT 3.4 · POSTGRESQL 16</span>
+        </ChapterHeading>
 
-          <div class="lp-sec-grid">
-            <div v-for="item in securityHighlights" :key="item.label" class="lp-sec-item">
-              <ShieldCheck class="size-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-              <div>
-                <h3>{{ item.label }}</h3>
-                <p>{{ item.detail }}</p>
-              </div>
+        <div class="lp-sec-grid">
+          <article
+            v-for="item in securityHighlights"
+            :key="item.label"
+            class="portal-card lp-sec-card"
+            @pointermove="moveSpotlight"
+          >
+            <div class="lp-sec-top">
+              <ShieldCheck class="size-4" aria-hidden="true" />
+              <span class="portal-micro">{{ item.index }} / VERIFIED</span>
             </div>
-          </div>
+            <h3>{{ item.label }}</h3>
+            <p>{{ item.detail }}</p>
+          </article>
         </div>
-      </section>
 
-      <!-- BOTTOM CTA -->
-      <section class="lp-cta-section">
-        <div class="lp-container">
-          <div class="lp-cta-box">
-            <div>
-              <h2>准备好搭建你的长期学习操作系统了吗？</h2>
-              <p>输入管理员分享的邀请码即可初始化专属空间，或先查阅开放的开发者接口与自托管文档。</p>
-            </div>
-            <div class="lp-cta-actions">
-              <RouterLink v-if="isUnlocked" to="/" class="lp-btn lp-btn-primary lp-btn-lg">
-                进入工作台 <ArrowRight class="size-4" />
-              </RouterLink>
-              <RouterLink v-else to="/register" class="lp-btn lp-btn-primary lp-btn-lg">
-                <UserPlus class="size-4" /> 凭邀请码一键注册
-              </RouterLink>
-              <RouterLink to="/docs" class="lp-btn lp-btn-secondary lp-btn-lg">
-                <BookOpen class="size-4" /> 探索 /docs 接口文档
-              </RouterLink>
-            </div>
+        <!-- BOTTOM CTA -->
+        <div class="portal-panel lp-cta-strip">
+          <div>
+            <span class="portal-micro">INVITE ONLY · READY IN SECONDS</span>
+            <h3>准备好搭建你的长期学习操作系统了吗？</h3>
+            <p>输入邀请码即可初始化专属空间，或先查阅开放的开发者接口与私有化部署文档。</p>
+          </div>
+          <div class="lp-cta-actions">
+            <RouterLink v-if="isUnlocked" to="/" class="portal-btn-primary portal-btn-lg">
+              进入工作台 <ArrowRight class="size-4" />
+            </RouterLink>
+            <RouterLink v-else to="/register" class="portal-btn-primary portal-btn-lg">
+              <UserPlus class="size-4" /> 凭邀请码注册
+            </RouterLink>
+            <RouterLink to="/docs" class="portal-btn-secondary portal-btn-lg">
+              <BookOpen class="size-4" /> 探索 /docs
+            </RouterLink>
           </div>
         </div>
       </section>
     </main>
 
-    <footer class="lp-footer">
-      <div class="lp-container lp-footer-inner">
-        <div class="lp-footer-brand">
-          <div class="flex items-center gap-2 font-semibold text-[var(--text-primary)]">
-            <Lock class="size-4 text-[var(--accent)]" />
-            <span>Learning OS V3.2</span>
-          </div>
-          <p class="mt-1 text-xs text-[var(--text-muted)]">
-            支持 Web 工作台与 Tauri v2 轻量桌面端（全局快捷键快速捕获）。
-          </p>
-        </div>
-
-        <nav class="lp-footer-links" aria-label="文档快速入口">
-          <RouterLink to="/docs/auth">注册与登录接口</RouterLink>
-          <RouterLink to="/docs/mcp">MCP AI 接入</RouterLink>
-          <RouterLink to="/docs/api">OpenAPI 接口字典</RouterLink>
-          <RouterLink to="/docs/self-hosting">私有化部署与桌面端</RouterLink>
-        </nav>
-      </div>
-    </footer>
+    <PortalFooter />
   </div>
 </template>
 
 <style scoped>
-.lp-shell {
-  min-height: 100%;
-  background: var(--bg-app);
-  color: var(--text-primary);
-  overflow-x: clip;
+.lp-main {
+  flex: 1;
 }
 
-.lp-container {
-  width: min(1140px, calc(100% - 2rem));
-  margin-inline: auto;
-}
-
-.lp-nav {
-  position: sticky;
-  top: 0;
-  z-index: 30;
-  border-bottom: 1px solid var(--border-subtle);
-  background: color-mix(in srgb, var(--bg-app) 84%, transparent);
-  backdrop-filter: blur(14px);
-}
-
-.lp-nav-inner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  min-height: 3.6rem;
-}
-
-.lp-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  text-decoration: none;
-  color: var(--text-primary);
-  font-weight: 650;
-  letter-spacing: -0.02em;
-}
-
-.lp-brand-mark {
-  display: grid;
-  place-items: center;
-  width: 1.85rem;
-  height: 1.85rem;
-  border-radius: 8px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg-surface);
-  color: var(--accent);
-}
-
-.lp-version-pill {
-  padding: 0.1rem 0.45rem;
-  border-radius: 999px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface-subtle);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.68rem;
-  color: var(--text-muted);
-}
-
-.lp-nav-links {
-  display: flex;
-  align-items: center;
-  gap: 1.25rem;
-}
-
-.lp-nav-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.84rem;
-  color: var(--text-secondary);
-  text-decoration: none;
-  transition: color 0.15s ease;
-}
-
-.lp-nav-link:hover,
-.lp-nav-link-accent {
-  color: var(--text-primary);
-}
-
-.lp-nav-link-accent {
-  font-weight: 560;
-}
-
-.lp-nav-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.lp-icon-btn {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 8px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease;
-}
-
-.lp-icon-btn:hover {
-  border-color: var(--border-strong);
-  color: var(--text-primary);
-}
-
-.lp-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  padding: 0.46rem 0.88rem;
-  border-radius: 8px;
-  border: 1px solid transparent;
-  font-size: 0.83rem;
-  font-weight: 560;
-  text-decoration: none;
-  cursor: pointer;
-  transition: filter 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
-}
-
-.lp-btn-lg {
-  padding: 0.64rem 1.15rem;
-  font-size: 0.88rem;
-}
-
-.lp-btn-primary {
-  background: var(--accent-button);
-  color: #ffffff;
-}
-
-.lp-btn-primary:hover {
-  filter: brightness(1.08);
-}
-
-.lp-btn-secondary {
-  background: var(--bg-surface);
-  border-color: var(--border-strong);
-  color: var(--text-primary);
-}
-
-.lp-btn-secondary:hover {
-  background: var(--bg-surface-hover);
-}
-
-.lp-btn-ghost {
-  background: transparent;
-  border-color: var(--border-subtle);
-  color: var(--text-secondary);
-}
-
-.lp-btn-ghost:hover {
-  background: var(--bg-surface-hover);
-  color: var(--text-primary);
-}
-
-/* HERO */
 .lp-hero {
-  padding: clamp(2.8rem, 6vw, 4.75rem) 0 clamp(2.5rem, 5vw, 4rem);
-  background:
-    radial-gradient(ellipse 75% 48% at 50% -8%, color-mix(in srgb, var(--accent) 15%, transparent), transparent 72%);
+  padding-block: clamp(32px, 5vw, 56px) 64px;
 }
 
-.lp-hero-header {
-  max-width: 48rem;
+.lp-hero-head {
+  max-width: 740px;
   margin-inline: auto;
   text-align: center;
 }
 
-.lp-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.3rem 0.8rem;
-  border-radius: 999px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
-  font-size: 0.78rem;
-  color: var(--text-secondary);
-}
-
 .lp-hero-title {
-  margin-top: 1.15rem;
-  font-size: clamp(2.05rem, 4.4vw, 3.25rem);
-  line-height: 1.14;
-  font-weight: 720;
+  margin-top: 20px;
+  font-size: clamp(32px, 4.6vw, 52px);
+  line-height: 1.15;
+  font-weight: 680;
   letter-spacing: -0.035em;
-}
-
-.lp-gradient-text {
-  color: var(--accent);
+  color: var(--p-text);
 }
 
 .lp-hero-desc {
-  margin: 1.05rem auto 0;
+  margin: 18px auto 0;
   max-width: 58ch;
-  font-size: 0.98rem;
-  line-height: 1.7;
-  color: var(--text-secondary);
+  font-size: 14.5px;
+  line-height: 1.75;
+  color: var(--p-muted);
 }
 
 .lp-hero-ctas {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0.65rem;
-  margin-top: 1.6rem;
+  gap: 10px;
+  margin-top: 26px;
 }
 
-/* 5-STAGE PILLS */
 .lp-stage-bar {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0.45rem;
-  margin: 2.35rem auto 1rem;
-}
-
-.lp-stage-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.42rem;
-  padding: 0.42rem 0.8rem;
-  border-radius: 999px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
-  color: var(--text-secondary);
-  font-size: 0.79rem;
-  font-weight: 540;
-  cursor: pointer;
-  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
-}
-
-.lp-stage-pill:hover {
-  border-color: var(--border-strong);
-  color: var(--text-primary);
-}
-
-.lp-stage-pill.is-active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--text-primary);
-  font-weight: 600;
+  gap: 8px;
+  margin: 36px auto 16px;
 }
 
 .lp-stage-step {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.68rem;
-  color: var(--text-muted);
+  font-family: var(--p-mono);
+  font-size: 10px;
+  opacity: 0.65;
 }
 
 .lp-dot {
-  width: 0.46rem;
-  height: 0.46rem;
+  width: 7px;
+  height: 7px;
   border-radius: 999px;
   flex-shrink: 0;
 }
 
-/* 3-COLUMN INTERACTIVE APP FRAME */
-.lp-app-frame {
-  border: 1px solid var(--border-strong);
-  border-radius: 16px;
-  background: var(--bg-surface);
-  box-shadow:
-    0 24px 70px rgba(0, 0, 0, 0.16),
-    0 1px 0 color-mix(in srgb, var(--text-primary) 6%, transparent) inset;
-  overflow: hidden;
-}
-
+/* 3-COLUMN INDUSTRIAL STAGE */
 .lp-window-bar {
   display: flex;
   align-items: center;
-  gap: 0.85rem;
-  padding: 0.68rem 1rem;
-  border-bottom: 1px solid var(--border-subtle);
-  background: var(--bg-surface-subtle);
+  gap: 14px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--p-line);
+  background: var(--p-glass);
 }
 
 .lp-traffic-lights {
   display: inline-flex;
-  gap: 0.4rem;
+  gap: 6px;
 }
 
 .lp-traffic-lights span {
-  width: 0.62rem;
-  height: 0.62rem;
+  width: 9px;
+  height: 9px;
   border-radius: 999px;
+  border: 1px solid var(--p-line-strong);
+  background: var(--p-glass-hover);
 }
-
-.lp-tl-red { background: #ef4444; opacity: 0.82; }
-.lp-tl-yellow { background: #f59e0b; opacity: 0.82; }
-.lp-tl-green { background: #22c55e; opacity: 0.82; }
 
 .lp-window-breadcrumb {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
-  font-size: 0.76rem;
-  color: var(--text-secondary);
+  gap: 6px;
+  font-family: var(--p-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--p-muted);
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
 }
 
-.lp-window-badge {
-  margin-left: auto;
-  padding: 0.14rem 0.52rem;
-  border-radius: 6px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.7rem;
+.lp-window-breadcrumb .is-current {
+  color: var(--p-text);
   font-weight: 600;
-  flex-shrink: 0;
 }
 
-.lp-app-grid {
+.lp-window-badge {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--p-line);
+  background: var(--p-surface);
+  color: var(--p-text);
+}
+
+.lp-stage-grid {
   display: grid;
-  grid-template-columns: 205px minmax(0, 1.35fr) minmax(240px, 0.88fr);
-  min-height: 315px;
+  grid-template-columns: 210px minmax(0, 1.35fr) minmax(245px, 0.9fr);
+  min-height: 324px;
+  background: var(--p-surface);
 }
 
 .lp-mini-sidebar {
-  padding: 0.9rem 0.75rem;
-  border-right: 1px solid var(--border-subtle);
-  background: var(--bg-surface-subtle);
+  padding: 16px 12px;
+  border-right: 1px solid var(--p-line);
+  background: var(--p-bg);
   display: grid;
   align-content: start;
-  gap: 0.65rem;
+  gap: 12px;
 }
 
 .lp-mini-ws {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.35rem 0.4rem;
-  border-radius: 8px;
+  gap: 9px;
+  padding: 6px;
 }
 
-.lp-mini-ws-avatar {
+.lp-mini-ws-mark {
   display: grid;
   place-items: center;
-  width: 1.6rem;
-  height: 1.6rem;
-  border-radius: 6px;
-  background: var(--accent-button);
-  color: #ffffff;
-  font-size: 0.72rem;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--p-button);
+  color: var(--p-button-text);
+  font-family: var(--p-mono);
+  font-size: 12px;
   font-weight: 700;
   flex-shrink: 0;
-}
-
-.lp-mini-group-label {
-  padding-inline: 0.45rem;
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  color: var(--text-muted);
 }
 
 .lp-mini-nav {
@@ -1192,64 +894,65 @@ async function copyMcpConfig() {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.2rem;
+  gap: 4px;
 }
 
 .lp-mini-nav-item {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 0.48rem;
-  padding: 0.42rem 0.5rem;
-  border-radius: 7px;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 8px;
   border: 1px solid transparent;
   background: transparent;
-  color: var(--text-secondary);
-  font-size: 0.76rem;
+  color: var(--p-muted);
+  font-size: 12px;
   text-align: left;
   cursor: pointer;
-  transition: background-color 0.14s ease, color 0.14s ease;
+  transition: background 0.16s, color 0.16s, border-color 0.16s;
 }
 
 .lp-mini-nav-item:hover {
-  background: var(--bg-surface-hover);
-  color: var(--text-primary);
+  background: var(--p-glass-hover);
+  color: var(--p-text);
 }
 
 .lp-mini-nav-item.is-active {
-  background: var(--bg-surface);
-  border-color: var(--border-subtle);
-  color: var(--text-primary);
-  font-weight: 600;
+  background: var(--p-surface-elevated);
+  border-color: var(--p-line-strong);
+  color: var(--p-text);
+  font-weight: 550;
+  box-shadow: var(--p-inset);
 }
 
 .lp-mini-count {
   margin-left: auto;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.66rem;
-  color: var(--text-muted);
+  font-family: var(--p-mono);
+  font-size: 10px;
+  color: var(--p-faint);
 }
 
 .lp-mini-main {
-  padding: 1.1rem 1.2rem;
-  border-right: 1px solid var(--border-subtle);
+  padding: 18px 20px;
+  border-right: 1px solid var(--p-line);
   display: grid;
   align-content: start;
-  gap: 0.9rem;
+  gap: 14px;
 }
 
 .lp-mini-main-head h2 {
-  font-size: 0.98rem;
-  font-weight: 650;
+  font-size: 16px;
+  font-weight: 600;
   letter-spacing: -0.015em;
-  color: var(--text-primary);
+  color: var(--p-text);
 }
 
 .lp-mini-main-head p {
-  margin-top: 0.28rem;
-  font-size: 0.8rem;
-  line-height: 1.55;
-  color: var(--text-secondary);
+  margin-top: 5px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--p-muted);
 }
 
 .lp-mini-list {
@@ -1257,29 +960,30 @@ async function copyMcpConfig() {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.45rem;
+  gap: 8px;
 }
 
 .lp-mini-row {
   display: flex;
   align-items: center;
-  gap: 0.52rem;
-  padding: 0.58rem 0.7rem;
-  border-radius: 9px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface-subtle);
-  font-size: 0.79rem;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--p-line);
+  background: var(--p-glass);
+  font-size: 12.5px;
 }
 
 .lp-mini-row.is-highlighted {
-  border-color: color-mix(in srgb, var(--accent) 42%, var(--border-subtle));
-  background: color-mix(in srgb, var(--accent-soft) 55%, var(--bg-surface));
+  border-color: var(--p-line-strong);
+  background: var(--p-surface-elevated);
+  box-shadow: var(--p-inset);
 }
 
 .lp-mini-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.7rem;
-  color: var(--text-muted);
+  font-family: var(--p-mono);
+  font-size: 11px;
+  color: var(--p-faint);
   flex-shrink: 0;
 }
 
@@ -1289,612 +993,459 @@ async function copyMcpConfig() {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 540;
-  color: var(--text-primary);
+  font-weight: 520;
+  color: var(--p-text);
 }
 
 .lp-mini-tag {
-  padding: 0.1rem 0.4rem;
+  padding: 2px 7px;
   border-radius: 5px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
-  font-size: 0.68rem;
-  color: var(--text-secondary);
+  border: 1px solid var(--p-line);
+  background: var(--p-bg);
+  font-size: 10.5px;
+  color: var(--p-muted);
   flex-shrink: 0;
 }
 
 .lp-mini-meta {
-  font-size: 0.7rem;
-  color: var(--text-muted);
+  font-size: 11px;
+  color: var(--p-faint);
   flex-shrink: 0;
 }
 
 .lp-mini-inspector {
-  padding: 1.05rem 1.05rem;
-  background: var(--bg-surface);
+  padding: 18px;
+  background: var(--p-surface-elevated);
   display: grid;
   align-content: start;
-  gap: 0.75rem;
+  gap: 12px;
 }
 
-.lp-insp-kicker {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.68rem;
-  font-weight: 600;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.lp-insp-title-row {
+.lp-insp-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.45rem;
+  gap: 8px;
 }
 
-.lp-insp-title-row h3 {
-  font-size: 0.86rem;
-  font-weight: 640;
-  color: var(--text-primary);
+.lp-insp-head h3 {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--p-text);
 }
 
 .lp-insp-pill {
-  padding: 0.1rem 0.45rem;
+  padding: 2px 8px;
   border-radius: 999px;
-  border: 1px solid var(--border-subtle);
-  font-size: 0.68rem;
-  font-weight: 600;
+  border: 1px solid var(--p-line-strong);
+  font-family: var(--p-mono);
+  font-size: 10px;
 }
 
 .lp-insp-excerpt {
-  font-size: 0.78rem;
-  line-height: 1.58;
-  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--p-muted);
 }
 
 .lp-insp-meta {
   display: grid;
-  gap: 0.4rem;
-  padding-top: 0.65rem;
-  border-top: 1px solid var(--border-subtle);
+  gap: 7px;
+  padding-top: 10px;
+  border-top: 1px solid var(--p-line);
 }
 
 .lp-insp-meta-row {
   display: flex;
   justify-content: space-between;
-  gap: 0.5rem;
-  font-size: 0.74rem;
+  gap: 8px;
+  font-size: 11.5px;
 }
 
 .lp-insp-meta-row dt {
-  color: var(--text-muted);
+  color: var(--p-faint);
 }
 
 .lp-insp-meta-row dd {
   margin: 0;
-  font-weight: 540;
-  color: var(--text-primary);
+  color: var(--p-text);
+  font-weight: 500;
   text-align: right;
 }
 
 .lp-insp-foot {
-  padding-top: 0.6rem;
-  border-top: 1px solid var(--border-subtle);
-  font-size: 0.72rem;
-  line-height: 1.5;
-  color: var(--text-muted);
+  padding-top: 10px;
+  border-top: 1px solid var(--p-line);
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--p-faint);
 }
 
-/* SECTIONS */
-.lp-section {
-  padding: clamp(3rem, 6vw, 4.5rem) 0;
-}
-
-.lp-section-subtle {
-  border-top: 1px solid var(--border-subtle);
-  border-bottom: 1px solid var(--border-subtle);
-  background: var(--bg-surface-subtle);
-}
-
-.lp-section-head {
-  max-width: 40rem;
-  margin-bottom: 2rem;
-}
-
-.lp-section-kicker {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.74rem;
-  font-weight: 620;
-  color: var(--accent);
-}
-
-.lp-section-head h2 {
-  margin-top: 0.4rem;
-  font-size: clamp(1.45rem, 2.8vw, 2rem);
-  font-weight: 680;
-  letter-spacing: -0.028em;
-  line-height: 1.24;
-}
-
-.lp-section-head p {
-  margin-top: 0.55rem;
-  font-size: 0.92rem;
-  line-height: 1.65;
-  color: var(--text-secondary);
-}
-
-/* ASYMMETRIC BENTO GRID */
+/* BENTO GRID */
 .lp-bento-grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 1rem;
+  gap: 16px;
 }
 
-.lp-bento-wide-left { grid-column: span 7; }
-.lp-bento-narrow-right { grid-column: span 5; }
-.lp-bento-narrow-left { grid-column: span 5; }
-.lp-bento-wide-right { grid-column: span 7; }
+.lp-col-7 { grid-column: span 7; }
+.lp-col-5 { grid-column: span 5; }
 
 .lp-bento-card {
   display: flex;
   flex-direction: column;
-  padding: 1.35rem 1.4rem;
-  border-radius: 14px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
-  transition: border-color 0.16s ease;
+  padding: 22px;
 }
 
-.lp-bento-card:hover {
-  border-color: var(--border-strong);
-}
-
-.lp-bento-head {
+.lp-bento-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 0.85rem;
+  margin-bottom: 14px;
 }
 
 .lp-bento-icon {
   display: grid;
   place-items: center;
-  width: 2.1rem;
-  height: 2.1rem;
+  width: 34px;
+  height: 34px;
   border-radius: 9px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface-subtle);
-  color: var(--accent);
-}
-
-.lp-bento-badge {
-  padding: 0.15rem 0.5rem;
-  border-radius: 999px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface-subtle);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.68rem;
-  color: var(--text-muted);
+  border: 1px solid var(--p-line-strong);
+  background: var(--p-surface);
+  color: var(--p-text);
 }
 
 .lp-bento-card h3 {
-  font-size: 1.02rem;
-  font-weight: 640;
-  letter-spacing: -0.018em;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--p-text);
 }
 
 .lp-bento-card > p {
-  margin-top: 0.4rem;
-  font-size: 0.84rem;
-  line-height: 1.62;
-  color: var(--text-secondary);
+  margin-top: 7px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--p-muted);
 }
 
 .lp-bento-card code {
-  padding: 0.08rem 0.35rem;
+  padding: 1px 5px;
   border-radius: 4px;
-  background: var(--bg-surface-subtle);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.78rem;
+  border: 1px solid var(--p-line);
+  background: var(--p-surface);
+  font-family: var(--p-mono);
+  font-size: 11.5px;
 }
 
-/* BENTO VISUALS */
-.lp-visual-capture {
+.lp-visual-capture,
+.lp-visual-tree,
+.lp-visual-mastery,
+.lp-visual-mcp {
   margin-top: auto;
-  padding-top: 1.15rem;
+  padding-top: 18px;
+}
+
+.lp-visual-capture {
   display: grid;
-  gap: 0.7rem;
+  gap: 10px;
 }
 
 .lp-kbd-row {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 6px;
 }
 
 .lp-kbd {
   display: inline-grid;
   place-items: center;
-  min-width: 1.85rem;
-  height: 1.85rem;
-  padding: 0 0.5rem;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
   border-radius: 7px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--p-line-strong);
   border-bottom-width: 3px;
-  background: var(--bg-surface-subtle);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.74rem;
+  background: var(--p-surface-elevated);
+  font-family: var(--p-mono);
+  font-size: 11px;
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--p-text);
 }
 
 .lp-kbd-space {
-  padding-inline: 0.9rem;
+  padding-inline: 14px;
 }
 
 .lp-capture-box {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.65rem 0.85rem;
+  gap: 9px;
+  padding: 10px 13px;
   border-radius: 10px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg-surface-subtle);
-  font-size: 0.8rem;
-}
-
-.lp-capture-text {
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-primary);
+  border: 1px solid var(--p-line-strong);
+  background: var(--p-surface);
+  font-size: 12.5px;
 }
 
 .lp-capture-enter {
-  padding: 0.14rem 0.45rem;
+  margin-left: auto;
+  padding: 2px 7px;
   border-radius: 5px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 0.7rem;
+  background: var(--p-button);
+  color: var(--p-button-text);
+  font-size: 10.5px;
   font-weight: 600;
   flex-shrink: 0;
 }
 
 .lp-visual-tree {
-  margin-top: auto;
-  padding-top: 1rem;
   display: grid;
-  gap: 0.38rem;
+  gap: 6px;
 }
 
 .lp-vtree-row {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.42rem 0.6rem;
-  border-radius: 7px;
-  background: var(--bg-surface-subtle);
-  font-size: 0.76rem;
-  color: var(--text-secondary);
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--p-line);
+  background: var(--p-surface);
+  font-size: 12px;
 }
 
 .lp-vtree-indent {
-  margin-left: 1rem;
-}
-
-.lp-pulse-dot {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 999px;
-  background: var(--dot-color);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--dot-color) 22%, transparent);
+  margin-left: 16px;
 }
 
 .lp-visual-mastery {
-  margin-top: auto;
-  padding-top: 1.2rem;
   display: grid;
-  gap: 0.6rem;
+  gap: 9px;
 }
 
 .lp-mastery-bar {
   display: flex;
-  height: 0.65rem;
+  height: 9px;
+  gap: 2px;
   border-radius: 999px;
   overflow: hidden;
-  gap: 2px;
-  background: var(--bg-surface-subtle);
+  background: var(--p-surface);
 }
 
-.lp-mastery-seg { height: 100%; border-radius: 999px; }
-.lp-m-solid { background: var(--status-green); }
-.lp-m-fuzzy { background: var(--status-yellow); }
-.lp-m-revisit { background: var(--status-purple); }
+.lp-mastery-bar span {
+  height: 100%;
+  border-radius: 999px;
+}
 
 .lp-mastery-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.72rem;
-  color: var(--text-secondary);
+  gap: 12px;
+  font-family: var(--p-mono);
+  font-size: 11px;
+  color: var(--p-muted);
 }
 
 .lp-mastery-legend span {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 5px;
 }
 
 .lp-mastery-legend i {
-  width: 0.45rem;
-  height: 0.45rem;
+  width: 6px;
+  height: 6px;
   border-radius: 999px;
   display: inline-block;
 }
 
 .lp-visual-mcp {
-  margin-top: auto;
-  padding-top: 1.15rem;
   display: grid;
-  grid-template-columns: auto minmax(90px, 1fr) auto;
+  grid-template-columns: auto minmax(80px, 1fr) auto;
   align-items: center;
-  gap: 0.75rem;
+  gap: 12px;
 }
 
 .lp-mcp-node {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.55rem 0.78rem;
+  gap: 7px;
+  padding: 9px 12px;
   border-radius: 9px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg-surface-subtle);
-  font-size: 0.76rem;
-  font-weight: 560;
-  color: var(--text-primary);
+  border: 1px solid var(--p-line-strong);
+  background: var(--p-surface);
+  font-size: 12px;
+  font-weight: 550;
 }
 
 .lp-mcp-wire {
   display: grid;
-  gap: 0.3rem;
+  gap: 5px;
   text-align: center;
 }
 
-.lp-mcp-wire-label {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.66rem;
-  color: var(--text-muted);
-}
-
-.lp-mcp-wire-track {
+.lp-mcp-track {
   position: relative;
-  height: 3px;
-  border-radius: 999px;
-  background: var(--border-strong);
+  height: 2px;
+  background: var(--p-line-strong);
   overflow: hidden;
+  border-radius: 999px;
 }
 
 .lp-mcp-pulse {
   position: absolute;
   inset: 0;
-  width: 40%;
-  border-radius: 999px;
-  background: var(--accent);
-  animation: lp-pulse-slide 2.4s ease-in-out infinite;
+  width: 42%;
+  background: var(--p-text);
+  animation: lp-wire-pulse 2.2s ease-in-out infinite;
 }
 
-@keyframes lp-pulse-slide {
+@keyframes lp-wire-pulse {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(300%); }
 }
 
-/* MCP SECTION */
+/* MCP STAGE */
 .lp-mcp-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: clamp(1.5rem, 4vw, 3rem);
-  align-items: center;
+  gap: 20px;
+  align-items: stretch;
 }
 
-.lp-mcp-copy h2 {
-  margin-top: 0.4rem;
-  font-size: clamp(1.4rem, 2.6vw, 1.9rem);
-  font-weight: 680;
-  letter-spacing: -0.025em;
+.lp-mcp-copy {
+  padding: 26px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.lp-mcp-copy h3 {
+  margin-top: 8px;
+  font-size: 20px;
+  font-weight: 600;
 }
 
 .lp-mcp-copy p {
-  margin-top: 0.75rem;
-  font-size: 0.9rem;
-  line-height: 1.68;
-  color: var(--text-secondary);
+  margin-top: 10px;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--p-muted);
 }
 
 .lp-mcp-copy code {
-  padding: 0.08rem 0.35rem;
+  padding: 1px 5px;
   border-radius: 5px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.78rem;
+  border: 1px solid var(--p-line);
+  background: var(--p-surface);
+  font-family: var(--p-mono);
+  font-size: 12px;
 }
 
 .lp-mcp-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.65rem;
-  margin-top: 1.35rem;
-}
-
-.lp-code-card {
-  border-radius: 12px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
-  overflow: hidden;
+  gap: 10px;
+  margin-top: 22px;
 }
 
 .lp-code-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.6rem 0.9rem;
-  border-bottom: 1px solid var(--border-subtle);
-  background: var(--bg-surface-subtle);
-}
-
-.lp-copy-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.32rem;
-  padding: 0.25rem 0.55rem;
-  border-radius: 6px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
-  color: var(--text-secondary);
-  font-size: 0.74rem;
-  cursor: pointer;
-}
-
-.lp-copy-btn:hover {
-  border-color: var(--border-strong);
-  color: var(--text-primary);
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--p-line);
+  background: var(--p-glass);
 }
 
 .lp-code-pre {
   margin: 0;
-  padding: 1rem;
+  padding: 18px;
   overflow-x: auto;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.78rem;
-  line-height: 1.6;
-  color: var(--text-primary);
+  font-family: var(--p-mono);
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--p-text);
+  background: var(--p-surface);
 }
 
 /* SECURITY */
 .lp-sec-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.9rem;
+  gap: 15px;
 }
 
-.lp-sec-item {
+.lp-sec-card {
+  padding: 20px 22px;
+}
+
+.lp-sec-top {
   display: flex;
-  gap: 0.75rem;
-  padding: 1.05rem 1.15rem;
-  border-radius: 12px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  color: var(--p-muted);
 }
 
-.lp-sec-item h3 {
-  font-size: 0.9rem;
-  font-weight: 630;
+.lp-sec-card h3 {
+  font-size: 15px;
+  font-weight: 600;
 }
 
-.lp-sec-item p {
-  margin-top: 0.3rem;
-  font-size: 0.81rem;
-  line-height: 1.58;
-  color: var(--text-secondary);
+.lp-sec-card p {
+  margin-top: 6px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--p-muted);
 }
 
-/* BOTTOM CTA */
-.lp-cta-section {
-  padding: 0 0 clamp(3rem, 6vw, 4.5rem);
-}
-
-.lp-cta-box {
+.lp-cta-strip {
+  margin-top: 28px;
+  padding: 26px 28px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1.25rem;
-  padding: clamp(1.5rem, 3.5vw, 2.25rem);
-  border-radius: 16px;
-  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--border-subtle));
-  background:
-    radial-gradient(ellipse 60% 100% at 100% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
-    var(--bg-surface);
+  gap: 18px;
 }
 
-.lp-cta-box h2 {
-  font-size: clamp(1.2rem, 2.3vw, 1.5rem);
-  font-weight: 680;
-  letter-spacing: -0.02em;
+.lp-cta-strip h3 {
+  margin-top: 6px;
+  font-size: 19px;
+  font-weight: 600;
 }
 
-.lp-cta-box p {
-  margin-top: 0.35rem;
-  font-size: 0.87rem;
-  color: var(--text-secondary);
+.lp-cta-strip p {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--p-muted);
 }
 
 .lp-cta-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.65rem;
-}
-
-/* FOOTER */
-.lp-footer {
-  border-top: 1px solid var(--border-subtle);
-  padding: 2rem 0;
-}
-
-.lp-footer-inner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.lp-footer-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.15rem;
-}
-
-.lp-footer-links a {
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-  text-decoration: none;
-}
-
-.lp-footer-links a:hover {
-  color: var(--text-primary);
+  gap: 10px;
 }
 
 @media (max-width: 980px) {
-  .lp-app-grid {
+  .lp-stage-grid,
+  .lp-mcp-grid,
+  .lp-sec-grid {
     grid-template-columns: minmax(0, 1fr);
   }
   .lp-mini-sidebar,
   .lp-mini-main {
     border-right: 0;
-    border-bottom: 1px solid var(--border-subtle);
+    border-bottom: 1px solid var(--p-line);
   }
-  .lp-bento-wide-left,
-  .lp-bento-narrow-right,
-  .lp-bento-narrow-left,
-  .lp-bento-wide-right {
+  .lp-col-7,
+  .lp-col-5 {
     grid-column: span 12;
-  }
-  .lp-mcp-grid,
-  .lp-sec-grid {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 760px) {
-  .lp-nav-links {
-    display: none;
-  }
   .lp-visual-mcp {
     grid-template-columns: minmax(0, 1fr);
   }

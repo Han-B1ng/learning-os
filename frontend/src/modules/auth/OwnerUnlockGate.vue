@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import {
   ArrowLeft,
+  ArrowRight,
   BookOpen,
   CheckCircle2,
   Cpu,
@@ -9,14 +10,20 @@ import {
   EyeOff,
   FolderTree,
   KeyRound,
-  Layers,
-  Moon,
+  Lock,
+  Mail,
   Sparkles,
-  Sun,
   Ticket,
+  User,
   UserPlus,
 } from 'lucide-vue-next'
 import { RouterLink } from 'vue-router'
+import '@/modules/portal/portal.css'
+import PortalFooter from '@/modules/portal/components/PortalFooter.vue'
+import PortalTopBar from '@/modules/portal/components/PortalTopBar.vue'
+import StatusBadge from '@/modules/portal/components/StatusBadge.vue'
+import { useMotionBudget } from '@/modules/portal/composables/useMotionBudget'
+import { usePortalTheme } from '@/modules/portal/composables/usePortalTheme'
 import { useOwnerSessionStore } from '@/stores/ownerSession'
 import { useWorkbenchStore } from '@/stores/workbench'
 
@@ -40,8 +47,11 @@ const emit = defineEmits<{
   modeChange: [mode: AuthMode]
 }>()
 
+const root = ref<HTMLElement>()
 const session = useOwnerSessionStore()
 const workbench = useWorkbenchStore()
+const { portalTheme } = usePortalTheme()
+const motionIdle = useMotionBudget(root)
 
 const normalizedInitialInvite = computed(() => props.initialInviteCode.trim().toUpperCase())
 const mode = ref<AuthMode>(normalizedInitialInvite.value ? 'register' : props.initialMode)
@@ -54,16 +64,6 @@ const inviteCode = ref(normalizedInitialInvite.value)
 const localError = ref('')
 
 const emailInput = useTemplateRef<HTMLInputElement>('email-input')
-
-const isDark = computed(() => {
-  if (workbench.theme === 'dark') return true
-  if (workbench.theme === 'light') return false
-  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches
-})
-
-function toggleTheme() {
-  workbench.setTheme(isDark.value ? 'light' : 'dark')
-}
 
 watch(
   () => [props.initialMode, normalizedInitialInvite.value] as const,
@@ -186,8 +186,8 @@ const valuePoints = [
   },
   {
     icon: Sparkles,
-    title: '0ms 秒开与全链路加速',
-    desc: '本地乐观水合 + 并发冷启动，打开页面即可进入心流状态。',
+    title: '0ms 秒开与并发冷启动',
+    desc: '本地乐观水合 + 后端并发查库，打开页面即刻进入心流状态。',
   },
   {
     icon: Cpu,
@@ -198,60 +198,48 @@ const valuePoints = [
 </script>
 
 <template>
-  <div class="auth-shell">
-    <header v-if="showNavLinks" class="auth-topbar">
-      <div class="auth-topbar-inner">
-        <RouterLink class="auth-brand" to="/welcome">
-          <span class="auth-brand-mark" aria-hidden="true">
-            <Layers class="size-4" />
-          </span>
-          <span>Learning OS</span>
-        </RouterLink>
+  <div
+    ref="root"
+    class="portal-shell"
+    :data-portal-theme="portalTheme"
+    :class="{ 'is-motion-idle': motionIdle }"
+  >
+    <div class="atmosphere" aria-hidden="true" />
 
-        <div class="flex items-center gap-2">
-          <RouterLink to="/docs" class="auth-nav-link">
-            <BookOpen class="size-3.5" /> 开发者文档
-          </RouterLink>
-          <button
-            type="button"
-            class="auth-icon-btn"
-            :aria-label="isDark ? '切换为浅色主题' : '切换为深色主题'"
-            :title="isDark ? '切换为浅色主题' : '切换为深色主题'"
-            @click="toggleTheme"
-          >
-            <Sun v-if="isDark" class="size-4" />
-            <Moon v-else class="size-4" />
-          </button>
-        </div>
-      </div>
-    </header>
+    <PortalTopBar
+      v-if="showNavLinks"
+      :subtitle="mode === 'register' ? 'INVITE REGISTRATION' : 'ACCOUNT SIGN IN'"
+      scrolled-subtitle="LEARNING OS ACCOUNT"
+    />
 
     <main class="auth-main" aria-labelledby="owner-gate-title">
-      <div class="auth-grid">
-        <!-- LEFT BRAND & INVITE PANEL -->
+      <div class="portal-layout auth-grid">
+        <!-- LEFT INDUSTRIAL SHOWCASE -->
         <aside class="auth-showcase">
-          <div v-if="normalizedInitialInvite" class="auth-invite-banner" role="status">
-            <div class="auth-invite-banner-head">
-              <Ticket class="size-4 text-[var(--status-green)]" aria-hidden="true" />
-              <span>受邀加入 Learning OS · 邀请码已自动就绪</span>
+          <div v-if="normalizedInitialInvite" class="portal-panel auth-invite-banner" role="status">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <StatusBadge label="受邀加入 Learning OS · 邀请码已自动就绪" tone="ok" />
+              <span class="portal-micro auth-invite-code">{{ normalizedInitialInvite }}</span>
             </div>
-            <p class="auth-invite-code-pill">{{ normalizedInitialInvite }}</p>
-            <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
-              邀请码已为你自动填入右侧表单，只需填写邮箱、昵称并设置密码即可立即初始化专属学习空间。
+            <p class="mt-2.5 text-xs leading-relaxed text-[var(--p-muted)]">
+              邀请码已自动填入右侧表单，填写邮箱、昵称并设置密码后即可立即初始化专属学习空间。
             </p>
           </div>
 
           <div class="auth-showcase-copy">
-            <span class="auth-mode-badge">
-              {{ mode === 'register' ? '受邀注册 · 初始化专属空间' : '欢迎回来 · 进入个人工作台' }}
-            </span>
-            <h1 id="owner-gate-title">
-              {{ mode === 'register' ? '开启你的长期学习操作系统' : '继续你的深度学习心流' }}
+            <StatusBadge
+              v-if="!normalizedInitialInvite"
+              :label="mode === 'register' ? 'INVITE ONLY · 初始化专属空间' : 'ACCOUNT ACCESS · 进入个人工作台'"
+              :tone="mode === 'register' ? 'ok' : 'neutral'"
+            />
+            <h1 id="owner-gate-title" class="auth-title">
+              {{ mode === 'register' ? '开启你的' : '继续你的' }}
+              <span class="portal-mark">{{ mode === 'register' ? '长期学习操作系统' : '深度学习心流' }}</span>
             </h1>
-            <p class="auth-showcase-desc">
+            <p class="auth-desc">
               {{
                 mode === 'register'
-                  ? '注册完成后将自动创建你的个人学习空间与默认工作流，随时可在 Web、桌面端与 AI Agent 间无缝同步。'
+                  ? '注册完成后自动创建你的个人学习空间与默认工作流，随时在 Web、桌面端与 AI Agent 间无缝同步。'
                   : '使用注册邮箱与密码登录工作台，所有知识树、学习周期与费曼复述记录即刻就绪。'
               }}
             </p>
@@ -270,13 +258,15 @@ const valuePoints = [
           </ul>
         </aside>
 
-        <!-- RIGHT AUTH CARD -->
-        <section class="owner-card">
+        <!-- RIGHT FAMILY AUTH CARD (Dk-shop Auth.vue lineage) -->
+        <section class="portal-panel owner-card">
+          <div class="auth-wordmark" aria-hidden="true">los<span>.</span></div>
+
           <template v-if="session.phase === 'unavailable'">
             <div class="grid gap-3 py-4 text-center">
-              <p role="alert" class="text-sm text-[var(--text-secondary)]">暂时无法连接到服务，请检查网络后重试。</p>
+              <p role="alert" class="portal-alert">暂时无法连接到服务，请检查网络后重试。</p>
               <button
-                class="wb-button wb-primary justify-self-center"
+                class="portal-btn-primary justify-self-center"
                 type="button"
                 @click="session.checkSession(workbench.activeWorkspaceId)"
               >
@@ -311,46 +301,50 @@ const valuePoints = [
             <form class="owner-form" method="post" @submit.prevent="submit">
               <label class="auth-field" for="auth-email">
                 <span>邮箱</span>
-                <input
-                  id="auth-email"
-                  ref="email-input"
-                  v-model="email"
-                  class="wb-field"
-                  name="email"
-                  type="email"
-                  autocomplete="email"
-                  placeholder="name@example.com"
-                  :readonly="session.unlocking"
-                  required
-                  autofocus
-                />
+                <span class="portal-field">
+                  <Mail class="size-4 shrink-0 text-[var(--p-muted)]" aria-hidden="true" />
+                  <input
+                    id="auth-email"
+                    ref="email-input"
+                    v-model="email"
+                    name="email"
+                    type="email"
+                    autocomplete="email"
+                    placeholder="name@example.com"
+                    :readonly="session.unlocking"
+                    required
+                    autofocus
+                  />
+                </span>
               </label>
 
               <label v-if="mode === 'register'" class="auth-field" for="auth-display-name">
                 <span>个人昵称</span>
-                <input
-                  id="auth-display-name"
-                  v-model="displayName"
-                  class="wb-field"
-                  name="name"
-                  type="text"
-                  autocomplete="name"
-                  placeholder="你的称呼"
-                  maxlength="80"
-                  :readonly="session.unlocking"
-                  required
-                />
+                <span class="portal-field">
+                  <User class="size-4 shrink-0 text-[var(--p-muted)]" aria-hidden="true" />
+                  <input
+                    id="auth-display-name"
+                    v-model="displayName"
+                    name="name"
+                    type="text"
+                    autocomplete="name"
+                    placeholder="你的称呼"
+                    maxlength="80"
+                    :readonly="session.unlocking"
+                    required
+                  />
+                </span>
               </label>
 
               <div class="auth-field">
                 <label for="auth-password">
                   {{ mode === 'login' ? '密码' : '设置密码（8–128 位）' }}
                 </label>
-                <div class="auth-password-wrap">
+                <span class="portal-field">
+                  <Lock class="size-4 shrink-0 text-[var(--p-muted)]" aria-hidden="true" />
                   <input
                     id="auth-password"
                     v-model="password"
-                    class="wb-field auth-password-input"
                     name="password"
                     :type="showPassword ? 'text' : 'password'"
                     :autocomplete="mode === 'login' ? 'current-password' : 'new-password'"
@@ -368,7 +362,7 @@ const valuePoints = [
                     <EyeOff v-if="showPassword" :size="16" />
                     <Eye v-else :size="16" />
                   </button>
-                </div>
+                </span>
                 <p
                   v-if="mode === 'register'"
                   class="auth-password-hint"
@@ -385,29 +379,32 @@ const valuePoints = [
                     <CheckCircle2 :size="12" /> 已自动预填
                   </span>
                 </div>
-                <input
-                  id="auth-invite-code"
-                  :value="inviteCode"
-                  class="wb-field font-mono uppercase"
-                  name="inviteCode"
-                  type="text"
-                  autocomplete="off"
-                  placeholder="LOS-XXXX-XXXX-XXXX"
-                  maxlength="40"
-                  :readonly="session.unlocking"
-                  required
-                  @input="handleInviteInput"
-                  @paste="handleInvitePaste"
-                />
+                <span class="portal-field">
+                  <Ticket class="size-4 shrink-0 text-[var(--p-muted)]" aria-hidden="true" />
+                  <input
+                    id="auth-invite-code"
+                    :value="inviteCode"
+                    class="font-mono uppercase"
+                    name="inviteCode"
+                    type="text"
+                    autocomplete="off"
+                    placeholder="LOS-XXXX-XXXX-XXXX"
+                    maxlength="40"
+                    :readonly="session.unlocking"
+                    required
+                    @input="handleInviteInput"
+                    @paste="handleInvitePaste"
+                  />
+                </span>
               </div>
 
-              <p v-if="activeError" id="owner-unlock-error" class="wb-error" role="alert">
+              <p v-if="activeError" id="owner-unlock-error" class="portal-alert" role="alert">
                 {{ activeError }}
                 <span v-if="isCoolingDown">（请等待 {{ session.retryAfterSeconds }} 秒后重试）</span>
               </p>
 
               <button
-                class="wb-button owner-submit"
+                class="portal-btn-primary portal-btn-lg mt-1 w-full"
                 type="submit"
                 :disabled="session.unlocking || isCoolingDown"
               >
@@ -419,183 +416,74 @@ const valuePoints = [
                 </template>
                 <template v-else>
                   {{ mode === 'login' ? '登录工作台' : '注册并进入工作台' }}
+                  <ArrowRight class="size-4" />
                 </template>
               </button>
             </form>
           </template>
 
           <footer v-if="showNavLinks" class="owner-footer">
-            <RouterLink class="owner-footer-link" to="/welcome">
+            <RouterLink class="portal-btn-ghost" to="/welcome">
               <ArrowLeft :size="13" /> 返回产品介绍
             </RouterLink>
-            <RouterLink class="owner-footer-link" to="/docs">
+            <RouterLink class="portal-btn-ghost" to="/docs">
               <BookOpen :size="13" /> 开发者文档
             </RouterLink>
           </footer>
         </section>
       </div>
     </main>
+
+    <PortalFooter v-if="showNavLinks" />
   </div>
 </template>
 
 <style scoped>
-.auth-shell {
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  background:
-    radial-gradient(ellipse 75% 45% at 50% -10%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 70%),
-    var(--bg-app);
-  color: var(--text-primary);
-}
-
-.auth-topbar {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  border-bottom: 1px solid var(--border-subtle);
-  background: color-mix(in srgb, var(--bg-app) 84%, transparent);
-  backdrop-filter: blur(12px);
-}
-
-.auth-topbar-inner {
-  width: min(1040px, calc(100% - 2rem));
-  margin-inline: auto;
-  min-height: 3.5rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.auth-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  color: var(--text-primary);
-  text-decoration: none;
-}
-
-.auth-brand-mark {
-  display: grid;
-  place-items: center;
-  width: 1.8rem;
-  height: 1.8rem;
-  border-radius: 8px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg-surface);
-  color: var(--accent);
-}
-
-.auth-nav-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.38rem 0.68rem;
-  border-radius: 8px;
-  font-size: 0.82rem;
-  color: var(--text-secondary);
-  text-decoration: none;
-}
-
-.auth-nav-link:hover {
-  background: var(--bg-surface-hover);
-  color: var(--text-primary);
-}
-
-.auth-icon-btn {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 8px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.auth-icon-btn:hover {
-  border-color: var(--border-strong);
-  color: var(--text-primary);
-}
-
 .auth-main {
   flex: 1;
   display: grid;
   place-items: center;
-  padding: clamp(1.5rem, 4vw, 3rem) 1rem;
+  padding-block: clamp(24px, 4vw, 48px);
 }
 
 .auth-grid {
-  width: min(980px, 100%);
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-  gap: clamp(1.5rem, 4vw, 3.25rem);
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 440px);
+  gap: clamp(28px, 5vw, 64px);
   align-items: center;
 }
 
 .auth-showcase {
   display: grid;
-  gap: 1.4rem;
+  gap: 22px;
 }
 
 .auth-invite-banner {
-  display: grid;
-  gap: 0.45rem;
-  padding: 0.95rem 1.05rem;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--status-green) 40%, var(--border-subtle));
-  background: color-mix(in srgb, var(--status-green) 8%, var(--bg-surface));
+  padding: 18px 20px;
+  border-color: color-mix(in srgb, var(--p-status-ok) 35%, var(--p-line));
 }
 
-.auth-invite-banner-head {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  font-size: 0.82rem;
-  font-weight: 640;
-  color: var(--text-primary);
-}
-
-.auth-invite-code-pill {
-  justify-self: start;
-  padding: 0.16rem 0.55rem;
+.auth-invite-code {
+  padding: 3px 8px;
   border-radius: 6px;
-  border: 1px solid color-mix(in srgb, var(--status-green) 35%, transparent);
-  background: var(--bg-surface);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.78rem;
-  font-weight: 650;
-  color: var(--status-green);
+  border: 1px solid var(--p-line-strong);
+  background: var(--p-surface);
+  color: var(--p-status-ok);
 }
 
-.auth-mode-badge {
-  display: inline-flex;
-  padding: 0.22rem 0.65rem;
-  border-radius: 999px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
-  font-size: 0.74rem;
-  font-weight: 560;
-  color: var(--accent);
-}
-
-.auth-showcase-copy h1 {
-  margin-top: 0.85rem;
-  font-size: clamp(1.65rem, 3vw, 2.2rem);
+.auth-title {
+  margin-top: 16px;
+  font-size: clamp(28px, 3.4vw, 38px);
   line-height: 1.2;
-  font-weight: 700;
+  font-weight: 660;
   letter-spacing: -0.03em;
 }
 
-.auth-showcase-desc {
-  margin-top: 0.65rem;
-  font-size: 0.89rem;
-  line-height: 1.65;
-  color: var(--text-secondary);
+.auth-desc {
+  margin-top: 12px;
+  font-size: 13.5px;
+  line-height: 1.72;
+  color: var(--p-muted);
 }
 
 .auth-points {
@@ -603,196 +491,161 @@ const valuePoints = [
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.85rem;
+  gap: 14px;
 }
 
 .auth-point {
   display: flex;
   align-items: flex-start;
-  gap: 0.75rem;
+  gap: 12px;
 }
 
 .auth-point-icon {
   display: grid;
   place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 8px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
-  color: var(--accent);
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--p-line-strong);
+  background: var(--p-surface);
+  color: var(--p-text);
   flex-shrink: 0;
 }
 
 .auth-point h2 {
-  font-size: 0.86rem;
-  font-weight: 620;
-  color: var(--text-primary);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--p-text);
 }
 
 .auth-point p {
-  margin-top: 0.15rem;
-  font-size: 0.79rem;
-  line-height: 1.55;
-  color: var(--text-muted);
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--p-muted);
 }
 
 .owner-card {
   width: 100%;
   display: grid;
-  gap: 1.15rem;
-  padding: clamp(1.35rem, 4vw, 1.85rem);
-  border: 1px solid var(--border-subtle);
-  border-radius: 16px;
-  background: var(--bg-surface);
-  box-shadow: 0 22px 55px rgba(0, 0, 0, 0.14);
+  gap: 18px;
+  padding: clamp(22px, 4vw, 32px);
+}
+
+.auth-wordmark {
+  text-align: center;
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: -0.08em;
+  line-height: 1;
+  color: var(--p-text);
+}
+
+.auth-wordmark span {
+  color: var(--p-muted);
 }
 
 .auth-mode-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.35rem;
-  padding: 0.25rem;
-  border: 1px solid var(--border-subtle);
-  border-radius: 9px;
-  background: var(--bg-surface-subtle);
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--p-line);
+  border-radius: 10px;
+  background: var(--p-bg);
 }
 
 .auth-mode-tab {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
-  padding: 0.48rem 0.6rem;
+  gap: 6px;
+  padding: 10px 8px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 8px;
   background: transparent;
-  color: var(--text-secondary);
-  font-size: 0.8125rem;
-  font-weight: 560;
+  color: var(--p-muted);
+  font-size: 12.5px;
+  font-weight: 550;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.16s, color 0.16s, box-shadow 0.16s;
 }
 
 .auth-mode-tab.is-active {
-  background: var(--bg-surface);
-  color: var(--text-primary);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  background: var(--p-surface-elevated);
+  color: var(--p-text);
+  box-shadow: var(--p-inset), 0 2px 5px var(--p-shadow);
 }
 
 .owner-form {
   display: grid;
-  gap: 0.85rem;
+  gap: 14px;
 }
 
 .auth-field {
   display: grid;
-  gap: 0.32rem;
-  font-size: 0.8125rem;
-  color: var(--text-secondary);
-}
-
-.owner-form input,
-.owner-submit {
-  min-height: 2.5rem;
-}
-
-.auth-password-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.auth-password-input {
-  width: 100%;
-  padding-right: 2.5rem;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--p-muted);
 }
 
 .auth-eye-btn {
-  position: absolute;
-  right: 0.45rem;
   display: grid;
   place-items: center;
-  width: 1.9rem;
-  height: 1.9rem;
+  width: 30px;
+  height: 30px;
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--text-muted);
+  color: var(--p-muted);
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .auth-eye-btn:hover {
-  background: var(--bg-surface-hover);
-  color: var(--text-primary);
+  background: var(--p-glass-hover);
+  color: var(--p-text);
 }
 
 .auth-password-hint {
-  font-size: 0.73rem;
-  color: var(--text-muted);
+  font-size: 11.5px;
+  color: var(--p-faint);
 }
 
 .auth-password-hint.is-valid {
-  color: var(--status-green);
+  color: var(--p-status-ok);
 }
 
 .auth-password-hint.is-short,
 .auth-password-hint.is-invalid {
-  color: var(--status-yellow);
+  color: var(--p-status-warn);
 }
 
 .auth-invite-ready-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.08rem 0.45rem;
+  gap: 4px;
+  padding: 2px 8px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--status-green) 14%, transparent);
-  color: var(--status-green);
-  font-size: 0.7rem;
+  border: 1px solid color-mix(in srgb, var(--p-status-ok) 35%, transparent);
+  color: var(--p-status-ok);
+  font-size: 11px;
   font-weight: 600;
-}
-
-.owner-card .owner-submit {
-  justify-content: center;
-  margin-top: 0.25rem;
-  color: #ffffff;
-  background: var(--accent-button);
-  border-color: transparent;
-  font-weight: 600;
-}
-
-.owner-card .owner-submit:hover:not(:disabled) {
-  filter: brightness(1.08);
 }
 
 .owner-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  padding-top: 0.8rem;
-  border-top: 1px solid var(--border-subtle);
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--p-line);
 }
 
-.owner-footer-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-size: 0.78rem;
-  color: var(--text-muted);
-  text-decoration: none;
-  transition: color 0.15s ease;
-}
-
-.owner-footer-link:hover {
-  color: var(--text-primary);
-}
-
-@media (max-width: 860px) {
+@media (max-width: 880px) {
   .auth-grid {
     grid-template-columns: minmax(0, 1fr);
-    max-width: 28rem;
+    max-width: 440px;
   }
   .auth-points {
     display: none;
