@@ -36,7 +36,8 @@ async function handleLogout(close: () => void) {
     >
       <template #trigger>
         <span
-          class="grid size-6 shrink-0 place-items-center rounded-full bg-[var(--accent-soft)] text-[11px] font-semibold text-[var(--accent)]"
+          class="grid size-6 shrink-0 place-items-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface-active)] font-mono text-[11px] font-semibold text-[var(--text-primary)]"
+          style="box-shadow: inset 0 1px 0 var(--rim-light)"
           aria-hidden="true"
         >
           {{ avatarChar }}
@@ -50,7 +51,8 @@ async function handleLogout(close: () => void) {
         <div class="flex min-w-0 flex-col gap-0.5 p-1">
           <div class="mb-1 flex min-w-0 items-center gap-2.5 border-b border-[var(--border-subtle)] px-2 pb-2.5 pt-1">
             <span
-              class="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--accent-soft)] text-xs font-semibold text-[var(--accent)]"
+              class="grid size-8 shrink-0 place-items-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface-active)] font-mono text-xs font-semibold text-[var(--text-primary)]"
+              style="box-shadow: inset 0 1px 0 var(--rim-light)"
               aria-hidden="true"
             >
               {{ avatarChar }}

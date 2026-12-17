@@ -127,11 +127,11 @@ function toggle(key: 'showLinks' | 'showRoot' | 'islands' | 'bottlenecks' | 'sho
 <style scoped>
 .control { position: relative; font-size: 12px; }
 .control-toggle, .control-panel {
-  border: 1px solid var(--border-subtle);
-  background: color-mix(in srgb, var(--bg-surface) 88%, transparent);
+  border: 1px solid var(--border-strong);
+  background: color-mix(in srgb, var(--bg-surface-elevated) 90%, transparent);
   backdrop-filter: blur(16px);
   color: var(--text-primary);
-  box-shadow: 0 6px 20px #0002;
+  box-shadow: inset 0 1px 0 var(--rim-light), 0 12px 32px var(--shadow-elevated);
 }
 .control-toggle { display: grid; place-items: center; width: 38px; height: 34px; margin-left: auto; border-radius: 12px; cursor: pointer; }
 .control-toggle:hover, .control-toggle[aria-expanded="true"] { background: var(--bg-surface-hover); }

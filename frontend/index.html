@@ -10,6 +10,10 @@
         if (savedScheme === 'light' || savedScheme === 'dark') {
           document.querySelector('meta[name="color-scheme"]').content = savedScheme;
         }
+        var savedAccent = localStorage.getItem('learning-os-accent-color');
+        if (savedAccent) {
+          document.documentElement.dataset.accent = savedAccent;
+        }
       } catch (e) {}
     </script>
     <title>Learning OS</title>

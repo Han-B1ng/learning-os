@@ -38,9 +38,9 @@ function buildLocalG6Data(): GraphData {
   if (!model) return { nodes: [], edges: [] }
 
   const isDark = props.theme === 'dark'
-  const labelColor = isDark ? '#d8dde6' : '#20232a'
-  const edgeColor = isDark ? '#3a3e48' : '#c9ccd3'
-  const linkEdgeColor = isDark ? '#6e7687' : '#7b8599'
+  const labelColor = isDark ? '#e8e8eb' : '#232429'
+  const edgeColor = isDark ? '#3a3c44' : '#c6c4be'
+  const linkEdgeColor = isDark ? '#8b8d96' : '#6e717a'
 
   // Determine 1-hop vs 2-hop distance from center for clean concentric ring layout
   const adj = new Map<string, Set<string>>()
@@ -88,11 +88,11 @@ function buildLocalG6Data(): GraphData {
         y: pos.y,
         size: n.radius * 2,
         fill: palette.fill,
-        stroke: n.isCenter ? (isDark ? '#ffffff' : '#0f172a') : palette.stroke,
+        stroke: n.isCenter ? (isDark ? '#f0f0f2' : '#232429') : palette.stroke,
         lineWidth: n.isCenter ? 2.5 : 1.5,
         cursor: n.isCenter ? 'default' : 'pointer',
         labelText: displayLabel,
-        labelFill: n.isCenter ? (isDark ? '#f4f5f6' : '#111827') : labelColor,
+        labelFill: n.isCenter ? (isDark ? '#f0f0f2' : '#232429') : labelColor,
         labelFontSize: n.isCenter ? 11 : 10,
         labelFontWeight: n.isCenter ? 600 : 400,
         labelPlacement: 'bottom',

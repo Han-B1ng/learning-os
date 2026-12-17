@@ -70,7 +70,12 @@ function run(index: number) {
       >
         <ArrowRight class="size-4 shrink-0" />
         <span class="min-w-0 flex-1 truncate">{{ result.label }}</span>
-        <span v-if="result.hint" class="max-w-[50%] truncate text-xs text-[var(--text-muted)]">{{ result.hint }}</span>
+        <span
+          v-if="result.hint"
+          class="max-w-[50%] truncate rounded border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] px-1.5 py-0.5 font-mono text-[10.5px] text-[var(--text-muted)]"
+        >
+          {{ result.hint }}
+        </span>
       </button>
     </div>
   </BaseModal>

@@ -286,6 +286,7 @@ async function saveWorkspace() {
                 :key="color.value"
                 type="button"
                 class="los-swatch"
+                :class="{ 'los-swatch--titanium': color.value === 'titanium' }"
                 :aria-label="color.label"
                 :title="color.label"
                 :aria-pressed="store.accentColor === color.value"

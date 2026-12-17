@@ -3,12 +3,13 @@ import { computed, ref } from 'vue'
 import type { UUID } from '@/api/types'
 
 export const accentColors = [
-  { value: 'indigo', label: '靛蓝', swatch: '#5e6ad2' },
+  { value: 'titanium', label: '钛金', swatch: '#d4d6dd' },
   { value: 'amber', label: '琥珀', swatch: '#9b6719' },
-  { value: 'emerald', label: '翡翠', swatch: '#267f63' },
-  { value: 'sky', label: '天蓝', swatch: '#2c78a6' },
-  { value: 'rose', label: '玫瑰', swatch: '#ac486a' },
-  { value: 'graphite', label: '石墨', swatch: '#626c80' },
+  { value: 'emerald', label: '翡翠', swatch: '#1d8260' },
+  { value: 'sky', label: '天蓝', swatch: '#2877a8' },
+  { value: 'rose', label: '玫瑰', swatch: '#b04667' },
+  { value: 'indigo', label: '靛蓝', swatch: '#5e6ad2' },
+  { value: 'graphite', label: '石墨', swatch: '#5b5e68' },
 ] as const
 export type AccentColor = (typeof accentColors)[number]['value']
 export type DefaultHome = '/' | '/dashboard' | '/my-tasks'
@@ -59,7 +60,7 @@ function syncMetaColorScheme(preference: ThemePreference) {
 }
 
 function readAccent(value: string | null): AccentColor {
-  return accentColors.find((item) => item.value === value)?.value ?? 'indigo'
+  return accentColors.find((item) => item.value === value)?.value ?? 'titanium'
 }
 
 export function readDefaultHome(): DefaultHome {

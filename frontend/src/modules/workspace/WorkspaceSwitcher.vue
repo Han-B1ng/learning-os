@@ -44,7 +44,10 @@ defineExpose({ openCreate: showForm })
       class="wb-row w-full text-left"
       aria-label="切换学习空间"
     >
-      <span class="grid size-6 shrink-0 place-items-center rounded-md bg-[var(--bg-surface-active)] text-[10px] font-semibold text-[var(--text-primary)]">
+      <span
+        class="grid size-6 shrink-0 place-items-center rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface-active)] font-mono text-[10px] font-semibold text-[var(--text-primary)]"
+        style="box-shadow: inset 0 1px 0 var(--rim-light)"
+      >
         {{ initials }}
       </span>
       <span class="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-[var(--text-primary)]">
@@ -66,7 +69,7 @@ defineExpose({ openCreate: showForm })
           <span class="min-w-0 flex-1 truncate text-left text-[var(--text-primary)]">{{ workspace.name }}</span>
           <span
             v-if="workspace.issuePrefix"
-            class="shrink-0 rounded bg-[var(--bg-surface-active)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]"
+            class="shrink-0 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] px-1.5 py-0.5 font-mono text-[10px] tracking-wider text-[var(--text-muted)]"
           >
             {{ workspace.issuePrefix }}
           </span>
