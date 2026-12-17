@@ -1,7 +1,13 @@
 export type DocsSectionId = 'overview' | 'auth' | 'mcp' | 'api' | 'self-hosting'
 
+export interface DocsTocItem {
+  id: string
+  label: string
+}
+
 export interface DocsNavItem {
   id: DocsSectionId
+  group: string
   title: string
   shortLabel: string
   description: string
@@ -11,34 +17,39 @@ export interface DocsNavItem {
 export const DOCS_NAV_ITEMS: DocsNavItem[] = [
   {
     id: 'overview',
+    group: '核心概念',
     title: '架构总览 & 快速开始',
     shortLabel: '架构总览',
-    description: 'Learning OS V3.1 模块化单体、领域模型、多租户隔离与 1-RTT 启动架构。',
+    description: 'Learning OS V3.2 模块化单体、领域模型、多租户隔离与并发 1-RTT 启动架构。',
     keywords: ['architecture', 'overview', 'modulith', 'flyway', 'bootstrap', '架构', '领域模型', '快速开始'],
   },
   {
     id: 'auth',
+    group: '认证与会话 API',
     title: '注册、登录与会话安全接口',
     shortLabel: '注册与登录鉴权',
-    description: '邀请制注册、邮箱密码登录、双通道 JWT、Refresh 轮换与 0 秒即时踢下线机制。',
-    keywords: ['auth', 'login', 'register', 'refresh', 'logout', 'sessions', 'jwt', 'cookie', '注册', '登录', '鉴权'],
+    description: '邀请制注册、邮箱密码登录、双通道 JWT、Refresh 轮换与 0ms 即时踢下线机制。',
+    keywords: ['auth', 'login', 'register', 'refresh', 'logout', 'sessions', 'jwt', 'cookie', 'invite', '注册', '登录', '鉴权'],
   },
   {
     id: 'mcp',
+    group: 'MCP & AI Agent',
     title: 'MCP & AI Agent 接入指南',
     shortLabel: 'MCP & AI 接入',
-    description: '签发 los_mcp_* 令牌、配置 Claude Code / Cursor / Codex，以及 23 个 MCP 工具与 SSE 事件流。',
+    description: '签发 los_mcp_* 令牌、配置 Claude Code / Cursor / Codex，以及 25 个 MCP 工具与 SSE 事件流。',
     keywords: ['mcp', 'ai', 'agent', 'claude', 'cursor', 'codex', 'sse', 'los_mcp', '工具'],
   },
   {
     id: 'api',
+    group: 'REST OpenAPI 字典',
     title: '交互式 REST OpenAPI 接口字典',
     shortLabel: 'OpenAPI 接口字典',
-    description: '实时加载 /api/v1/openapi.json，按模块 Tag 筛选、搜索接口并一键复制 curl。',
-    keywords: ['api', 'openapi', 'rest', 'swagger', 'curl', 'apifox', 'postman', '接口'],
+    description: '实时加载 /api/v1/openapi.json，按模块 Tag 筛选、搜索接口并切换 cURL / TypeScript 示例。',
+    keywords: ['api', 'openapi', 'rest', 'swagger', 'curl', 'fetch', 'apifox', 'postman', '接口'],
   },
   {
     id: 'self-hosting',
+    group: '自托管与桌面端',
     title: '本地开发与私有化部署',
     shortLabel: '开发与部署',
     description: '本地前后端启动、生产 Docker Compose 环境变量、Flyway 约定与 Tauri 桌面端构建。',
@@ -46,7 +57,39 @@ export const DOCS_NAV_ITEMS: DocsNavItem[] = [
   },
 ]
 
+export const DOCS_SECTION_TOC: Record<DocsSectionId, DocsTocItem[]> = {
+  overview: [
+    { id: 'overview-architecture', label: '1. 系统架构全景' },
+    { id: 'overview-domain', label: '2. 核心领域模型与租户边界' },
+    { id: 'overview-quickstart', label: '3. 快速跳转' },
+  ],
+  auth: [
+    { id: 'auth-channels', label: '三种鉴权方式对比' },
+    { id: 'auth-endpoints', label: '认证与会话接口清单' },
+    { id: 'auth-ep-register', label: 'POST /auth/register' },
+    { id: 'auth-ep-login', label: 'POST /auth/login' },
+    { id: 'auth-ep-refresh', label: 'POST /auth/refresh' },
+    { id: 'auth-ep-session', label: 'GET /auth/session' },
+    { id: 'auth-ep-logout', label: 'POST /auth/logout' },
+  ],
+  mcp: [
+    { id: 'mcp-token', label: '1. 创建作用域令牌' },
+    { id: 'mcp-clients', label: '2. 客户端一键配置模板' },
+    { id: 'mcp-tools', label: '3. 已暴露 MCP 工具清单' },
+    { id: 'mcp-sse', label: '4. SSE 实时事件流' },
+  ],
+  api: [
+    { id: 'api-explorer', label: 'OpenAPI 3 交互式接口字典' },
+  ],
+  'self-hosting': [
+    { id: 'deploy-local', label: '1. 本地开发与桌面端构建' },
+    { id: 'deploy-env', label: '2. 生产 Docker Compose 环境变量' },
+    { id: 'deploy-flyway', label: '3. Flyway 数据库迁移约定' },
+  ],
+}
+
 export interface AuthEndpointDoc {
+  anchorId: string
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE'
   path: string
   summary: string
@@ -56,10 +99,41 @@ export interface AuthEndpointDoc {
   requestExample?: string
   responseExample?: string
   buildCurl: (origin: string) => string
+  buildFetch: (origin: string) => string
+}
+
+function makeFetchSnippet(
+  origin: string,
+  method: string,
+  path: string,
+  opts?: { authBearer?: boolean; body?: string },
+): string {
+  const samplePath = path.replace(/\{([^}]+)\}/g, '<$1>')
+  const headers: Record<string, string> = {}
+  if (opts?.body) headers['Content-Type'] = 'application/json'
+  if (opts?.authBearer) headers.Authorization = 'Bearer <accessToken>'
+  const lines = [`const res = await fetch("${origin}${samplePath}", {`]
+  lines.push(`  method: "${method}",`)
+  lines.push(`  credentials: "include",`)
+  if (Object.keys(headers).length > 0) {
+    lines.push(`  headers: ${JSON.stringify(headers, null, 4).replace(/\n/g, '\n  ')},`)
+  }
+  if (opts?.body) {
+    lines.push(`  body: JSON.stringify(${opts.body.replace(/\n/g, '\n  ')}),`)
+  }
+  lines.push('});')
+  if (method === 'DELETE' || path.endsWith('/logout')) {
+    lines.push('if (!res.ok) throw new Error(`HTTP ${res.status}`);')
+  } else {
+    lines.push('const data = await res.json();')
+    lines.push('console.log(data);')
+  }
+  return lines.join('\n')
 }
 
 export const AUTH_ENDPOINT_DOCS: AuthEndpointDoc[] = [
   {
+    anchorId: 'auth-ep-register',
     method: 'POST',
     path: '/api/v1/auth/register',
     summary: '凭邀请码注册新用户并自动初始化默认个人学习空间',
@@ -108,8 +182,22 @@ export const AUTH_ENDPOINT_DOCS: AuthEndpointDoc[] = [
     "password": "StrongPassword123!",
     "inviteCode": "LOS-XXXX-XXXX-XXXX"
   }'`,
+    buildFetch: (origin) =>
+      makeFetchSnippet(origin, 'POST', '/api/v1/auth/register', {
+        body: JSON.stringify(
+          {
+            email: 'learner@example.com',
+            displayName: 'Alex',
+            password: 'StrongPassword123!',
+            inviteCode: 'LOS-XXXX-XXXX-XXXX',
+          },
+          null,
+          2,
+        ),
+      }),
   },
   {
+    anchorId: 'auth-ep-login',
     method: 'POST',
     path: '/api/v1/auth/login',
     summary: '邮箱密码登录（双通道签发 Cookie + Bearer JWT）',
@@ -154,8 +242,13 @@ export const AUTH_ENDPOINT_DOCS: AuthEndpointDoc[] = [
     "email": "learner@example.com",
     "password": "StrongPassword123!"
   }'`,
+    buildFetch: (origin) =>
+      makeFetchSnippet(origin, 'POST', '/api/v1/auth/login', {
+        body: JSON.stringify({ email: 'learner@example.com', password: 'StrongPassword123!' }, null, 2),
+      }),
   },
   {
+    anchorId: 'auth-ep-refresh',
     method: 'POST',
     path: '/api/v1/auth/refresh',
     summary: '轮换 Refresh Token 并签发新的 Access JWT',
@@ -167,18 +260,25 @@ export const AUTH_ENDPOINT_DOCS: AuthEndpointDoc[] = [
   -H "Content-Type: application/json" \\
   -H "Origin: ${origin}" \\
   -d '{ "refreshToken": "los_rt_..." }'`,
+    buildFetch: (origin) =>
+      makeFetchSnippet(origin, 'POST', '/api/v1/auth/refresh', {
+        body: JSON.stringify({ refreshToken: 'los_rt_...' }, null, 2),
+      }),
   },
   {
+    anchorId: 'auth-ep-session',
     method: 'GET',
     path: '/api/v1/auth/session',
-    summary: '查询当前会话状态（及 1-RTT 聚合冷启动 GET /api/v1/bootstrap）',
+    summary: '查询当前会话状态（及 1-RTT 并发聚合冷启动 GET /api/v1/bootstrap）',
     auth: '公开',
     notes:
-      '返回 authenticated、authRequired、registrationMode、currentSessionId 与 user。前端冷启动推荐使用 GET /api/v1/bootstrap?workspaceId=... 一次往返同时拿到会话与工作台首屏数据。',
+      '返回 authenticated、authRequired、registrationMode、currentSessionId 与 user。前端冷启动推荐使用 GET /api/v1/bootstrap?workspaceId=... 一次往返并发查库拿到会话与工作台首屏数据。',
     buildCurl: (origin) => `curl "${origin}/api/v1/auth/session" \\
   -H "Authorization: Bearer <accessToken>"`,
+    buildFetch: (origin) => makeFetchSnippet(origin, 'GET', '/api/v1/auth/session', { authBearer: true }),
   },
   {
+    anchorId: 'auth-ep-logout',
     method: 'POST',
     path: '/api/v1/auth/logout',
     summary: '退出当前设备会话并清理 Cookie',
@@ -187,8 +287,10 @@ export const AUTH_ENDPOINT_DOCS: AuthEndpointDoc[] = [
     buildCurl: (origin) => `curl -X POST "${origin}/api/v1/auth/logout" \\
   -H "Authorization: Bearer <accessToken>" \\
   -H "Origin: ${origin}"`,
+    buildFetch: (origin) => makeFetchSnippet(origin, 'POST', '/api/v1/auth/logout', { authBearer: true }),
   },
   {
+    anchorId: 'auth-ep-sessions',
     method: 'GET',
     path: '/api/v1/auth/sessions',
     summary: '列出当前账号所有活跃设备会话',
@@ -196,8 +298,10 @@ export const AUTH_ENDPOINT_DOCS: AuthEndpointDoc[] = [
     notes: '返回设备标签、IP 摘要、最近活跃时间、过期时间及 current 标记。',
     buildCurl: (origin) => `curl "${origin}/api/v1/auth/sessions" \\
   -H "Authorization: Bearer <accessToken>"`,
+    buildFetch: (origin) => makeFetchSnippet(origin, 'GET', '/api/v1/auth/sessions', { authBearer: true }),
   },
   {
+    anchorId: 'auth-ep-revoke-session',
     method: 'DELETE',
     path: '/api/v1/auth/sessions/{sessionId}',
     summary: '单设备踢下线（0 秒即时生效）',
@@ -206,8 +310,11 @@ export const AUTH_ENDPOINT_DOCS: AuthEndpointDoc[] = [
     buildCurl: (origin) => `curl -X DELETE "${origin}/api/v1/auth/sessions/<sessionId>" \\
   -H "Authorization: Bearer <accessToken>" \\
   -H "Origin: ${origin}"`,
+    buildFetch: (origin) =>
+      makeFetchSnippet(origin, 'DELETE', '/api/v1/auth/sessions/{sessionId}', { authBearer: true }),
   },
   {
+    anchorId: 'auth-ep-revoke-others',
     method: 'POST',
     path: '/api/v1/auth/sessions/revoke-others',
     summary: '退出除当前设备外的全部其他设备',
@@ -216,8 +323,11 @@ export const AUTH_ENDPOINT_DOCS: AuthEndpointDoc[] = [
     buildCurl: (origin) => `curl -X POST "${origin}/api/v1/auth/sessions/revoke-others" \\
   -H "Authorization: Bearer <accessToken>" \\
   -H "Origin: ${origin}"`,
+    buildFetch: (origin) =>
+      makeFetchSnippet(origin, 'POST', '/api/v1/auth/sessions/revoke-others', { authBearer: true }),
   },
   {
+    anchorId: 'auth-ep-change-password',
     method: 'POST',
     path: '/api/v1/auth/change-password',
     summary: '修改当前账号密码并递增 token_version',
@@ -233,6 +343,11 @@ export const AUTH_ENDPOINT_DOCS: AuthEndpointDoc[] = [
   -H "Authorization: Bearer <accessToken>" \\
   -H "Origin: ${origin}" \\
   -d '{ "currentPassword": "OldPassword123!", "newPassword": "NewStrongPassword456!" }'`,
+    buildFetch: (origin) =>
+      makeFetchSnippet(origin, 'POST', '/api/v1/auth/change-password', {
+        authBearer: true,
+        body: JSON.stringify({ currentPassword: 'OldPassword123!', newPassword: 'NewStrongPassword456!' }, null, 2),
+      }),
   },
 ]
 

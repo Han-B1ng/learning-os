@@ -53,10 +53,41 @@ export interface OpenApiDocument {
   }
 }
 
-export async function fetchPublicOpenApi(): Promise<OpenApiDocument> {
-  const { data } = await apiClient.get<OpenApiDocument>('/api/v1/openapi.json')
-  if (!data || typeof data !== 'object' || !data.paths) {
-    throw new Error('OpenAPI 接口文档格式无效。')
+let cachedDocument: OpenApiDocument | null = null
+let inflightRequest: Promise<OpenApiDocument> | null = null
+
+export function getCachedPublicOpenApi(): OpenApiDocument | null {
+  return cachedDocument
+}
+
+export function clearPublicOpenApiCache(): void {
+  cachedDocument = null
+  inflightRequest = null
+}
+
+export async function fetchPublicOpenApi(options?: { force?: boolean }): Promise<OpenApiDocument> {
+  if (!options?.force && cachedDocument) {
+    return cachedDocument
   }
-  return data
+  if (!options?.force && inflightRequest) {
+    return inflightRequest
+  }
+
+  const request = apiClient
+    .get<OpenApiDocument>('/api/v1/openapi.json')
+    .then(({ data }) => {
+      if (!data || typeof data !== 'object' || !data.paths) {
+        throw new Error('OpenAPI 接口文档格式无效。')
+      }
+      cachedDocument = data
+      return data
+    })
+    .finally(() => {
+      if (inflightRequest === request) {
+        inflightRequest = null
+      }
+    })
+
+  inflightRequest = request
+  return request
 }

@@ -457,7 +457,14 @@ const activeFilterCount = computed(() => {
             :target-node-id="quickNodeId ?? filteredNode ?? nodeId" :status-id="quickStatus"
             @created="onTaskCreated" @cancel="creatingTask = false" />
           <!-- Task Content -->
-          <div class="min-h-0 flex-1 overflow-auto">
+          <div class="relative min-h-0 flex-1 overflow-auto">
+            <div
+              v-if="tasksQuery.isFetching.value && !tasksQuery.isLoading.value"
+              class="sticky top-0 z-10 h-0.5 w-full overflow-hidden bg-[var(--accent-soft)]"
+              aria-hidden="true"
+            >
+              <div class="h-full w-1/3 animate-pulse bg-[var(--accent)]" />
+            </div>
             <p v-if="tasksQuery.isLoading.value" role="status" class="p-6 text-xs text-[var(--text-muted)]">
               正在加载任务…
             </p>

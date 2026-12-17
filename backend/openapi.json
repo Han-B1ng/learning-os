@@ -2768,6 +2768,12 @@
       "WorkspaceBootstrapData" : {
         "description" : "Initial data bundle for the active workspace",
         "properties" : {
+          "cycles" : {
+            "items" : {
+              "$ref" : "#/components/schemas/LearningCycleResponse"
+            },
+            "type" : "array"
+          },
           "inbox" : {
             "items" : {
               "$ref" : "#/components/schemas/InboxTaskResponse"
@@ -2777,6 +2783,12 @@
           "statuses" : {
             "items" : {
               "$ref" : "#/components/schemas/WorkflowStatusResponse"
+            },
+            "type" : "array"
+          },
+          "tasks" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TaskResponse"
             },
             "type" : "array"
           },

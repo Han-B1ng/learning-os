@@ -1,5 +1,14 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/vue-query'
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+} from '@tanstack/vue-query'
+import { listCycles, listMilestones, listReviews } from '@/modules/planning/api'
+import { todayIsoDate } from '@/modules/planning/timelineUtils'
 import { listActivities, postEntityComment, type ActivityEntity } from './activities'
 import { createConnection, listConnections, revokeConnection } from './aiConnections'
 import { createLink, deleteLink } from './links'
@@ -119,6 +128,126 @@ export function hydrateBootstrapCache(
     queryKeys.statuses(wsId),
     data.statuses.filter((status) => status.scopeNodeId === null),
   )
+  if (Array.isArray(data.tasks)) {
+    queryClient.setQueryData(queryKeys.tasks(wsId, { includeInbox: false }), data.tasks)
+  }
+  if (Array.isArray(data.cycles)) {
+    queryClient.setQueryData(['workspaces', wsId, 'planning', 'cycles'] as const, data.cycles)
+  }
+}
+
+export function prefetchRouteData(
+  queryClient: ReturnType<typeof useQueryClient>,
+  routeName: string,
+  workspaceId: UUID | null | undefined,
+) {
+  if (!workspaceId) return
+  if (routeName === 'my-tasks' || routeName === 'saved-view') {
+    void queryClient.prefetchQuery({
+      queryKey: queryKeys.tasks(workspaceId, { includeInbox: false }),
+      queryFn: () => listTasks(workspaceId, { includeInbox: false }),
+      staleTime: DEFAULT_READ_STALE_TIME_MS,
+    })
+    void queryClient.prefetchQuery({
+      queryKey: queryKeys.graph(workspaceId, false),
+      queryFn: () => getWorkspaceGraph(workspaceId, { includeArchived: false }),
+      staleTime: DEFAULT_READ_STALE_TIME_MS,
+    })
+  } else if (routeName === 'dashboard') {
+    void queryClient.prefetchQuery({
+      queryKey: queryKeys.tasks(workspaceId, { includeInbox: false }),
+      queryFn: () => listTasks(workspaceId, { includeInbox: false }),
+      staleTime: DEFAULT_READ_STALE_TIME_MS,
+    })
+    void queryClient.prefetchQuery({
+      queryKey: queryKeys.graph(workspaceId, false),
+      queryFn: () => getWorkspaceGraph(workspaceId, { includeArchived: false }),
+      staleTime: DEFAULT_READ_STALE_TIME_MS,
+    })
+    void queryClient.prefetchQuery({
+      queryKey: ['workspaces', workspaceId, 'planning', 'cycles'] as const,
+      queryFn: () => listCycles(workspaceId),
+      staleTime: DEFAULT_READ_STALE_TIME_MS,
+    })
+    const dueParams = { dueBefore: todayIsoDate(), limit: 50 }
+    void queryClient.prefetchQuery({
+      queryKey: ['workspaces', workspaceId, 'reviews', dueParams] as const,
+      queryFn: () => listReviews(workspaceId, dueParams),
+      staleTime: DEFAULT_READ_STALE_TIME_MS,
+    })
+  } else if (routeName === 'planning') {
+    void queryClient.prefetchQuery({
+      queryKey: ['workspaces', workspaceId, 'planning', 'cycles'] as const,
+      queryFn: () => listCycles(workspaceId),
+      staleTime: DEFAULT_READ_STALE_TIME_MS,
+    })
+    void queryClient.prefetchQuery({
+      queryKey: ['workspaces', workspaceId, 'planning', 'milestones'] as const,
+      queryFn: () => listMilestones(workspaceId),
+      staleTime: DEFAULT_READ_STALE_TIME_MS,
+    })
+    void queryClient.prefetchQuery({
+      queryKey: ['workspaces', workspaceId, 'reviews', {}] as const,
+      queryFn: () => listReviews(workspaceId, {}),
+      staleTime: DEFAULT_READ_STALE_TIME_MS,
+    })
+  } else if (routeName === 'trash') {
+    void queryClient.prefetchQuery({
+      queryKey: ['workspaces', workspaceId, 'trash', null] as const,
+      queryFn: () => getWorkspaceTrash(workspaceId),
+      staleTime: DEFAULT_READ_STALE_TIME_MS,
+    })
+  } else if (routeName === 'activity') {
+    void queryClient.prefetchQuery({
+      queryKey: ['workspaces', workspaceId, 'activities', {}] as const,
+      queryFn: () => listActivities(workspaceId, {}),
+      staleTime: DEFAULT_READ_STALE_TIME_MS,
+    })
+  } else if (routeName === 'graph') {
+    void queryClient.prefetchQuery({
+      queryKey: queryKeys.graph(workspaceId, false),
+      queryFn: () => getWorkspaceGraph(workspaceId, { includeArchived: false }),
+      staleTime: DEFAULT_READ_STALE_TIME_MS,
+    })
+  }
+}
+
+export function prefetchNodeData(
+  queryClient: ReturnType<typeof useQueryClient>,
+  workspaceId: UUID | null | undefined,
+  nodeId: UUID | null | undefined,
+  hasChildren = false,
+) {
+  if (!workspaceId || !nodeId) return
+  void queryClient.prefetchQuery({
+    queryKey: ['workspaces', workspaceId, 'effective-workflow', nodeId] as const,
+    queryFn: () => getEffectiveNodeWorkflow(workspaceId, nodeId),
+    staleTime: DEFAULT_READ_STALE_TIME_MS,
+  })
+  void queryClient.prefetchQuery({
+    queryKey: queryKeys.tasks(workspaceId, {
+      nodeId,
+      includeSubtree: hasChildren,
+      includeSnoozed: false,
+    }),
+    queryFn: () =>
+      listTasks(workspaceId, {
+        nodeId,
+        includeSubtree: hasChildren,
+        includeSnoozed: false,
+      }),
+    staleTime: DEFAULT_READ_STALE_TIME_MS,
+  })
+  void queryClient.prefetchQuery({
+    queryKey: ['workspaces', workspaceId, 'backlinks', nodeId] as const,
+    queryFn: () => getBacklinks(workspaceId, nodeId),
+    staleTime: DEFAULT_READ_STALE_TIME_MS,
+  })
+  void queryClient.prefetchQuery({
+    queryKey: ['workspaces', workspaceId, 'node-links', nodeId] as const,
+    queryFn: () => listNodeLinks(workspaceId, nodeId),
+    staleTime: DEFAULT_READ_STALE_TIME_MS,
+  })
 }
 
 export function useHealthQuery() {
@@ -300,6 +429,7 @@ export function useEffectiveNodeWorkflowQuery(
       queryFn: () => getEffectiveNodeWorkflow(ws, node),
       enabled: Boolean(ws && node),
       staleTime: DEFAULT_READ_STALE_TIME_MS,
+      placeholderData: keepPreviousData,
     }
   }))
 }
@@ -444,6 +574,7 @@ export function useTasksQuery(
     queryFn: ({ queryKey }) => listTasks(queryKey[1], queryKey[3]),
     enabled: computed(() => Boolean(toValue(workspaceId))),
     staleTime: DEFAULT_READ_STALE_TIME_MS,
+    placeholderData: keepPreviousData,
   })
 }
 
@@ -514,6 +645,7 @@ function useWorkspaceQuery<Params, Data>(
   load: (id: UUID, params: Params) => Promise<Data>,
   params: MaybeRefOrGetter<Params>,
   available: MaybeRefOrGetter<boolean> = true,
+  keepPrevious = true,
 ) {
   return useQuery(computed(() => {
     const id = toValue(workspaceId) ?? ''
@@ -523,6 +655,7 @@ function useWorkspaceQuery<Params, Data>(
       queryFn: () => load(id, values),
       enabled: Boolean(id) && toValue(available),
       staleTime: DEFAULT_READ_STALE_TIME_MS,
+      ...(keepPrevious ? { placeholderData: keepPreviousData } : {}),
     }
   }))
 }
@@ -616,12 +749,20 @@ function useNodeQuery<Data>(
   nodeId: WorkspaceId,
   resource: string,
   load: (id: UUID, nodeId: UUID) => Promise<Data>,
+  keepPrevious = true,
 ) {
-  return useWorkspaceQuery(id, resource, load, () => toValue(nodeId) ?? '', () => Boolean(toValue(nodeId)))
+  return useWorkspaceQuery(
+    id,
+    resource,
+    load,
+    () => toValue(nodeId) ?? '',
+    () => Boolean(toValue(nodeId)),
+    keepPrevious,
+  )
 }
 
 export function useTaskDetailQuery(id: WorkspaceId, taskId: WorkspaceId) {
-  return useNodeQuery(id, taskId, 'task-detail', getTaskDetail)
+  return useNodeQuery(id, taskId, 'task-detail', getTaskDetail, false)
 }
 
 export function useBacklinksQuery(id: WorkspaceId, nodeId: WorkspaceId) {

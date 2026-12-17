@@ -1,9 +1,17 @@
 <script setup lang="ts">
+import { useQueryClient } from '@tanstack/vue-query'
 import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { Box, ChevronDown, ChevronRight, Copy, Layers, Link2, PanelLeft, Plus, Search, SquarePen } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import { normalizeApiError } from '@/api/client'
-import { useInboxQuery, useKnowledgeTreeQuery, useTaskDetailQuery, useViewsQuery, useWorkspacesQuery } from '@/api/queries'
+import {
+  prefetchRouteData,
+  useInboxQuery,
+  useKnowledgeTreeQuery,
+  useTaskDetailQuery,
+  useViewsQuery,
+  useWorkspacesQuery,
+} from '@/api/queries'
 import { useHotkeys } from '@/composables/useHotkeys'
 import { useWorkspaceRealtime } from '@/composables/useWorkspaceRealtime'
 import SidebarAccountFooter from '@/modules/auth/SidebarAccountFooter.vue'
@@ -22,8 +30,14 @@ import { clampSidebar, useWorkbenchStore } from '@/stores/workbench'
 
 const store = useWorkbenchStore()
 const ownerSession = useOwnerSessionStore()
+const queryClient = useQueryClient()
 const route = useRoute()
 const router = useRouter()
+
+function prefetchNav(routeName: string) {
+  prefetchRouteByName(routeName)
+  prefetchRouteData(queryClient, routeName, workspaceId.value)
+}
 const theme = themeOptions
 const workspaces = useWorkspacesQuery()
 const workspaceList = computed(() => workspaces.data.value ?? [])
@@ -199,8 +213,8 @@ useHotkeys({
           :key="item.name"
           class="wb-row"
           :to="item.to"
-          @mouseenter="prefetchRouteByName(item.name)"
-          @focus="prefetchRouteByName(item.name)"
+          @mouseenter="prefetchNav(item.name)"
+          @focus="prefetchNav(item.name)"
         >
           <component :is="item.icon" class="size-4 shrink-0" />
           {{ item.label }}
@@ -215,16 +229,16 @@ useHotkeys({
             <RouterLink
               class="wb-row"
               :to="workspaceNavigation.dashboard.to"
-              @mouseenter="prefetchRouteByName('dashboard')"
-              @focus="prefetchRouteByName('dashboard')"
+              @mouseenter="prefetchNav('dashboard')"
+              @focus="prefetchNav('dashboard')"
             >
               <component :is="workspaceNavigation.dashboard.icon" class="size-4" /> 仪表盘
             </RouterLink>
             <RouterLink
               class="wb-row"
               :to="workspaceNavigation.planning.to"
-              @mouseenter="prefetchRouteByName('planning')"
-              @focus="prefetchRouteByName('planning')"
+              @mouseenter="prefetchNav('planning')"
+              @focus="prefetchNav('planning')"
             >
               <component :is="workspaceNavigation.planning.icon" class="size-4" /> 规划与复习
             </RouterLink>
@@ -237,7 +251,12 @@ useHotkeys({
             </div>
             <ul v-if="viewsOpen && workspaceId">
               <li v-for="view in savedViews" :key="view.id">
-                <RouterLink class="wb-row pl-5!" :to="{ name: 'saved-view', params: { viewId: view.id } }">
+                <RouterLink
+                  class="wb-row pl-5!"
+                  :to="{ name: 'saved-view', params: { viewId: view.id } }"
+                  @mouseenter="prefetchNav('saved-view')"
+                  @focus="prefetchNav('saved-view')"
+                >
                   <component :is="iconCatalog[parseIcon(view.icon).iconKey]" class="size-4 shrink-0"
                     :style="{ color: iconColorValue(parseIcon(view.icon).colorKey) }" />
                   <span class="truncate">{{ view.name }}</span>
@@ -250,8 +269,8 @@ useHotkeys({
             <RouterLink
               class="wb-row"
               :to="workspaceNavigation.trash.to"
-              @mouseenter="prefetchRouteByName('trash')"
-              @focus="prefetchRouteByName('trash')"
+              @mouseenter="prefetchNav('trash')"
+              @focus="prefetchNav('trash')"
             >
               <component :is="workspaceNavigation.trash.icon" class="size-4" /> {{ workspaceNavigation.trash.label }}
             </RouterLink>

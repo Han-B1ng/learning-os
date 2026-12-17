@@ -1,21 +1,30 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { Check, ChevronDown, ChevronRight, Copy, Download, RefreshCw, Search } from 'lucide-vue-next'
-import { fetchPublicOpenApi, type OpenApiDocument, type OpenApiOperation, type OpenApiSchema } from '@/api/openapi'
+import {
+  fetchPublicOpenApi,
+  getCachedPublicOpenApi,
+  type OpenApiDocument,
+  type OpenApiOperation,
+  type OpenApiSchema,
+} from '@/api/openapi'
 import CodeBlock from './CodeBlock.vue'
 
 const props = withDefaults(
   defineProps<{
     origin: string
     externalQuery?: string
+    selectedEndpointId?: string | null
   }>(),
   {
     externalQuery: '',
+    selectedEndpointId: null,
   },
 )
 
 interface EndpointEntry {
   id: string
+  domId: string
   method: string
   path: string
   tag: string
@@ -26,21 +35,31 @@ interface EndpointEntry {
 
 const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const
 
-const doc = ref<OpenApiDocument | null>(null)
-const loading = ref(true)
+const initialCached = getCachedPublicOpenApi()
+const doc = ref<OpenApiDocument | null>(initialCached)
+const loading = ref(!initialCached)
 const error = ref('')
 const activeTag = ref('ALL')
 const localQuery = ref('')
 const expandedIds = ref<Set<string>>(new Set())
+const codeLangByEndpoint = ref<Record<string, 'curl' | 'fetch'>>({})
 const copiedSpecUrl = ref(false)
 
 const specUrl = computed(() => `${props.origin}/api/v1/openapi.json`)
 
-async function loadSpec() {
+function toDomId(id: string): string {
+  return 'openapi-ep-' + id.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+}
+
+async function loadSpec(force = false) {
+  if (!force && doc.value) {
+    loading.value = false
+    return
+  }
   loading.value = true
   error.value = ''
   try {
-    doc.value = await fetchPublicOpenApi()
+    doc.value = await fetchPublicOpenApi({ force })
   } catch (err) {
     error.value = err instanceof Error ? err.message : '无法加载 OpenAPI 契约文档。'
   } finally {
@@ -49,7 +68,7 @@ async function loadSpec() {
 }
 
 onMounted(() => {
-  void loadSpec()
+  void loadSpec(false)
 })
 
 const endpoints = computed<EndpointEntry[]>(() => {
@@ -61,8 +80,10 @@ const endpoints = computed<EndpointEntry[]>(() => {
       const op = methods?.[method]
       if (!op) continue
       const tag = op.tags?.[0] ?? inferTag(pathKey)
+      const id = `${method.toUpperCase()} ${pathKey}`
       list.push({
-        id: `${method.toUpperCase()} ${pathKey}`,
+        id,
+        domId: toDomId(id),
         method: method.toUpperCase(),
         path: pathKey,
         tag,
@@ -104,6 +125,31 @@ const filteredEndpoints = computed(() =>
   }),
 )
 
+function focusEndpoint(id: string | null | undefined) {
+  if (!id) return
+  activeTag.value = 'ALL'
+  localQuery.value = ''
+  const next = new Set(expandedIds.value)
+  next.add(id)
+  expandedIds.value = next
+  void nextTick(() => {
+    const el = document.getElementById(toDomId(id))
+    if (typeof el?.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  })
+}
+
+watch(
+  () => [props.selectedEndpointId, endpoints.value.length] as const,
+  ([selectedId, count]) => {
+    if (selectedId && count > 0) {
+      focusEndpoint(selectedId)
+    }
+  },
+  { immediate: true },
+)
+
 function toggleExpand(id: string) {
   const next = new Set(expandedIds.value)
   if (next.has(id)) next.delete(id)
@@ -111,19 +157,27 @@ function toggleExpand(id: string) {
   expandedIds.value = next
 }
 
-function resolveSchema(schema?: OpenApiSchema): { name?: string; resolved?: OpenApiSchema } {
+function getCodeLang(id: string): 'curl' | 'fetch' {
+  return codeLangByEndpoint.value[id] ?? 'curl'
+}
+
+function setCodeLang(id: string, lang: 'curl' | 'fetch') {
+  codeLangByEndpoint.value = { ...codeLangByEndpoint.value, [id]: lang }
+}
+
+function resolveSchema(schema?: OpenApiSchema): { name?: string; resolved?: OpenApiSchema; isArray?: boolean } {
   if (!schema) return {}
   if (schema.$ref) {
     const name = schema.$ref.replace(/^#\/components\/schemas\//, '')
     const resolved = doc.value?.components?.schemas?.[name]
-    return { name, resolved }
+    return { name, resolved, isArray: false }
   }
   if (schema.type === 'array' && schema.items?.$ref) {
-    const name = `${schema.items.$ref.replace(/^#\/components\/schemas\//, '')}[]`
-    const resolved = doc.value?.components?.schemas?.[schema.items.$ref.replace(/^#\/components\/schemas\//, '')]
-    return { name, resolved }
+    const refName = schema.items.$ref.replace(/^#\/components\/schemas\//, '')
+    const resolved = doc.value?.components?.schemas?.[refName]
+    return { name: `${refName}[]`, resolved, isArray: true }
   }
-  return { resolved: schema }
+  return { resolved: schema, isArray: schema.type === 'array' }
 }
 
 function formatSchemaType(schema?: OpenApiSchema): string {
@@ -135,10 +189,53 @@ function formatSchemaType(schema?: OpenApiSchema): string {
   return schema.type ?? 'object'
 }
 
+function buildSampleValue(schema?: OpenApiSchema, depth = 0, seen = new Set<string>()): unknown {
+  if (!schema || depth > 3) return null
+  if (schema.$ref) {
+    const refName = schema.$ref.replace(/^#\/components\/schemas\//, '')
+    if (seen.has(refName)) return `<${refName}>`
+    const target = doc.value?.components?.schemas?.[refName]
+    if (!target) return {}
+    const nextSeen = new Set(seen)
+    nextSeen.add(refName)
+    return buildSampleValue(target, depth + 1, nextSeen)
+  }
+  if (schema.enum?.length) return schema.enum[0]
+  if (schema.type === 'boolean') return false
+  if (schema.type === 'integer') return 1
+  if (schema.type === 'number') return 1.0
+  if (schema.type === 'array') {
+    return schema.items ? [buildSampleValue(schema.items, depth + 1, seen)] : []
+  }
+  if (schema.properties) {
+    const obj: Record<string, unknown> = {}
+    for (const [key, prop] of Object.entries(schema.properties).slice(0, 8)) {
+      obj[key] = buildSampleValue(prop, depth + 1, seen)
+    }
+    return obj
+  }
+  if (schema.type === 'object') return {}
+  if (schema.format === 'uuid') return '01950000-0000-7000-8000-000000000000'
+  if (schema.format === 'date-time') return '2026-12-15T08:00:00Z'
+  if (schema.format === 'date') return '2026-12-15'
+  if (schema.format === 'email') return 'learner@example.com'
+  return 'string'
+}
+
 function extractBodySchema(op: OpenApiOperation) {
   const content = op.requestBody?.content
   const json = content?.['application/json'] ?? Object.values(content ?? {})[0]
-  return resolveSchema(json?.schema)
+  return {
+    raw: json?.schema,
+    ...resolveSchema(json?.schema),
+  }
+}
+
+function buildRequestExampleJson(op: OpenApiOperation): string | null {
+  const body = extractBodySchema(op)
+  if (!body.raw) return null
+  const sample = buildSampleValue(body.raw)
+  return JSON.stringify(sample, null, 2)
 }
 
 function extractResponseSchemas(op: OpenApiOperation) {
@@ -152,23 +249,37 @@ function extractResponseSchemas(op: OpenApiOperation) {
       description: def.description ?? '',
       schemaName: schemaInfo.name,
       schema: schemaInfo.resolved,
+      rawSchema: media?.schema,
     }
   })
+}
+
+function buildPrimaryResponseExampleJson(op: OpenApiOperation): string | null {
+  const responses = extractResponseSchemas(op)
+  const preferred =
+    responses.find((r) => r.status.startsWith('2') && r.rawSchema) ??
+    responses.find((r) => Boolean(r.rawSchema))
+  if (!preferred?.rawSchema) return null
+  return JSON.stringify(buildSampleValue(preferred.rawSchema), null, 2)
+}
+
+function isPublicEndpoint(path: string): boolean {
+  return (
+    path === '/api/v1/health' ||
+    path === '/api/v1/openapi.json' ||
+    path === '/api/v1/bootstrap' ||
+    path === '/api/v1/auth/login' ||
+    path === '/api/v1/auth/register'
+  )
 }
 
 function buildCurlForEndpoint(ep: EndpointEntry): string {
   const samplePath = ep.path.replace(/\{([^}]+)\}/g, '<$1>')
   const lines = [`curl -X ${ep.method} "${props.origin}${samplePath}"`]
-  const isPublic =
-    ep.path === '/api/v1/health' ||
-    ep.path === '/api/v1/openapi.json' ||
-    ep.path === '/api/v1/bootstrap' ||
-    ep.path === '/api/v1/auth/login' ||
-    ep.path === '/api/v1/auth/register'
 
   if (ep.path === '/mcp') {
     lines.push('  -H "Authorization: Bearer los_mcp_your_token_here"')
-  } else if (!isPublic) {
+  } else if (!isPublicEndpoint(ep.path)) {
     lines.push('  -H "Authorization: Bearer <accessToken>"')
   }
 
@@ -176,20 +287,44 @@ function buildCurlForEndpoint(ep: EndpointEntry): string {
     lines.push(`  -H "Origin: ${props.origin}"`)
   }
 
-  const body = extractBodySchema(ep.operation)
-  if (body.resolved?.properties) {
+  const reqJson = buildRequestExampleJson(ep.operation)
+  if (reqJson) {
     lines.push('  -H "Content-Type: application/json"')
-    const sampleObj: Record<string, unknown> = {}
-    for (const [key, prop] of Object.entries(body.resolved.properties).slice(0, 6)) {
-      if (prop.type === 'boolean') sampleObj[key] = false
-      else if (prop.type === 'integer' || prop.type === 'number') sampleObj[key] = 1
-      else if (prop.type === 'array') sampleObj[key] = []
-      else sampleObj[key] = prop.format === 'uuid' ? '01950000-0000-7000-8000-000000000000' : `<${key}>`
-    }
-    lines.push(`  -d '${JSON.stringify(sampleObj, null, 2)}'`)
+    lines.push(`  -d '${reqJson}'`)
   }
 
   return lines.join(' \\\n')
+}
+
+function buildFetchForEndpoint(ep: EndpointEntry): string {
+  const samplePath = ep.path.replace(/\{([^}]+)\}/g, '<$1>')
+  const reqJson = buildRequestExampleJson(ep.operation)
+  const headers: Record<string, string> = {}
+  if (ep.path === '/mcp') {
+    headers.Authorization = 'Bearer los_mcp_your_token_here'
+  } else if (!isPublicEndpoint(ep.path)) {
+    headers.Authorization = 'Bearer <accessToken>'
+  }
+  if (reqJson) {
+    headers['Content-Type'] = 'application/json'
+  }
+
+  const lines = [`const res = await fetch("${props.origin}${samplePath}", {`]
+  lines.push(`  method: "${ep.method}",`)
+  lines.push('  credentials: "include",')
+  if (Object.keys(headers).length > 0) {
+    lines.push(`  headers: ${JSON.stringify(headers, null, 4).replace(/\n/g, '\n  ')},`)
+  }
+  if (reqJson) {
+    lines.push(`  body: JSON.stringify(${reqJson.replace(/\n/g, '\n  ')}),`)
+  }
+  lines.push('});')
+  lines.push('if (!res.ok) throw new Error(`HTTP ${res.status}`);')
+  if (ep.method !== 'DELETE') {
+    lines.push('const data = await res.json();')
+    lines.push('console.log(data);')
+  }
+  return lines.join('\n')
 }
 
 async function copySpecUrl() {
@@ -206,7 +341,7 @@ async function copySpecUrl() {
 </script>
 
 <template>
-  <div class="oa-root">
+  <div id="api-explorer" class="oa-root">
     <div class="oa-toolbar">
       <div class="oa-search-wrap">
         <Search class="size-4 text-[var(--text-muted)]" aria-hidden="true" />
@@ -241,7 +376,7 @@ async function copySpecUrl() {
     <div v-if="loading" class="oa-state" role="status">正在加载实时 OpenAPI 3 契约…</div>
     <div v-else-if="error" class="oa-state oa-state-error" role="alert">
       <p>{{ error }}</p>
-      <button type="button" class="oa-btn" @click="loadSpec">
+      <button type="button" class="oa-btn" @click="loadSpec(true)">
         <RefreshCw class="size-3.5" /> 重试加载
       </button>
     </div>
@@ -271,7 +406,13 @@ async function copySpecUrl() {
       <p v-if="filteredEndpoints.length === 0" class="oa-state">未找到匹配的接口，请调整关键字或模块筛选。</p>
 
       <div v-else class="oa-list">
-        <article v-for="ep in filteredEndpoints" :key="ep.id" class="oa-card">
+        <article
+          v-for="ep in filteredEndpoints"
+          :id="ep.domId"
+          :key="ep.id"
+          class="oa-card"
+          :class="{ 'is-highlighted': selectedEndpointId === ep.id }"
+        >
           <button
             type="button"
             class="oa-card-head"
@@ -345,6 +486,13 @@ async function copySpecUrl() {
                   </tbody>
                 </table>
               </div>
+              <div v-if="buildRequestExampleJson(ep.operation)" class="mt-2.5">
+                <CodeBlock
+                  :code="buildRequestExampleJson(ep.operation)!"
+                  language="json"
+                  title="Request JSON 示例"
+                />
+              </div>
             </div>
 
             <div class="oa-block">
@@ -356,11 +504,53 @@ async function copySpecUrl() {
                   <code v-if="res.schemaName" class="ml-auto text-xs">{{ res.schemaName }}</code>
                 </div>
               </div>
+              <div v-if="buildPrimaryResponseExampleJson(ep.operation)" class="mt-2.5">
+                <CodeBlock
+                  :code="buildPrimaryResponseExampleJson(ep.operation)!"
+                  language="json"
+                  title="Response JSON 负载结构"
+                />
+              </div>
             </div>
 
             <div class="oa-block">
-              <h4>cURL 示例</h4>
-              <CodeBlock :code="buildCurlForEndpoint(ep)" language="bash" :title="`${ep.method} ${ep.path}`" />
+              <div class="oa-lang-head">
+                <h4>请求代码示例</h4>
+                <div class="oa-lang-tabs" role="tablist" aria-label="代码示例语言切换">
+                  <button
+                    type="button"
+                    role="tab"
+                    class="oa-lang-tab"
+                    :class="{ 'is-active': getCodeLang(ep.id) === 'curl' }"
+                    :aria-selected="getCodeLang(ep.id) === 'curl'"
+                    @click="setCodeLang(ep.id, 'curl')"
+                  >
+                    cURL
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    class="oa-lang-tab"
+                    :class="{ 'is-active': getCodeLang(ep.id) === 'fetch' }"
+                    :aria-selected="getCodeLang(ep.id) === 'fetch'"
+                    @click="setCodeLang(ep.id, 'fetch')"
+                  >
+                    TypeScript (fetch)
+                  </button>
+                </div>
+              </div>
+              <CodeBlock
+                v-if="getCodeLang(ep.id) === 'curl'"
+                :code="buildCurlForEndpoint(ep)"
+                language="bash"
+                :title="`cURL · ${ep.method} ${ep.path}`"
+              />
+              <CodeBlock
+                v-else
+                :code="buildFetchForEndpoint(ep)"
+                language="typescript"
+                :title="`TypeScript (fetch) · ${ep.method} ${ep.path}`"
+              />
             </div>
           </div>
         </article>
@@ -480,6 +670,12 @@ async function copySpecUrl() {
   border-radius: 10px;
   background: var(--bg-surface);
   overflow: hidden;
+  scroll-margin-top: 4.5rem;
+}
+
+.oa-card.is-highlighted {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
 .oa-card-head {
@@ -542,8 +738,8 @@ async function copySpecUrl() {
 
 .oa-card-body {
   display: grid;
-  gap: 0.9rem;
-  padding: 0.9rem 1rem 1rem;
+  gap: 0.95rem;
+  padding: 0.95rem 1rem 1.05rem;
   border-top: 1px solid var(--border-subtle);
   background: var(--bg-surface-subtle);
 }
@@ -553,6 +749,42 @@ async function copySpecUrl() {
   font-size: 0.78rem;
   font-weight: 620;
   color: var(--text-secondary);
+}
+
+.oa-lang-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
+}
+
+.oa-lang-head h4 {
+  margin-bottom: 0;
+}
+
+.oa-lang-tabs {
+  display: inline-flex;
+  padding: 0.16rem;
+  border-radius: 7px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.oa-lang-tab {
+  padding: 0.22rem 0.55rem;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 560;
+  cursor: pointer;
+}
+
+.oa-lang-tab.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .oa-table-wrap {

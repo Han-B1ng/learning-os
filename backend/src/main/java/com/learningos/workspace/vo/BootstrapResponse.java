@@ -2,7 +2,9 @@ package com.learningos.workspace.vo;
 
 import com.learningos.identity.api.AuthSessionQueryApi;
 import com.learningos.knowledge.vo.KnowledgeTreeNodeResponse;
+import com.learningos.planning.vo.LearningCycleResponse;
 import com.learningos.task.vo.InboxTaskResponse;
+import com.learningos.task.vo.TaskResponse;
 import com.learningos.workflow.vo.WorkflowStatusResponse;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -22,7 +24,9 @@ public record BootstrapResponse(
             List<KnowledgeTreeNodeResponse> tree,
             List<InboxTaskResponse> inbox,
             List<SavedViewResponse> views,
-            List<WorkflowStatusResponse> statuses
+            List<WorkflowStatusResponse> statuses,
+            List<TaskResponse> tasks,
+            List<LearningCycleResponse> cycles
     ) {
     }
 }

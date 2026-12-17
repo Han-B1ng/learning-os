@@ -8,6 +8,7 @@ import com.learningos.common.identity.CurrentUserProvider;
 import com.learningos.common.web.ConflictException;
 import com.learningos.common.web.ResourceNotFoundException;
 import com.learningos.knowledge.api.KnowledgeNodeAccessApi;
+import com.learningos.task.api.TaskQueryApi;
 import com.learningos.task.dto.AddTaskDependencyRequest;
 import com.learningos.task.dto.CreateTaskFromTemplateRequest;
 import com.learningos.task.dto.CreateTaskRequest;
@@ -43,7 +44,7 @@ import java.util.Set;
 import java.util.UUID;
 
 @Service
-public class TaskService {
+public class TaskService implements TaskQueryApi {
 
     private static final Set<String> ALLOWED_PRIORITIES = Set.of("urgent", "high", "medium", "low", "none");
 
@@ -225,6 +226,11 @@ public class TaskService {
                 )
         );
         return getTaskDetail(workspaceId, mainTask.getId());
+    }
+
+    @Override
+    public List<TaskResponse> listDefaultActiveTasks(UUID workspaceId) {
+        return listTasks(workspaceId, null, false, null, null, false, false);
     }
 
     public List<TaskResponse> listTasks(

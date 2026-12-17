@@ -6,6 +6,11 @@ import { getMcpEndpoint } from '@/api/aiConnections'
 import { apiClient, runCoordinatedRefresh, watchUnauthorizedRequests } from '@/api/client'
 import { hydrateBootstrapCache, queryKeys } from '@/api/queries'
 import type { BootstrapResponse } from '@/api/types'
+import {
+  BOOTSTRAP_SNAPSHOT_STORAGE_KEY,
+  clearBootstrapSnapshot,
+  saveBootstrapSnapshot,
+} from './bootstrapSnapshot'
 import { useOwnerSessionStore } from './ownerSession'
 
 const originalAdapter = apiClient.defaults.adapter
@@ -35,8 +40,12 @@ function bootstrapReply(
   }
 }
 
-beforeEach(() => setActivePinia(createPinia()))
+beforeEach(() => {
+  clearBootstrapSnapshot()
+  setActivePinia(createPinia())
+})
 afterEach(() => {
+  clearBootstrapSnapshot()
   apiClient.defaults.adapter = originalAdapter
   vi.unstubAllGlobals()
 })
@@ -384,5 +393,87 @@ describe('owner workbench session', () => {
     expect(ok).toBe(true)
     expect(lockRequest).toHaveBeenCalledWith('learning-os-auth-refresh', expect.any(Function))
     expect(refreshCalls).toBe(1)
+  })
+
+  it('optimistically hydrates 0ms session from localStorage snapshot and clears it immediately on logout or 401 expiry', async () => {
+    const wsId = '01900000-0000-7000-8000-000000000055'
+    const cachedUser = {
+      id: '01900000-0000-7000-8000-000000000010',
+      email: 'cached@learningos.local',
+      displayName: 'Cached User',
+      systemRole: 'user' as const,
+    }
+    const snapshot = bootstrapReply(
+      {
+        authenticated: true,
+        authRequired: true,
+        currentSessionId: '01900000-0000-7000-8000-000000000099',
+        user: cachedUser,
+      },
+      {
+        workspaces: [
+          {
+            id: wsId,
+            name: 'Study Space',
+            icon: null,
+            issuePrefix: 'STD',
+            version: 1,
+            createdAt: '2026-12-15T00:00:00Z',
+            updatedAt: '2026-12-15T00:00:00Z',
+          },
+        ],
+        activeWorkspaceId: wsId,
+        bootstrapData: {
+          tree: [],
+          inbox: [],
+          views: [],
+          statuses: [],
+          tasks: [],
+          cycles: [],
+        },
+      },
+    )
+
+    const storageMap = new Map<string, string>()
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: (k: string) => storageMap.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          storageMap.set(k, v)
+        },
+        removeItem: (k: string) => {
+          storageMap.delete(k)
+        },
+      },
+    })
+
+    saveBootstrapSnapshot(snapshot)
+    expect(storageMap.has(BOOTSTRAP_SNAPSHOT_STORAGE_KEY)).toBe(true)
+
+    setActivePinia(createPinia())
+    const session = useOwnerSessionStore()
+    expect(session.phase).toBe('unlocked')
+    expect(session.user?.email).toBe('cached@learningos.local')
+    expect(session.optimisticHydrated).toBe(true)
+
+    const queryClient = new QueryClient()
+    hydrateBootstrapCache(queryClient, session.bootstrapPayload!)
+    expect(queryClient.getQueryData(queryKeys.tasks(wsId, { includeInbox: false }))).toEqual([])
+    expect(queryClient.getQueryData(['workspaces', wsId, 'planning', 'cycles'])).toEqual([])
+
+    // 401 expiry clears snapshot at 0ms
+    session.expireSession()
+    expect(session.phase).toBe('locked')
+    expect(session.user).toBeNull()
+    expect(storageMap.has(BOOTSTRAP_SNAPSHOT_STORAGE_KEY)).toBe(false)
+
+    // Re-save and verify logout clears snapshot at 0ms
+    saveBootstrapSnapshot(snapshot)
+    setActivePinia(createPinia())
+    const session2 = useOwnerSessionStore()
+    apiClient.defaults.adapter = async (config) => response(config, 204)
+    await session2.logout()
+    expect(session2.phase).toBe('locked')
+    expect(storageMap.has(BOOTSTRAP_SNAPSHOT_STORAGE_KEY)).toBe(false)
   })
 })

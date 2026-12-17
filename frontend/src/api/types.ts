@@ -825,8 +825,10 @@ export interface SessionSnapshot {
 }
 
 export interface WorkspaceBootstrapData {
+  cycles?: LearningCycleResponse[]
   inbox: InboxTaskResponse[]
   statuses: WorkflowStatusResponse[]
+  tasks?: TaskResponse[]
   tree: KnowledgeTreeNodeResponse[]
   views: SavedViewResponse[]
 }
