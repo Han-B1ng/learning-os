@@ -92,14 +92,17 @@ jobs:
           case "$RELEASE_ACTION" in
             deploy)
               if [[ -z "$tag" ]]; then
-                run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml \
-                  --branch main --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
-                [[ "$run" =~ ^[0-9]+$ ]] || { echo 'No successful main image build found.' >&2; exit 1; }
-                revision=$(gh run view "$run" --repo "$GITHUB_REPOSITORY" --json headSha,jobs --jq '
-                  select(([.jobs[] | select(.conclusion == "success") | .name] |
-                    index("Image (backend)")) != null and
-                    ([.jobs[] | select(.conclusion == "success") | .name] |
-                    index("Image (web)")) != null) | .headSha')
+                revision=''
+                while read -r run; do
+                  [[ "$run" =~ ^[0-9]+$ ]] || continue
+                  revision=$(gh run view "$run" --repo "$GITHUB_REPOSITORY" --json headSha,jobs --jq '
+                    select(([.jobs[] | select(.conclusion == "success") | .name] |
+                      index("Image (backend)")) != null and
+                      ([.jobs[] | select(.conclusion == "success") | .name] |
+                      index("Image (web)")) != null) | .headSha' || true)
+                  [[ "$revision" =~ ^[0-9a-f]{40}$ ]] && break
+                done < <(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml \
+                  --branch main --status success --limit 10 --json databaseId --jq '.[].databaseId')
                 [[ "$revision" =~ ^[0-9a-f]{40}$ ]] || { echo 'No successful main image build found.' >&2; exit 1; }
                 tag=sha-${revision:0:7}
               fi

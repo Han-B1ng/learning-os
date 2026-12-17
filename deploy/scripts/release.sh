@@ -82,8 +82,8 @@ has_images() {
 
 pull_images() {
   local tag=$1
-  timeout --kill-after=5s 30s docker pull "${image_base}-backend:$tag" >/dev/null 2>&1 &&
-    timeout --kill-after=5s 30s docker pull "${image_base}-web:$tag" >/dev/null 2>&1
+  timeout --kill-after=5s 180s docker pull "${image_base}-backend:$tag" >/dev/null 2>&1 &&
+    timeout --kill-after=5s 180s docker pull "${image_base}-web:$tag" >/dev/null 2>&1
 }
 
 health() {
