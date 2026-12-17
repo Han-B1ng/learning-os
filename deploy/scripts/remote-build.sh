@@ -398,6 +398,7 @@ New-Item -ItemType Directory -Path \$work | Out-Null
 try {
   \$dockerCfg = Join-Path \$work 'docker'
   New-Item -ItemType Directory -Path \$dockerCfg | Out-Null
+  [System.IO.File]::WriteAllText((Join-Path \$dockerCfg 'config.json'), '{"auths":{"https://index.docker.io/v1/":{},"registry-1.docker.io":{}}}', (New-Object System.Text.UTF8Encoding(\$false)))
   \$env:DOCKER_CONFIG = \$dockerCfg
   if (\$doPush -eq 'true') {
     \$ghcrToken | & docker login ghcr.io -u \$ghcrUser --password-stdin | Out-Null
