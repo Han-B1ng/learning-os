@@ -183,7 +183,13 @@ hostname
 [System.Environment]::OSVersion.VersionString
 
 Write-Output '== Docker Engine =='
-\$osType = (& docker version --format '{{.Server.Os}}').Trim()
+\$osType = ''
+try { \$osType = (& docker version --format '{{.Server.Os}}' 2>\$null).Trim() } catch {}
+if (\$osType -ne 'linux') {
+  Write-Output 'Docker Engine not ready; attempting headless start via docker desktop start...'
+  & docker desktop start --timeout 90 | Out-Host
+  \$osType = (& docker version --format '{{.Server.Os}}').Trim()
+}
 \$serverVer = (& docker version --format '{{.Server.Version}}').Trim()
 Write-Output "Server: \$serverVer (OSType=\$osType)"
 if (\$osType -ne 'linux') {
@@ -360,6 +366,16 @@ build_windows() {
 \$ghcrUser = '${escaped_ghcr_user}'
 
 \$ghcrToken = [Console]::In.ReadLine()
+
+\$osType = ''
+try { \$osType = (& docker version --format '{{.Server.Os}}' 2>\$null).Trim() } catch {}
+if (\$osType -ne 'linux') {
+  & docker desktop start --timeout 90 | Out-Host
+  \$osType = (& docker version --format '{{.Server.Os}}').Trim()
+  if (\$osType -ne 'linux') {
+    throw 'Docker Linux Engine is not ready after docker desktop start.'
+  }
+}
 
 Set-Location -LiteralPath \$repoDir
 & git config core.autocrlf false
