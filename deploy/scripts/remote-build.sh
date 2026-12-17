@@ -122,6 +122,11 @@ ssh_builder() {
     "$builder_host" "$@"
 }
 
+ps_quote() {
+  local s=$1
+  printf '%s' "${s//\'/\'\'}"
+}
+
 run_windows_ps() {
   local script=$1
   local encoded
@@ -168,6 +173,8 @@ EOF
 }
 
 check_windows() {
+  local escaped_repo_dir
+  escaped_repo_dir=$(ps_quote "$builder_repo_dir")
   local ps_script
   ps_script=$(cat <<EOF
 \$ErrorActionPreference = 'Stop'
@@ -218,7 +225,7 @@ foreach (\$d in \$wslInfo) {
   Write-Output ("WSL Distro: {0} -> {1}" -f \$d.DistributionName, \$d.BasePath)
 }
 
-\$repoDir = '${builder_repo_dir//\'/\'\'}'
+\$repoDir = '${escaped_repo_dir}'
 if (-not [string]::IsNullOrWhiteSpace(\$repoDir)) {
   Write-Output '== Repo Directory =='
   if (Test-Path (Join-Path \$repoDir '.git')) {
@@ -337,15 +344,20 @@ build_windows() {
     token=$(resolve_ghcr_auth)
   fi
 
+  local escaped_repo_dir escaped_image_base escaped_ghcr_user
+  escaped_repo_dir=$(ps_quote "$builder_repo_dir")
+  escaped_image_base=$(ps_quote "$image_base")
+  escaped_ghcr_user=$(ps_quote "$ghcr_user")
+
   local ps_script
   ps_script=$(cat <<EOF
 \$ErrorActionPreference = 'Stop'
-\$repoDir = '${builder_repo_dir//\'/\'\'}'
+\$repoDir = '${escaped_repo_dir}'
 \$commitSha = '${commit_sha}'
 \$tag = '${tag}'
-\$imageBase = '${image_base//\'/\'\'}'
+\$imageBase = '${escaped_image_base}'
 \$doPush = '${do_push}'
-\$ghcrUser = '${ghcr_user//\'/\'\'}'
+\$ghcrUser = '${escaped_ghcr_user}'
 
 \$ghcrToken = [Console]::In.ReadLine()
 
