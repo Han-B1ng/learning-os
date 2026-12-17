@@ -1,26 +1,106 @@
+/* Han_B1ng Family Industrial Metal Design System — Tauri Desktop Companion
+ * Dark (Default): Obsidian & Brushed Titanium
+ * Light (@media prefers-color-scheme: light): Warm Stone & Anodized Aluminum
+ */
 :root {
-  --bg-canvas: #0b0d10;
-  --bg-surface: #12151c;
-  --bg-surface-elevated: #171b24;
-  --bg-input: #0e1117;
+  color-scheme: dark light;
+
+  --bg-canvas: #0b0c0e;
+  --bg-surface: #121316;
+  --bg-surface-elevated: #17191e;
+  --bg-surface-hover: rgba(255, 255, 255, 0.06);
+  --bg-input: #0e0f12;
+  --bg-spotlight: rgba(18, 19, 22, 0.96);
+
   --border-subtle: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.16);
-  --text-primary: #f3f4f6;
-  --text-secondary: #9ca3af;
-  --text-muted: #6b7280;
-  --accent: #5e6ad2;
-  --accent-hover: #6c78e0;
-  --accent-soft: rgba(94, 106, 210, 0.18);
+  --rim-light: rgba(255, 255, 255, 0.14);
+  --shadow-elevated: rgba(0, 0, 0, 0.62);
+  --halo: rgba(255, 255, 255, 0.05);
+
+  --text-primary: #f0f0f2;
+  --text-secondary: #a3a5ad;
+  --text-muted: #757780;
+
+  /* Titanium Inverted Primary Action */
+  --button-bg: #e8e8eb;
+  --button-hover: #ffffff;
+  --button-text: #191a1d;
+  --accent: #e8e8eb;
+  --accent-soft: rgba(232, 232, 235, 0.12);
+
+  --metal-surface: linear-gradient(155deg, #26282e, #14151a 78%);
+  --metal-gradient: linear-gradient(
+    135deg,
+    #fafafa 3%,
+    #b2b4bc 28%,
+    #f0f0f2 40%,
+    #6f727d 54%,
+    #d3d5db 70%,
+    #fafafa 83%,
+    #858995
+  );
+
   --emerald: #34d399;
   --emerald-soft: rgba(52, 211, 153, 0.14);
   --amber: #fbbf24;
   --amber-soft: rgba(251, 191, 36, 0.14);
   --rose: #f87171;
   --rose-soft: rgba(248, 113, 113, 0.14);
-  --sky: #60a5fa;
-  --sky-soft: rgba(96, 165, 250, 0.14);
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", sans-serif;
-  --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sky: #93c5fd;
+  --sky-soft: rgba(147, 197, 253, 0.14);
+
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg-canvas: #f3f2ef;
+    --bg-surface: #faf9f7;
+    --bg-surface-elevated: #ffffff;
+    --bg-surface-hover: rgba(22, 23, 27, 0.055);
+    --bg-input: #edece8;
+    --bg-spotlight: rgba(250, 249, 247, 0.96);
+
+    --border-subtle: rgba(22, 23, 27, 0.09);
+    --border-strong: rgba(22, 23, 27, 0.18);
+    --rim-light: rgba(255, 255, 255, 0.85);
+    --shadow-elevated: rgba(38, 41, 53, 0.18);
+    --halo: rgba(255, 255, 255, 0.85);
+
+    --text-primary: #232429;
+    --text-secondary: #52555c;
+    --text-muted: #6e717a;
+
+    /* Titanium Inverted Primary Action (Light: Deep Charcoal + Warm White) */
+    --button-bg: #24262b;
+    --button-hover: #111215;
+    --button-text: #fafafa;
+    --accent: #24262b;
+    --accent-soft: rgba(36, 38, 43, 0.09);
+
+    --metal-surface: linear-gradient(155deg, #f2f3f5, #dcdde2 78%);
+    --metal-gradient: linear-gradient(
+      135deg,
+      #ffffff 3%,
+      #6b6e7b 28%,
+      #d7d9e0 40%,
+      #4b4f5c 54%,
+      #a4a7b5 70%,
+      #fdfdfd 83%,
+      #747783
+    );
+
+    --emerald: #059669;
+    --emerald-soft: rgba(5, 150, 105, 0.11);
+    --amber: #b45309;
+    --amber-soft: rgba(180, 83, 9, 0.11);
+    --rose: #dc2626;
+    --rose-soft: rgba(220, 38, 38, 0.11);
+    --sky: #2563eb;
+    --sky-soft: rgba(37, 99, 235, 0.11);
+  }
 }
 
 * {
@@ -63,8 +143,8 @@ select {
   justify-content: center;
   padding: 48px 24px 32px;
   background:
-    radial-gradient(circle at 20% 0%, rgba(94, 106, 210, 0.16), transparent 42%),
-    radial-gradient(circle at 85% 100%, rgba(52, 211, 153, 0.08), transparent 40%),
+    radial-gradient(ellipse at 24% 0%, var(--halo), transparent 52%),
+    radial-gradient(ellipse at 82% 100%, var(--halo), transparent 46%),
     var(--bg-canvas);
 }
 
@@ -72,9 +152,9 @@ select {
   width: 100%;
   max-width: 680px;
   background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: 14px;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  box-shadow: inset 0 1px 0 var(--rim-light), 0 24px 64px var(--shadow-elevated);
   overflow: hidden;
 }
 
@@ -85,7 +165,7 @@ select {
   gap: 16px;
   padding: 20px 24px;
   border-bottom: 1px solid var(--border-subtle);
-  background: rgba(255, 255, 255, 0.015);
+  background: var(--bg-surface-elevated);
 }
 
 .brand {
@@ -95,16 +175,19 @@ select {
 }
 
 .brand-mark {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  background: linear-gradient(135deg, #273059, #151926);
-  border: 1px solid rgba(129, 140, 248, 0.35);
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--metal-surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: inset 0 1px 0 var(--rim-light);
   display: grid;
   place-items: center;
-  color: #a5b4fc;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.04em;
 }
 
 .brand-title {
@@ -129,8 +212,9 @@ select {
   font-size: 12px;
   font-weight: 500;
   border: 1px solid var(--border-subtle);
-  background: var(--bg-surface-elevated);
+  background: var(--bg-surface);
   color: var(--text-secondary);
+  box-shadow: inset 0 1px 0 var(--rim-light);
 }
 
 .status-pill .dot {
@@ -192,7 +276,7 @@ select {
   width: 100%;
   padding: 9px 12px;
   border-radius: 8px;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-strong);
   background: var(--bg-input);
   color: var(--text-primary);
   outline: none;
@@ -217,13 +301,15 @@ select {
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface-elevated);
   color: var(--text-secondary);
-  font-size: 12px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .chip-btn:hover {
   border-color: var(--border-strong);
+  background: var(--bg-surface-hover);
   color: var(--text-primary);
 }
 
@@ -242,7 +328,7 @@ select {
 .auth-banner {
   padding: 13px 14px;
   border-radius: 10px;
-  border: 1px solid rgba(251, 191, 36, 0.3);
+  border: 1px solid rgba(251, 191, 36, 0.32);
   background: var(--amber-soft);
   display: flex;
   flex-direction: column;
@@ -250,7 +336,7 @@ select {
 }
 
 .auth-banner.unlocked {
-  border-color: rgba(52, 211, 153, 0.28);
+  border-color: rgba(52, 211, 153, 0.3);
   background: var(--emerald-soft);
 }
 
@@ -267,7 +353,7 @@ select {
   padding: 10px 12px;
   border-radius: 8px;
   border: 1px solid var(--border-subtle);
-  background: rgba(255, 255, 255, 0.015);
+  background: var(--bg-surface-elevated);
   font-size: 13px;
   color: var(--text-secondary);
 }
@@ -277,7 +363,7 @@ select {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding-top: 6px;
+  padding-top: 12px;
   border-top: 1px solid var(--border-subtle);
 }
 
@@ -288,18 +374,23 @@ select {
   gap: 7px;
   padding: 8px 14px;
   border-radius: 8px;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-strong);
   background: var(--bg-surface-elevated);
   color: var(--text-primary);
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.15s ease;
+  box-shadow: inset 0 1px 0 var(--rim-light);
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
 }
 
 .btn:hover:not(:disabled) {
   border-color: var(--border-strong);
-  background: #1d222e;
+  background: var(--bg-surface-hover);
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .btn:disabled {
@@ -308,14 +399,16 @@ select {
 }
 
 .btn-primary {
-  border-color: rgba(129, 140, 248, 0.45);
-  background: var(--accent);
-  color: #ffffff;
+  border-color: transparent;
+  background: var(--button-bg);
+  color: var(--button-text);
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 var(--rim-light);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--accent-hover);
-  border-color: rgba(165, 180, 252, 0.6);
+  background: var(--button-hover);
+  color: var(--button-text);
 }
 
 .feedback-line {
@@ -338,7 +431,8 @@ select {
   padding: 2px 6px;
   border-radius: 5px;
   border: 1px solid var(--border-strong);
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--bg-surface-elevated);
+  box-shadow: inset 0 1px 0 var(--rim-light);
   color: var(--text-secondary);
 }
 
@@ -352,10 +446,11 @@ select {
 .qc-card {
   width: 100%;
   min-height: 216px;
-  background: rgba(18, 21, 28, 0.96);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 14px;
-  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
+  background: var(--bg-spotlight);
+  border: 1px solid var(--border-strong);
+  border-radius: 15px;
+  box-shadow: inset 0 1px 0 var(--rim-light), 0 22px 54px var(--shadow-elevated);
+  backdrop-filter: blur(18px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -370,14 +465,17 @@ select {
 }
 
 .qc-badge {
-  font-size: 11px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  padding: 3px 7px;
+  padding: 3px 8px;
   border-radius: 6px;
+  border: 1px solid var(--border-strong);
   background: var(--accent-soft);
-  color: #a5b4fc;
+  color: var(--text-primary);
+  box-shadow: inset 0 1px 0 var(--rim-light);
   flex-shrink: 0;
 }
 
@@ -409,13 +507,18 @@ select {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 8px;
+  padding: 3px 9px;
   border-radius: 999px;
   font-size: 11.5px;
   font-weight: 500;
   border: 1px solid var(--border-subtle);
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--bg-surface-elevated);
   color: var(--text-secondary);
+}
+
+.pill code {
+  font-family: var(--font-mono);
+  font-size: 11px;
 }
 
 .pill.priority-urgent {
@@ -431,13 +534,13 @@ select {
 }
 
 .pill.priority-medium {
-  border-color: rgba(96, 165, 250, 0.45);
+  border-color: rgba(147, 197, 253, 0.45);
   background: var(--sky-soft);
   color: var(--sky);
 }
 
 .pill.priority-low {
-  border-color: rgba(156, 163, 175, 0.35);
+  border-color: var(--border-strong);
   color: var(--text-secondary);
 }
 
@@ -462,7 +565,7 @@ select {
   margin-top: auto;
   padding: 10px 18px;
   border-top: 1px solid var(--border-subtle);
-  background: rgba(255, 255, 255, 0.015);
+  background: var(--bg-surface-elevated);
   display: flex;
   align-items: center;
   justify-content: space-between;

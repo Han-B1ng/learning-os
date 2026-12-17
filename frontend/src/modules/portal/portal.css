@@ -1,22 +1,22 @@
-/* Han_B1ng Family Industrial Metal Design System (Scoped to Public Portal / Auth / Docs) */
+/* Han_B1ng Family Industrial Metal Design System (Aligned with Global Design Tokens in main.css) */
 .portal-shell,
 .portal-shell[data-portal-theme='dark'] {
   color-scheme: dark;
-  --p-bg: #0b0c0e;
-  --p-surface: #121316;
-  --p-surface-elevated: #17191e;
-  --p-card-top: #26282e;
-  --p-card-bottom: #14151a;
+  --p-bg: var(--bg-app-dark, #0b0c0e);
+  --p-surface: var(--bg-surface-dark, #121316);
+  --p-surface-elevated: var(--bg-surface-elevated-dark, #17191e);
+  --p-card-top: var(--card-top-dark, #26282e);
+  --p-card-bottom: var(--card-bottom-dark, #14151a);
 
-  --p-text: #f0f0f2;
+  --p-text: var(--text-primary-dark, #f0f0f2);
   --p-muted: #96979e;
   --p-faint: #64666e;
 
-  --p-line: #ffffff14;
-  --p-line-strong: #ffffff28;
+  --p-line: var(--border-subtle-dark, #ffffff14);
+  --p-line-strong: var(--border-strong-dark, #ffffff28);
   --p-glass: #ffffff04;
   --p-glass-hover: #ffffff09;
-  --p-rim-light: #ffffff24;
+  --p-rim-light: var(--rim-light-dark, #ffffff24);
   --p-shadow: #00000080;
   --p-halo: #ffffff0a;
 
@@ -24,41 +24,32 @@
   --p-button-text: #191a1d;
   --p-button-hover: #ffffff;
 
-  --p-metal: linear-gradient(
-    135deg,
-    #fafafa 3%,
-    #b2b4bc 28%,
-    #f0f0f2 40%,
-    #6f727d 54%,
-    #d3d5db 70%,
-    #fafafa 83%,
-    #858995
-  );
+  --p-metal: var(--metal-gradient-dark);
 
-  --p-status-ok: #34d399;
-  --p-status-warn: #fbbf24;
-  --p-status-info: #93c5fd;
-  --p-status-purple: #c4b5fd;
+  --p-status-ok: var(--status-green-dark, #34d399);
+  --p-status-warn: var(--status-yellow-dark, #fbbf24);
+  --p-status-info: var(--status-blue-dark, #93c5fd);
+  --p-status-purple: var(--status-purple-dark, #c4b5fd);
   --p-status-danger: #f87171;
 }
 
 .portal-shell[data-portal-theme='light'] {
   color-scheme: light;
-  --p-bg: #f3f2ef;
-  --p-surface: #faf9f7;
-  --p-surface-elevated: #ffffff;
-  --p-card-top: #f2f3f5;
-  --p-card-bottom: #dcdde2;
+  --p-bg: var(--bg-app-light, #f3f2ef);
+  --p-surface: var(--bg-surface-light, #faf9f7);
+  --p-surface-elevated: var(--bg-surface-elevated-light, #ffffff);
+  --p-card-top: var(--card-top-light, #f2f3f5);
+  --p-card-bottom: var(--card-bottom-light, #dcdde2);
 
-  --p-text: #232429;
+  --p-text: var(--text-primary-light, #232429);
   --p-muted: #666970;
   --p-faint: #747780;
 
-  --p-line: #16171b15;
-  --p-line-strong: #16171b2b;
+  --p-line: var(--border-subtle-light, #16171b15);
+  --p-line-strong: var(--border-strong-light, #16171b2b);
   --p-glass: #ffffff44;
   --p-glass-hover: #ffffffaa;
-  --p-rim-light: #ffffffcc;
+  --p-rim-light: var(--rim-light-light, #ffffffcc);
   --p-shadow: #26293526;
   --p-halo: #ffffff;
 
@@ -66,21 +57,12 @@
   --p-button-text: #fafafa;
   --p-button-hover: #111215;
 
-  --p-metal: linear-gradient(
-    135deg,
-    #ffffff 3%,
-    #6b6e7b 28%,
-    #d7d9e0 40%,
-    #4b4f5c 54%,
-    #a4a7b5 70%,
-    #fdfdfd 83%,
-    #747783
-  );
+  --p-metal: var(--metal-gradient-light);
 
-  --p-status-ok: #059669;
-  --p-status-warn: #b45309;
-  --p-status-info: #2563eb;
-  --p-status-purple: #6d28d9;
+  --p-status-ok: var(--status-green-light, #059669);
+  --p-status-warn: var(--status-yellow-light, #b45309);
+  --p-status-info: var(--status-blue-light, #2563eb);
+  --p-status-purple: var(--status-purple-light, #6d28d9);
   --p-status-danger: #dc2626;
 }
 
@@ -92,7 +74,7 @@
   --p-topbar-height: 92px;
   --p-topbar-compact: 68px;
   --p-topbar-gutter: max(48px, calc((100% - 1180px) / 2));
-  --p-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --p-mono: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace);
 
   position: relative;
   isolation: isolate;

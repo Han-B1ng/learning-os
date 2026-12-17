@@ -93,9 +93,9 @@ onBeforeUnmount(() => trackPosition(false))
   overflow: auto;
   overscroll-behavior: contain;
   color: var(--text-primary);
-  background: var(--bg-surface);
+  background: var(--bg-surface-elevated);
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
-  box-shadow: 0 8px 24px #0003;
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 var(--rim-light), 0 16px 40px var(--shadow-elevated);
 }
 </style>

@@ -4,53 +4,96 @@
 :root {
   color-scheme: light dark;
 
-  /* Raw Light Tokens (Linear / Apple HIG Calm High-Density) */
-  --bg-app-light: #f5f6f8;
-  --bg-sidebar-light: #eff0f3;
-  --bg-surface-light: #ffffff;
-  --bg-surface-subtle-light: #f0f1f4;
-  --bg-surface-hover-light: #e9ebef;
-  --bg-surface-active-light: #e2e5eb;
-  --border-subtle-light: #d9dce3;
-  --border-strong-light: #b9bec8;
-  --text-primary-light: #20232a;
-  --text-secondary-light: #444a56;
-  --text-muted-light: #626975;
-  --accent-light: #4854b4;
-  --accent-button: #5e6ad2;
-  --accent-soft-light: #e2e5eb;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Raw Dark Tokens */
-  --bg-app-dark: #101012;
-  --bg-sidebar-dark: #0c0c0e;
-  --bg-surface-dark: #16171b;
-  --bg-surface-subtle-dark: #191b20;
-  --bg-surface-hover-dark: #25272d;
-  --bg-surface-active-dark: #202227;
-  --border-subtle-dark: #24262c;
-  --border-strong-dark: #353944;
-  --text-primary-dark: #f4f5f6;
-  --text-secondary-dark: #a7abb4;
-  --text-muted-dark: #8b909b;
-  --accent-dark: #a9b0ff;
-  --accent-soft-dark: #25272d;
+  /* Raw Light Tokens — Han_B1ng Family Warm Stone & Anodized Aluminum */
+  --bg-app-light: #f3f2ef;
+  --bg-sidebar-light: #eae9e4;
+  --bg-surface-light: #faf9f7;
+  --bg-surface-elevated-light: #ffffff;
+  --bg-surface-subtle-light: #edece8;
+  --bg-surface-hover-light: rgba(22, 23, 27, 0.05);
+  --bg-surface-active-light: rgba(22, 23, 27, 0.085);
+  --border-subtle-light: rgba(22, 23, 27, 0.09);
+  --border-strong-light: rgba(22, 23, 27, 0.18);
+  --text-primary-light: #232429;
+  --text-secondary-light: #52555c;
+  --text-muted-light: #6e717a;
+  --rim-light-light: rgba(255, 255, 255, 0.85);
+  --card-top-light: #f2f3f5;
+  --card-bottom-light: #dcdde2;
+  --shadow-elevated-light: rgba(38, 41, 53, 0.16);
+  --metal-gradient-light: linear-gradient(
+    135deg,
+    #ffffff 3%,
+    #6b6e7b 28%,
+    #d7d9e0 40%,
+    #4b4f5c 54%,
+    #a4a7b5 70%,
+    #fdfdfd 83%,
+    #747783
+  );
 
-  /* Semantic Graph / Status Tokens (5 states) */
+  /* Default Accent: Family Titanium Inverted (Light: Deep Charcoal + Warm White) */
+  --accent-light: #24262b;
+  --accent-button-light: #24262b;
+  --accent-button-hover-light: #111215;
+  --accent-button-text-light: #fafafa;
+  --accent-soft-light: rgba(36, 38, 43, 0.1);
+
+  /* Raw Dark Tokens — Han_B1ng Family Obsidian & Brushed Titanium */
+  --bg-app-dark: #0b0c0e;
+  --bg-sidebar-dark: #0e0f12;
+  --bg-surface-dark: #121316;
+  --bg-surface-elevated-dark: #17191e;
+  --bg-surface-subtle-dark: #16181d;
+  --bg-surface-hover-dark: rgba(255, 255, 255, 0.055);
+  --bg-surface-active-dark: rgba(255, 255, 255, 0.09);
+  --border-subtle-dark: rgba(255, 255, 255, 0.08);
+  --border-strong-dark: rgba(255, 255, 255, 0.16);
+  --text-primary-dark: #f0f0f2;
+  --text-secondary-dark: #a3a5ad;
+  --text-muted-dark: #757780;
+  --rim-light-dark: rgba(255, 255, 255, 0.14);
+  --card-top-dark: #26282e;
+  --card-bottom-dark: #14151a;
+  --shadow-elevated-dark: rgba(0, 0, 0, 0.56);
+  --metal-gradient-dark: linear-gradient(
+    135deg,
+    #fafafa 3%,
+    #b2b4bc 28%,
+    #f0f0f2 40%,
+    #6f727d 54%,
+    #d3d5db 70%,
+    #fafafa 83%,
+    #858995
+  );
+
+  /* Default Accent: Family Titanium Inverted (Dark: Mist Silver + Deep Obsidian) */
+  --accent-dark: #e8e8eb;
+  --accent-button-dark: #e8e8eb;
+  --accent-button-hover-dark: #ffffff;
+  --accent-button-text-dark: #191a1d;
+  --accent-soft-dark: rgba(232, 232, 235, 0.11);
+
+  /* Semantic Graph / Status Tokens (5 industrial instrument lights) */
   --status-blue-light: #2563eb;
-  --status-blue-dark: #85aef9;
-  --status-yellow-light: #d97706;
-  --status-yellow-dark: #edc780;
-  --status-green-light: #16a34a;
-  --status-green-dark: #80cba9;
-  --status-purple-light: #7c3aed;
-  --status-purple-dark: #c3acf8;
-  --status-gray-light: #64748b;
-  --status-gray-dark: #a4abba;
+  --status-blue-dark: #93c5fd;
+  --status-yellow-light: #b45309;
+  --status-yellow-dark: #fbbf24;
+  --status-green-light: #059669;
+  --status-green-dark: #34d399;
+  --status-purple-light: #6d28d9;
+  --status-purple-dark: #c4b5fd;
+  --status-gray-light: #666970;
+  --status-gray-dark: #8b8d96;
 
   /* Fallback defaults (light) */
   --bg-app: var(--bg-app-light);
   --bg-sidebar: var(--bg-sidebar-light);
   --bg-surface: var(--bg-surface-light);
+  --bg-surface-elevated: var(--bg-surface-elevated-light);
+  --bg-elevated: var(--bg-surface-elevated);
   --bg-surface-subtle: var(--bg-surface-subtle-light);
   --bg-surface-hover: var(--bg-surface-hover-light);
   --bg-surface-active: var(--bg-surface-active-light);
@@ -59,7 +102,16 @@
   --text-primary: var(--text-primary-light);
   --text-secondary: var(--text-secondary-light);
   --text-muted: var(--text-muted-light);
+  --rim-light: var(--rim-light-light);
+  --card-top: var(--card-top-light);
+  --card-bottom: var(--card-bottom-light);
+  --surface-material: linear-gradient(155deg, var(--card-top), var(--card-bottom) 78%);
+  --metal-gradient: var(--metal-gradient-light);
+  --shadow-elevated: var(--shadow-elevated-light);
   --accent: var(--accent-light);
+  --accent-button: var(--accent-button-light);
+  --accent-button-hover: var(--accent-button-hover-light);
+  --accent-button-text: var(--accent-button-text-light);
   --accent-soft: var(--accent-soft-light);
 
   --status-blue: var(--status-blue-light);
@@ -68,13 +120,14 @@
   --status-purple: var(--status-purple-light);
   --status-gray: var(--status-gray-light);
 
-  --scrollbar-thumb: #c5cbd8;
+  --scrollbar-thumb: #c8c6bf;
   --scrollbar-track: transparent;
 
   @media (prefers-color-scheme: dark) {
     --bg-app: var(--bg-app-dark);
     --bg-sidebar: var(--bg-sidebar-dark);
     --bg-surface: var(--bg-surface-dark);
+    --bg-surface-elevated: var(--bg-surface-elevated-dark);
     --bg-surface-subtle: var(--bg-surface-subtle-dark);
     --bg-surface-hover: var(--bg-surface-hover-dark);
     --bg-surface-active: var(--bg-surface-active-dark);
@@ -83,7 +136,15 @@
     --text-primary: var(--text-primary-dark);
     --text-secondary: var(--text-secondary-dark);
     --text-muted: var(--text-muted-dark);
+    --rim-light: var(--rim-light-dark);
+    --card-top: var(--card-top-dark);
+    --card-bottom: var(--card-bottom-dark);
+    --metal-gradient: var(--metal-gradient-dark);
+    --shadow-elevated: var(--shadow-elevated-dark);
     --accent: var(--accent-dark);
+    --accent-button: var(--accent-button-dark);
+    --accent-button-hover: var(--accent-button-hover-dark);
+    --accent-button-text: var(--accent-button-text-dark);
     --accent-soft: var(--accent-soft-dark);
 
     --status-blue: var(--status-blue-dark);
@@ -92,13 +153,14 @@
     --status-purple: var(--status-purple-dark);
     --status-gray: var(--status-gray-dark);
 
-    --scrollbar-thumb: #343b4d;
+    --scrollbar-thumb: #32343c;
   }
 
   @supports (color: light-dark(white, black)) {
     --bg-app: light-dark(var(--bg-app-light), var(--bg-app-dark));
     --bg-sidebar: light-dark(var(--bg-sidebar-light), var(--bg-sidebar-dark));
     --bg-surface: light-dark(var(--bg-surface-light), var(--bg-surface-dark));
+    --bg-surface-elevated: light-dark(var(--bg-surface-elevated-light), var(--bg-surface-elevated-dark));
     --bg-surface-subtle: light-dark(var(--bg-surface-subtle-light), var(--bg-surface-subtle-dark));
     --bg-surface-hover: light-dark(var(--bg-surface-hover-light), var(--bg-surface-hover-dark));
     --bg-surface-active: light-dark(var(--bg-surface-active-light), var(--bg-surface-active-dark));
@@ -107,8 +169,15 @@
     --text-primary: light-dark(var(--text-primary-light), var(--text-primary-dark));
     --text-secondary: light-dark(var(--text-secondary-light), var(--text-secondary-dark));
     --text-muted: light-dark(var(--text-muted-light), var(--text-muted-dark));
+    --rim-light: light-dark(var(--rim-light-light), var(--rim-light-dark));
+    --card-top: light-dark(var(--card-top-light), var(--card-top-dark));
+    --card-bottom: light-dark(var(--card-bottom-light), var(--card-bottom-dark));
+    --shadow-elevated: light-dark(var(--shadow-elevated-light), var(--shadow-elevated-dark));
     --accent: light-dark(var(--accent-light), var(--accent-dark));
-    --accent-soft: color-mix(in srgb, var(--accent) 13%, var(--bg-surface));
+    --accent-button: light-dark(var(--accent-button-light), var(--accent-button-dark));
+    --accent-button-hover: light-dark(var(--accent-button-hover-light), var(--accent-button-hover-dark));
+    --accent-button-text: light-dark(var(--accent-button-text-light), var(--accent-button-text-dark));
+    --accent-soft: color-mix(in srgb, var(--accent) 12%, var(--bg-surface));
 
     --status-blue: light-dark(var(--status-blue-light), var(--status-blue-dark));
     --status-yellow: light-dark(var(--status-yellow-light), var(--status-yellow-dark));
@@ -116,26 +185,83 @@
     --status-purple: light-dark(var(--status-purple-light), var(--status-purple-dark));
     --status-gray: light-dark(var(--status-gray-light), var(--status-gray-dark));
 
-    --scrollbar-thumb: light-dark(#c5cbd8, #343b4d);
+    --scrollbar-thumb: light-dark(#c8c6bf, #32343c);
   }
 
   &:has(> head > meta[name="color-scheme"][content="dark"]) {
     color-scheme: dark;
+    --metal-gradient: var(--metal-gradient-dark);
   }
 
   &:has(> head > meta[name="color-scheme"][content="light"]) {
     color-scheme: light;
+    --metal-gradient: var(--metal-gradient-light);
   }
 
   accent-color: var(--accent);
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
-:root[data-accent="amber"] { --accent-light: #81510c; --accent-dark: #efbf72; --accent-button: #8b5b18; }
-:root[data-accent="emerald"] { --accent-light: #076b4c; --accent-dark: #73d4ab; --accent-button: #237659; }
-:root[data-accent="sky"] { --accent-light: #145f8a; --accent-dark: #88ccf8; --accent-button: #246b96; }
-:root[data-accent="rose"] { --accent-light: #a43152; --accent-dark: #f3a5ba; --accent-button: #a63e60; }
-:root[data-accent="graphite"] { --accent-light: #515c70; --accent-dark: #a1aabd; --accent-button: #595f6c; }
+:root[data-accent="amber"] {
+  --accent-light: #8a560f;
+  --accent-dark: #f0c06c;
+  --accent-button-light: #945d14;
+  --accent-button-dark: #a66c1a;
+  --accent-button-hover-light: #7c4d0f;
+  --accent-button-hover-dark: #bc7b22;
+  --accent-button-text-light: #ffffff;
+  --accent-button-text-dark: #ffffff;
+}
+:root[data-accent="emerald"] {
+  --accent-light: #056b4d;
+  --accent-dark: #58d3a4;
+  --accent-button-light: #167556;
+  --accent-button-dark: #1d8260;
+  --accent-button-hover-light: #105e44;
+  --accent-button-hover-dark: #259670;
+  --accent-button-text-light: #ffffff;
+  --accent-button-text-dark: #ffffff;
+}
+:root[data-accent="sky"] {
+  --accent-light: #185c87;
+  --accent-dark: #7ec4f4;
+  --accent-button-light: #206a99;
+  --accent-button-dark: #2877a8;
+  --accent-button-hover-light: #18567d;
+  --accent-button-hover-dark: #3389bf;
+  --accent-button-text-light: #ffffff;
+  --accent-button-text-dark: #ffffff;
+}
+:root[data-accent="rose"] {
+  --accent-light: #9e3353;
+  --accent-dark: #ee9cb3;
+  --accent-button-light: #a33b5c;
+  --accent-button-dark: #b04667;
+  --accent-button-hover-light: #872e4a;
+  --accent-button-hover-dark: #c45477;
+  --accent-button-text-light: #ffffff;
+  --accent-button-text-dark: #ffffff;
+}
+:root[data-accent="indigo"] {
+  --accent-light: #4854b4;
+  --accent-dark: #a9b0ff;
+  --accent-button-light: #5662c7;
+  --accent-button-dark: #5e6ad2;
+  --accent-button-hover-light: #4651ad;
+  --accent-button-hover-dark: #6c77df;
+  --accent-button-text-light: #ffffff;
+  --accent-button-text-dark: #ffffff;
+}
+:root[data-accent="graphite"] {
+  --accent-light: #4c5059;
+  --accent-dark: #a3a5ad;
+  --accent-button-light: #4f525b;
+  --accent-button-dark: #5b5e68;
+  --accent-button-hover-light: #3d4047;
+  --accent-button-hover-dark: #6b6e79;
+  --accent-button-text-light: #ffffff;
+  --accent-button-text-dark: #ffffff;
+}
 
 html,
 body,
@@ -160,12 +286,12 @@ body,
   font-variant-numeric: tabular-nums;
 }
 
-/* Native <dialog> modal baseline per modern-web-guidance */
+/* Native <dialog> modal baseline with industrial metal rim light */
 dialog.app-modal {
   padding: 0;
   border: 1px solid var(--border-strong);
-  border-radius: 12px;
-  background-color: var(--bg-surface-subtle);
+  border-radius: 14px;
+  background-color: var(--bg-surface-elevated);
   color: var(--text-primary);
   max-width: min(500px, calc(100vw - 2rem));
   max-height: calc(100dvh - 2rem);
@@ -174,7 +300,7 @@ dialog.app-modal {
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   margin: auto;
-  box-shadow: 0 20px 50px rgb(0 0 0 / 0.28);
+  box-shadow: inset 0 1px 0 var(--rim-light), 0 22px 54px var(--shadow-elevated);
 }
 
 dialog.app-modal.app-modal--sm {
@@ -201,8 +327,8 @@ dialog.app-modal:modal {
 }
 
 dialog.app-modal::backdrop {
-  background-color: rgb(9 11 16 / 0.52);
-  backdrop-filter: blur(2px);
+  background-color: rgb(8 9 12 / 0.56);
+  backdrop-filter: blur(4px);
   overflow: hidden;
   overscroll-behavior: contain;
 }

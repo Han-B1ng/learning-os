@@ -251,7 +251,7 @@ function graphData(fade: boolean): GraphData {
     nodeDimming.set(node.id, alpha)
     const label = labelOpacity(node, emphasized || (hoverId.value !== null && neighbors.value.nodes.has(node.id) && node.depth > 1))
     const glow = isHover || isSelected || isFocus || isMatch
-    const stroke = isBottleneck || isIsland || glow ? (dark ? '#eef1fc' : '#25283c') : palette.stroke
+    const stroke = isBottleneck || isIsland || glow ? (dark ? '#f0f0f2' : '#232429') : palette.stroke
     return {
       id: node.id,
       style: {
@@ -265,7 +265,7 @@ function graphData(fade: boolean): GraphData {
         label: label > 0.01 && alpha > 0.20,
         labelText: node.label.length > 32 ? `${node.label.slice(0, 30)}…` : node.label,
         labelPlacement: 'bottom' as const, labelOffsetY: 3, labelBackground: false,
-        labelFill: dark ? '#e9edf7' : '#262c42', labelOpacity: label * alpha,
+        labelFill: dark ? '#e8e8eb' : '#232429', labelOpacity: label * alpha,
         labelFontSize: node.depth <= 1 ? 13 : 11,
         labelFontFamily: 'system-ui, sans-serif', labelFontWeight: node.depth <= 1 || glow ? 600 : 400,
       },
@@ -279,7 +279,7 @@ function graphData(fade: boolean): GraphData {
     return {
       id: edge.id, source: edge.source, target: edge.target,
       style: {
-        stroke: dark ? (cross ? '#9ca9d6' : '#b0b8d1') : (cross ? '#4d5b89' : '#525b70'),
+        stroke: dark ? (cross ? '#a3a5ad' : '#6c6f78') : (cross ? '#52555c' : '#858891'),
         strokeOpacity: (cross ? 0.56 : 0.42) * emphasis + (isLit ? 0.33 * emphasis : 0),
         lineWidth: settings.value.edgeWidth * (0.8 + (isLit ? 0.85 * emphasis : 0)),
         lineDash: cross ? [4, 5] : undefined,
@@ -784,17 +784,23 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  --graph-dot: #67738b24;
-  background: radial-gradient(ellipse at 23% 42%, #edf0fa, transparent 68%), var(--bg-app);
+  --graph-dot: rgba(22, 23, 27, 0.12);
+  background: radial-gradient(ellipse at 50% 42%, rgba(255, 255, 255, 0.72), transparent 68%), var(--bg-app);
 }
 .graph-space[data-theme="dark"] {
-  --graph-dot: #9da8d126;
-  background: radial-gradient(ellipse at 28% 32%, #202338 0, transparent 67%),
-    radial-gradient(ellipse at 76% 87%, #211c30 0, transparent 58%), #10121b;
+  --graph-dot: rgba(240, 240, 242, 0.11);
+  background: radial-gradient(ellipse at 50% 44%, rgba(255, 255, 255, 0.035), transparent 64%), var(--bg-app);
 }
-.graph-host { position: absolute; inset: 0; touch-action: none; background: radial-gradient(circle, var(--graph-dot) .7px, transparent 1.15px) 0 0 / 22px 22px; }
+.graph-host { position: absolute; inset: 0; touch-action: none; background: radial-gradient(circle, var(--graph-dot) .75px, transparent 1.15px) 0 0 / 22px 22px; }
 .graph-host:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.glass { background: color-mix(in srgb, var(--bg-surface) 88%, transparent); border: 1px solid var(--border-subtle); border-radius: 12px; color: var(--text-primary); backdrop-filter: blur(14px); box-shadow: 0 6px 20px #0002; }
+.glass {
+  background: color-mix(in srgb, var(--bg-surface-elevated) 88%, transparent);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  color: var(--text-primary);
+  backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 0 var(--rim-light), 0 12px 32px var(--shadow-elevated);
+}
 .top-tools { position: absolute; top: 12px; right: 12px; z-index: 3; display: flex; gap: 6px; align-items: flex-start; }
 .graph-button { display: inline-flex; align-items: center; gap: 6px; justify-content: center; min-height: 30px; padding: 0 8px; font-size: 12px; color: var(--text-secondary); cursor: pointer; }
 .graph-button:hover { background: var(--bg-surface-hover); color: var(--text-primary); }

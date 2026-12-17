@@ -175,12 +175,20 @@ onMounted(() => {
         >
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
-              <code class="font-mono text-sm font-semibold text-[var(--text-primary)]">{{ invite.code }}</code>
+              <code class="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] px-2 py-0.5 font-mono text-xs font-semibold tracking-wider text-[var(--text-primary)]">{{ invite.code }}</code>
               <span
-                class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium"
-                :class="invite.status === 'active'
-                  ? 'bg-emerald-500/15 text-emerald-400'
-                  : 'bg-[var(--bg-surface-active)] text-[var(--text-secondary)]'"
+                class="inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium"
+                :style="invite.status === 'active'
+                  ? {
+                    borderColor: 'color-mix(in srgb, var(--status-green) 32%, transparent)',
+                    background: 'color-mix(in srgb, var(--status-green) 14%, transparent)',
+                    color: 'var(--status-green)',
+                  }
+                  : {
+                    borderColor: 'var(--border-subtle)',
+                    background: 'var(--bg-surface-active)',
+                    color: 'var(--text-secondary)',
+                  }"
               >
                 {{ inviteStatusLabel(invite.status) }}
               </span>
@@ -236,15 +244,23 @@ onMounted(() => {
               <span class="los-muted text-xs">{{ u.email }}</span>
               <span
                 v-if="u.systemRole === 'admin'"
-                class="inline-flex items-center rounded bg-[var(--accent)]/15 px-1.5 py-0.5 text-[11px] font-medium text-[var(--accent)]"
+                class="inline-flex items-center rounded border border-[var(--border-strong)] bg-[var(--bg-surface-active)] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-[var(--text-primary)]"
               >
                 Admin
               </span>
               <span
-                class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium"
-                :class="u.status === 'active'
-                  ? 'bg-emerald-500/15 text-emerald-400'
-                  : 'bg-rose-500/15 text-rose-400'"
+                class="inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium"
+                :style="u.status === 'active'
+                  ? {
+                    borderColor: 'color-mix(in srgb, var(--status-green) 32%, transparent)',
+                    background: 'color-mix(in srgb, var(--status-green) 14%, transparent)',
+                    color: 'var(--status-green)',
+                  }
+                  : {
+                    borderColor: 'color-mix(in srgb, var(--wb-error) 32%, transparent)',
+                    background: 'color-mix(in srgb, var(--wb-error) 14%, transparent)',
+                    color: 'var(--wb-error)',
+                  }"
               >
                 {{ u.status === 'active' ? '正常' : '已停用' }}
               </span>
