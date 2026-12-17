@@ -396,10 +396,10 @@ New-Item -ItemType Directory -Path \$work | Out-Null
 \$env:DOCKER_BUILDKIT = '1'
 
 try {
+  \$dockerCfg = Join-Path \$work 'docker'
+  New-Item -ItemType Directory -Path \$dockerCfg | Out-Null
+  \$env:DOCKER_CONFIG = \$dockerCfg
   if (\$doPush -eq 'true') {
-    \$dockerCfg = Join-Path \$work 'docker'
-    New-Item -ItemType Directory -Path \$dockerCfg | Out-Null
-    \$env:DOCKER_CONFIG = \$dockerCfg
     \$ghcrToken | & docker login ghcr.io -u \$ghcrUser --password-stdin | Out-Null
     if (\$LASTEXITCODE -ne 0) {
       throw 'GHCR docker login failed.'
