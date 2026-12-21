@@ -41,7 +41,7 @@ public class ActivityService {
             UUID entityId
     ) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceRead(workspaceId, user.id());
 
         int limit = limitParam == null ? DEFAULT_LIMIT : Math.max(1, Math.min(MAX_LIMIT, limitParam));
         Instant cursorCreatedAt = null;

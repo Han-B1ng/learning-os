@@ -18,6 +18,27 @@ public class ReviewRecordEntity {
 
     private UUID workspaceId;
 
+    private UUID reviewerUserId;
+
+    @TableField(exist = false)
+    private String reviewerDisplayName;
+
+    public String getReviewerDisplayName() {
+        return reviewerDisplayName;
+    }
+
+    public void setReviewerDisplayName(String reviewerDisplayName) {
+        this.reviewerDisplayName = reviewerDisplayName;
+    }
+
+    public UUID getReviewerUserId() {
+        return reviewerUserId;
+    }
+
+    public void setReviewerUserId(UUID reviewerUserId) {
+        this.reviewerUserId = reviewerUserId;
+    }
+
     private UUID nodeId;
 
     private UUID taskId;

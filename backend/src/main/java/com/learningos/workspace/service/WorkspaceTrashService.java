@@ -31,7 +31,7 @@ public class WorkspaceTrashService {
 
     public WorkspaceTrashResponse getWorkspaceTrash(UUID workspaceId) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceRead(workspaceId, user.id());
 
         List<TrashedNodeItem> nodes = workspaceTrashMapper.findTrashedNodes(workspaceId).stream()
                 .map(row -> new TrashedNodeItem(

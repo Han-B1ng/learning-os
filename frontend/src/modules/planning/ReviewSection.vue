@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useWorkspaceRole } from '@/composables/useWorkspaceRole'
 import { computed, nextTick, ref } from 'vue'
 import { BookOpenCheck, CalendarClock, ChevronDown, Plus, Trash2 } from 'lucide-vue-next'
 import { normalizeApiError } from '@/api/client'
@@ -16,6 +17,7 @@ const props = defineProps<{
 }>()
 
 const store = useWorkbenchStore()
+const { readonly: readOnly } = useWorkspaceRole(() => props.workspaceId)
 const expanded = ref(!props.compact)
 const composerOpen = ref(false)
 const noteInput = ref<HTMLTextAreaElement | null>(null)
@@ -137,7 +139,7 @@ function outcomeBadgeClass(val: ReviewOutcome): string {
       <button
         type="button"
         class="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] px-2 py-1 text-[12px] text-[var(--text-primary)] hover:border-[var(--accent)]"
-        @click="openComposer"
+        v-if="!readOnly" @click="openComposer"
       >
         <Plus class="size-3.5" />
         记一次复习
@@ -147,7 +149,7 @@ function outcomeBadgeClass(val: ReviewOutcome): string {
     <div v-if="expanded" class="mt-2.5 space-y-2">
       <p v-if="reviewsQuery.isLoading.value" class="text-[12px] text-[var(--text-muted)]">正在加载复习记录…</p>
       <p v-else-if="!reviews.length" class="text-[12px] text-[var(--text-muted)]">
-        暂无复习记录。可点击「记一次复习」沉淀费曼复述要点。
+        暂无复习记录。
       </p>
       <ul v-else class="space-y-2">
         <li
@@ -165,6 +167,7 @@ function outcomeBadgeClass(val: ReviewOutcome): string {
               </span>
               <span class="font-mono text-[11px] text-[var(--text-muted)]">
                 {{ dateFormatter.format(new Date(item.reviewedAt)) }}
+                <span v-if="item.reviewerDisplayName"> · {{ item.reviewerDisplayName }}</span>
               </span>
               <span
                 v-if="item.nextReviewDate"
@@ -175,7 +178,7 @@ function outcomeBadgeClass(val: ReviewOutcome): string {
             </div>
             <button
               type="button"
-              aria-label="删除复习记录"
+              v-if="!readOnly" aria-label="删除复习记录"
               class="rounded p-1 text-[var(--text-muted)] opacity-0 transition-opacity hover:text-rose-500 group-hover:opacity-100 focus:opacity-100"
               @click="pendingDelete = item"
             >

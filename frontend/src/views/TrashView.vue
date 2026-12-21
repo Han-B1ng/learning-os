@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useWorkspaceRole } from '@/composables/useWorkspaceRole'
 import ChoiceMenu from '@/components/ChoiceMenu.vue'
 import { computed, ref } from 'vue'
 import { Layers, ListTodo, RotateCcw, Trash2 } from 'lucide-vue-next'
@@ -12,6 +13,7 @@ import { flattenKnowledgeTree } from '@/modules/tree/treeUtils'
 import { useWorkbenchStore } from '@/stores/workbench'
 
 const store = useWorkbenchStore()
+const { readonly: readOnly, canAdminister } = useWorkspaceRole()
 const workspaceId = computed(() => store.activeWorkspaceId)
 const trashQuery = useTrashQuery(workspaceId)
 const treeQuery = useKnowledgeTreeQuery(workspaceId)
@@ -193,12 +195,12 @@ async function submitPermanentDelete() {
           </span>
 
           <div class="flex shrink-0 items-center gap-2">
-            <button type="button" class="wb-button wb-outlined" :disabled="trashBusy" @click="openRestoreModal(entry)">
+            <button type="button" class="wb-button wb-outlined" :disabled="trashBusy || readOnly" @click="openRestoreModal(entry)">
               <RotateCcw class="size-3.5" /> 恢复
             </button>
             <button
               type="button"
-              class="wb-button wb-error"
+              v-if="canAdminister" class="wb-button wb-error"
               :disabled="trashBusy"
               @click="deleteModalEntry = entry; deleteError = ''"
             >

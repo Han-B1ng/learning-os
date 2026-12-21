@@ -20,7 +20,7 @@ import KnowledgeTreeItem, { type TreeAction } from './KnowledgeTreeItem.vue'
 import { collectDescendantIds, favoriteTreeOptions, flattenKnowledgeTree } from './treeUtils'
 import { treeColorLabels, treeIconColor } from './treeColors'
 
-const props = defineProps<{ workspaceId: UUID }>()
+const props = defineProps<{ workspaceId: UUID; readOnly?: boolean }>()
 
 const router = useRouter()
 const store = useWorkbenchStore()
@@ -69,7 +69,7 @@ const actionTitles = {
 const modalTitle = computed(() => mode.value ? actionTitles[mode.value] : '')
 
 async function favorite(node: KnowledgeTreeNodeResponse) {
-  if (busy.value) return
+  if (busy.value || props.readOnly) return
   try {
     await update.mutateAsync({
       workspaceId: props.workspaceId,
@@ -82,7 +82,7 @@ async function favorite(node: KnowledgeTreeNodeResponse) {
 }
 
 async function handleUnarchive(node: KnowledgeTreeNodeResponse) {
-  if (busy.value) return
+  if (busy.value || props.readOnly) return
   try {
     await unarchive.mutateAsync({ workspaceId: props.workspaceId, args: [node.id, { version: node.version }] })
     store.pushToast(`已取消归档「${node.name}」`, 'success')
@@ -92,7 +92,7 @@ async function handleUnarchive(node: KnowledgeTreeNodeResponse) {
 }
 
 function choose(action: TreeAction, node: KnowledgeTreeNodeResponse | null = null) {
-  if (busy.value) return
+  if (busy.value || props.readOnly) return
   if (action === 'favorite' && node) {
     void favorite(node)
     return
@@ -113,7 +113,7 @@ function choose(action: TreeAction, node: KnowledgeTreeNodeResponse | null = nul
 async function submit() {
   const workspaceId = props.workspaceId
   const node = target.value
-  if (!mode.value || busy.value) return
+  if (!mode.value || busy.value || props.readOnly) return
   if (targetId.value && !node) {
     error.value = '该板块已不可用，请关闭后重试。'
     return
@@ -178,7 +178,7 @@ defineExpose({ openCreate: () => choose('create') })
             role="img" :aria-label="treeColorLabels[colors.get(node.id) ?? 'gray']" />
           <span class="truncate">{{ node.name }}</span>
         </RouterLink>
-        <button type="button" class="wb-icon tree-extra" :aria-label="`取消收藏${node.name}`" :disabled="busy" @click="favorite(node)">
+        <button type="button" class="wb-icon tree-extra" :v-if="!readOnly" :aria-label="`取消收藏${node.name}`" :disabled="busy" @click="favorite(node)">
           <Star class="size-3.5 fill-current" />
         </button>
       </li>
@@ -201,7 +201,7 @@ defineExpose({ openCreate: () => choose('create') })
         >
           <Archive class="size-3.5" />
         </button>
-        <button type="button" class="wb-icon" aria-label="新建顶层知识板块" :disabled="busy" @click="choose('create')"><Plus class="size-4" /></button>
+        <button type="button" class="wb-icon" v-if="!readOnly" aria-label="新建顶层知识板块" :disabled="busy" @click="choose('create')"><Plus class="size-4" /></button>
       </div>
     </div>
     <template v-if="treeOpen">
@@ -217,6 +217,7 @@ defineExpose({ openCreate: () => choose('create') })
           :depth="0"
           :colors="colors"
           :workspace-id="workspaceId"
+          :read-only="readOnly"
           @action="choose"
         />
         <li v-if="!rows.length" class="wb-nav-hint">暂无知识板块</li>

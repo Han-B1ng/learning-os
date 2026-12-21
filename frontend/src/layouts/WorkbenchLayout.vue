@@ -42,6 +42,7 @@ const theme = themeOptions
 const workspaces = useWorkspacesQuery()
 const workspaceList = computed(() => workspaces.data.value ?? [])
 const activeWorkspace = computed(() => workspaceList.value.find((space) => space.id === store.activeWorkspaceId) ?? null)
+const readOnly = computed(() => activeWorkspace.value?.myRole === 'viewer')
 const workspaceId = computed(() => activeWorkspace.value?.id ?? null)
 const { mcpSyncVisible } = useWorkspaceRealtime(workspaceId, {
   enabled: computed(() => ownerSession.phase === 'unlocked'),
@@ -155,7 +156,7 @@ function switchWorkspace(id: string) {
 }
 
 function openCapture() {
-  if (!workspaceId.value) return false
+  if (readOnly.value || !workspaceId.value) return false
   captureNodeId.value = route.name === 'node' && flatNodes.value.some((row) => row.id === route.params.nodeId)
     ? String(route.params.nodeId)
     : undefined
@@ -164,7 +165,7 @@ function openCapture() {
 }
 
 const commands = computed(() => [
-  ...(workspaceId.value ? [
+  ...(workspaceId.value && !readOnly.value ? [
     { id: 'create-task', label: '新建任务', hint: 'C', run: openCapture },
     { id: 'create-view', label: '新建自定义视图', run: () => { viewsOpen.value = true; createViewOpen.value = true } },
     { id: 'create-node', label: '新建知识板块', run: () => treePanel.value?.openCreate() },
@@ -202,7 +203,7 @@ useHotkeys({
         <button class="wb-icon" type="button" aria-label="搜索命令" aria-keyshortcuts="Meta+K Control+K" title="搜索命令（⌘K / Ctrl+K）" @click="overlay = 'commands'">
           <Search class="size-4" />
         </button>
-        <button class="wb-icon wb-outlined" type="button" aria-label="快速新建" aria-keyshortcuts="C" title="快速新建（C）" :disabled="!workspaceId" @click="openCapture">
+        <button class="wb-icon wb-outlined" type="button" aria-label="快速新建" aria-keyshortcuts="C" title="快速新建（C）" :disabled="!workspaceId || readOnly" @click="openCapture">
           <SquarePen class="size-4" />
         </button>
       </div>
@@ -246,7 +247,7 @@ useHotkeys({
               <button class="wb-row min-w-0 flex-1" type="button" :aria-expanded="viewsOpen" @click="viewsOpen = !viewsOpen">
                 <Layers class="size-4" /> 视图 <ChevronDown class="size-3.5" :class="{ '-rotate-90': !viewsOpen }" />
               </button>
-              <button type="button" class="wb-icon" aria-label="新建自定义视图" :disabled="!workspaceId"
+              <button type="button" class="wb-icon" aria-label="新建自定义视图" :disabled="!workspaceId || readOnly"
                 @click="viewsOpen = true; createViewOpen = true"><Plus class="size-4" /></button>
             </div>
             <ul v-if="viewsOpen && workspaceId">
@@ -277,7 +278,7 @@ useHotkeys({
           </template>
         </section>
 
-        <KnowledgeTreePanel v-if="workspaceId" :key="workspaceId" ref="treePanel" :workspace-id="workspaceId" />
+        <KnowledgeTreePanel v-if="workspaceId" :key="workspaceId" ref="treePanel" :workspace-id="workspaceId" :read-only="readOnly" />
       </nav>
 
       <SidebarAccountFooter />
@@ -290,6 +291,7 @@ useHotkeys({
 
     <div class="wb-main">
       <header class="wb-topbar">
+        <span v-if="readOnly" class="wb-badge shrink-0">只读成员（Viewer）</span>
         <button type="button" class="wb-icon" :aria-label="store.sidebarCollapsed ? '展开侧栏' : '收起侧栏'" aria-keyshortcuts="[" @click="store.toggleSidebar()">
           <PanelLeft class="size-4" />
         </button>
@@ -338,7 +340,7 @@ useHotkeys({
         </span>
         <div v-if="store.sidebarCollapsed" class="los-small-shell-actions flex shrink-0 items-center">
           <button class="wb-icon" type="button" aria-label="搜索命令" @click="overlay = 'commands'"><Search class="size-4" /></button>
-          <button class="wb-icon" type="button" aria-label="快速新建" :disabled="!workspaceId" @click="openCapture"><SquarePen class="size-4" /></button>
+          <button class="wb-icon" type="button" aria-label="快速新建" :disabled="!workspaceId || readOnly" @click="openCapture"><SquarePen class="size-4" /></button>
         </div>
       </header>
 
@@ -359,7 +361,7 @@ useHotkeys({
       </main>
     </div>
 
-    <CreateSavedView v-if="workspaceId" :key="workspaceId" v-model="createViewOpen" :workspace-id="workspaceId" :nodes="flatNodes" />
+    <CreateSavedView v-if="workspaceId && !readOnly" :key="workspaceId" v-model="createViewOpen" :workspace-id="workspaceId" :nodes="flatNodes" />
     <CommandPalette :open="overlay === 'commands'" :commands="commands" @close="overlay = null" />
     <QuickCapture v-if="workspaceId" :key="workspaceId" :open="overlay === 'capture'" :workspace-id="workspaceId" :nodes="flatNodes" :initial-node-id="captureNodeId" @close="overlay = null" />
   </div>

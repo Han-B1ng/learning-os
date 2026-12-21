@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useWorkspaceRole } from '@/composables/useWorkspaceRole'
 import QuickTaskForm from '@/modules/nodes/QuickTaskForm.vue'
 import ChoiceMenu from '@/components/ChoiceMenu.vue'
 import { computed, reactive, ref } from 'vue'
@@ -31,14 +32,21 @@ import {
   type TaskGroupBy,
 } from '@/modules/tasks/taskGrouping'
 import { flattenKnowledgeTree } from '@/modules/tree/treeUtils'
+import { useOwnerSessionStore } from '@/stores/ownerSession'
 import { useWorkbenchStore } from '@/stores/workbench'
 
 const router = useRouter()
 const store = useWorkbenchStore()
+const { readonly: readOnly } = useWorkspaceRole()
 
 const workspaceId = computed(() => store.activeWorkspaceId ?? '')
 
-const tasksQuery = useTasksQuery(workspaceId, { includeInbox: false })
+const session = useOwnerSessionStore()
+const assignedToMe = ref(false)
+const tasksQuery = useTasksQuery(workspaceId, () => ({
+  includeInbox: false,
+  assigneeUserId: assignedToMe.value ? session.user?.id : undefined,
+}))
 const statusesQuery = useAllWorkflowStatusesQuery(workspaceId)
 const treeQuery = useKnowledgeTreeQuery(workspaceId)
 const graphQuery = useWorkspaceGraphQuery(workspaceId)
@@ -58,7 +66,7 @@ const filtersOpen = ref(false)
 const quickCreateOpen = ref(false)
 const collapsedGroups = ref<Record<string, boolean>>({})
 
-const filteredTasks = computed(() => filterTasks(tasksQuery.data.value ?? [], filters))
+const filteredTasks = computed(() => filterTasks((tasksQuery.data.value ?? []).filter(task => !assignedToMe.value || task.assigneeUserId === session.user?.id), filters))
 const groupedTasks = computed(() =>
   groupTasks(filteredTasks.value, groupBy.value, statuses.value, nodeColorMap.value, nodeNameMap.value),
 )
@@ -77,7 +85,7 @@ const selectedTask = computed(
 )
 
 useTaskHotkeys((action) => {
-  if (!selectedTask.value) return false
+  if (readOnly.value || !selectedTask.value) return false
   quickAction.value = action
   return true
 })
@@ -98,6 +106,7 @@ function handleSelectTask(task: TaskResponse) {
 }
 
 async function handleToggleDone(task: TaskResponse) {
+  if (readOnly.value) return
   const current = statusMap.value.get(task.statusId)
   const doneSt = statuses.value.find((s) => s.category === 'done')
   const todoSt = statuses.value.find((s) => s.category === 'todo') ?? statuses.value.find((s) => s.category === 'backlog')
@@ -148,6 +157,12 @@ async function submitSaveView() {
     <div class="node-workspace-main">
       <!-- Compact Toolbar (Zero table headers) -->
       <div class="view-toolbar">
+        <div class="flex gap-1" aria-label="负责人筛选">
+          <button type="button" class="wb-button rounded-full!" :class="{ 'wb-outlined': !assignedToMe }"
+            :aria-pressed="!assignedToMe" @click="assignedToMe = false">全部任务</button>
+          <button type="button" class="wb-button rounded-full!" :class="{ 'wb-outlined': assignedToMe }"
+            :aria-pressed="assignedToMe" :disabled="!session.user" @click="assignedToMe = true">指派给我</button>
+        </div>
         <span class="font-mono text-xs tabular-nums text-[var(--text-muted)]">
           {{ filteredTasks.length }} 项任务
         </span>
@@ -169,15 +184,15 @@ async function submitSaveView() {
             <ChoiceMenu v-model="groupBy" label="分组方式" :options="[{value:'status',label:'按状态分组'},{value:'node',label:'按板块分组'},{value:'priority',label:'按优先级分组'}]"  />
           </div>
 
-          <button type="button" class="wb-button wb-outlined" :aria-expanded="quickCreateOpen" @click="quickCreateOpen = !quickCreateOpen">＋ 新建任务</button>
-          <button type="button" class="wb-button" @click="openSaveViewModal">
+          <button v-if="!readOnly" type="button" class="wb-button wb-outlined" :aria-expanded="quickCreateOpen" @click="quickCreateOpen = !quickCreateOpen">＋ 新建任务</button>
+          <button v-if="!readOnly && !assignedToMe" type="button" class="wb-button" @click="openSaveViewModal">
             <Star class="size-3.5" /> 保存为视图
           </button>
         </div>
       </div>
 
       <!-- Filter Strip -->
-      <QuickTaskForm v-if="quickCreateOpen" :key="workspaceId" :workspace-id="workspaceId" :nodes="flatNodes"
+      <QuickTaskForm v-if="quickCreateOpen && !readOnly" :key="workspaceId" :workspace-id="workspaceId" :nodes="flatNodes"
         @cancel="quickCreateOpen = false" @created="(id) => { quickCreateOpen = false; drawerTaskId = id }" />
       <div v-if="filtersOpen" class="filter-strip">
         <ChoiceMenu v-model="filters.statusId" label="按状态筛选" :options="[{value:'',label:'全部状态'},...statuses.map((st) => ({value:st.id,label:st.name}))]"  />
@@ -246,6 +261,7 @@ async function submitSaveView() {
                 :node-color-key="task.nodeId ? nodeColorMap.get(task.nodeId) : undefined"
                 :node-label="task.nodeId ? nodeNameMap.get(task.nodeId) : null"
                 @select="handleSelectTask"
+                :read-only="readOnly"
                 @toggle-done="handleToggleDone"
                 @open-node="(id) => router.push({ name: 'node', params: { nodeId: id } })"
               />

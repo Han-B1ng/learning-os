@@ -4,6 +4,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+import java.util.UUID;
+
 @Schema(description = "Request payload for updating a workspace")
 public record UpdateWorkspaceRequest(
         @Schema(description = "Updated workspace name (optional; if provided, must not be blank)", example = "Systems & CS")
@@ -16,6 +18,6 @@ public record UpdateWorkspaceRequest(
 
         @Schema(description = "Expected optimistic lock version", example = "0")
         @NotNull(message = "version is required")
-        Long version
+        Long version, UUID teamId, UUID groupId, Boolean clearGroup
 ) {
 }

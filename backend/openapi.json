@@ -109,6 +109,22 @@
         "required" : [ "blockerTaskId" ],
         "type" : "object"
       },
+      "AddTeamMemberRequest" : {
+        "properties" : {
+          "email" : {
+            "maxLength" : 320,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "role" : {
+            "minLength" : 1,
+            "pattern" : "admin|member|viewer",
+            "type" : "string"
+          }
+        },
+        "required" : [ "email", "role" ],
+        "type" : "object"
+      },
       "AdminUserView" : {
         "properties" : {
           "createdAt" : {
@@ -701,6 +717,10 @@
       "CreateTaskRequest" : {
         "description" : "Request payload for creating an assigned task, subtask, or Inbox task",
         "properties" : {
+          "assigneeUserId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
           "description" : {
             "description" : "Optional Markdown description",
             "type" : "string"
@@ -798,9 +818,57 @@
         "required" : [ "name" ],
         "type" : "object"
       },
+      "CreateTeamRequest" : {
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "icon" : {
+            "maxLength" : 64,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "name" : {
+            "maxLength" : 120,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "slug" : {
+            "maxLength" : 64,
+            "minLength" : 0,
+            "pattern" : "[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*",
+            "type" : "string"
+          }
+        },
+        "required" : [ "name" ],
+        "type" : "object"
+      },
+      "CreateWorkspaceGroupRequest" : {
+        "properties" : {
+          "name" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "sort" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "teamId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "name" ],
+        "type" : "object"
+      },
       "CreateWorkspaceRequest" : {
         "description" : "Request payload for creating a workspace",
         "properties" : {
+          "groupId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
           "icon" : {
             "description" : "Optional workspace icon identifier",
             "example" : "book",
@@ -820,6 +888,10 @@
             "example" : "Computer Science",
             "maxLength" : 120,
             "minLength" : 0,
+            "type" : "string"
+          },
+          "teamId" : {
+            "format" : "uuid",
             "type" : "string"
           }
         },
@@ -1854,6 +1926,13 @@
             "format" : "date-time",
             "type" : "string"
           },
+          "reviewerDisplayName" : {
+            "type" : "string"
+          },
+          "reviewerUserId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
           "taskId" : {
             "format" : "uuid",
             "type" : "string"
@@ -2009,6 +2088,13 @@
             "format" : "date-time",
             "type" : "string"
           },
+          "assigneeDisplayName" : {
+            "type" : "string"
+          },
+          "assigneeUserId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
           "blockedBy" : {
             "items" : {
               "$ref" : "#/components/schemas/TaskBriefResponse"
@@ -2132,6 +2218,13 @@
         "properties" : {
           "archivedAt" : {
             "format" : "date-time",
+            "type" : "string"
+          },
+          "assigneeDisplayName" : {
+            "type" : "string"
+          },
+          "assigneeUserId" : {
+            "format" : "uuid",
             "type" : "string"
           },
           "createdAt" : {
@@ -2266,6 +2359,38 @@
           }
         },
         "required" : [ "version" ],
+        "type" : "object"
+      },
+      "TeamResponse" : {
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "icon" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "memberCount" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "myRole" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "workspaceCount" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
         "type" : "object"
       },
       "TrashedNodeItem" : {
@@ -2490,6 +2615,13 @@
       "UpdateTaskRequest" : {
         "description" : "Request payload for updating task metadata, dates, priority, snooze, or status with optimistic locking",
         "properties" : {
+          "assigneeUserId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "clearAssignee" : {
+            "type" : "boolean"
+          },
           "clearSnooze" : {
             "description" : "Set true to explicitly clear snoozedUntil",
             "type" : "boolean"
@@ -2544,6 +2676,35 @@
         "required" : [ "version" ],
         "type" : "object"
       },
+      "UpdateTeamMemberRequest" : {
+        "properties" : {
+          "role" : {
+            "minLength" : 1,
+            "pattern" : "owner|admin|member|viewer",
+            "type" : "string"
+          }
+        },
+        "required" : [ "role" ],
+        "type" : "object"
+      },
+      "UpdateTeamRequest" : {
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "icon" : {
+            "maxLength" : 64,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "name" : {
+            "maxLength" : 120,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "UpdateUserStatusRequest" : {
         "properties" : {
           "status" : {
@@ -2578,9 +2739,30 @@
         },
         "type" : "object"
       },
+      "UpdateWorkspaceGroupRequest" : {
+        "properties" : {
+          "name" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "sort" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "UpdateWorkspaceRequest" : {
         "description" : "Request payload for updating a workspace",
         "properties" : {
+          "clearGroup" : {
+            "type" : "boolean"
+          },
+          "groupId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
           "icon" : {
             "description" : "Updated workspace icon (optional)",
             "example" : "cpu",
@@ -2593,6 +2775,10 @@
             "example" : "Systems & CS",
             "maxLength" : 120,
             "minLength" : 0,
+            "type" : "string"
+          },
+          "teamId" : {
+            "format" : "uuid",
             "type" : "string"
           },
           "version" : {
@@ -2829,11 +3015,64 @@
         },
         "type" : "object"
       },
+      "WorkspaceGroupResponse" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "ownerUserId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "sort" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "teamId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "WorkspaceMemberResponse" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "displayName" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "userId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "WorkspaceResponse" : {
         "description" : "Workspace representation",
         "properties" : {
           "createdAt" : {
             "format" : "date-time",
+            "type" : "string"
+          },
+          "groupId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "groupName" : {
             "type" : "string"
           },
           "icon" : {
@@ -2846,7 +3085,17 @@
           "issuePrefix" : {
             "type" : "string"
           },
+          "myRole" : {
+            "type" : "string"
+          },
           "name" : {
+            "type" : "string"
+          },
+          "teamId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "teamName" : {
             "type" : "string"
           },
           "updatedAt" : {
@@ -3407,6 +3656,328 @@
         "tags" : [ "System" ]
       }
     },
+    "/api/v1/teams" : {
+      "get" : {
+        "operationId" : "listTeams",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/TeamResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "team-controller" ]
+      },
+      "post" : {
+        "operationId" : "createTeam",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateTeamRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TeamResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "team-controller" ]
+      }
+    },
+    "/api/v1/teams/{teamId}" : {
+      "patch" : {
+        "operationId" : "updateTeam",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "teamId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateTeamRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TeamResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "team-controller" ]
+      }
+    },
+    "/api/v1/teams/{teamId}/members" : {
+      "get" : {
+        "operationId" : "listTeamMembers",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "teamId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/WorkspaceMemberResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "team-controller" ]
+      },
+      "post" : {
+        "operationId" : "addMember",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "teamId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AddTeamMemberRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WorkspaceMemberResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "team-controller" ]
+      }
+    },
+    "/api/v1/teams/{teamId}/members/{memberUserId}" : {
+      "delete" : {
+        "operationId" : "removeMember",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "teamId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "memberUserId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "team-controller" ]
+      },
+      "patch" : {
+        "operationId" : "updateMember",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "teamId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "memberUserId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateTeamMemberRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WorkspaceMemberResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "team-controller" ]
+      }
+    },
+    "/api/v1/workspace-groups" : {
+      "get" : {
+        "operationId" : "listWorkspaceGroups",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/WorkspaceGroupResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "workspace-group-controller" ]
+      },
+      "post" : {
+        "operationId" : "createWorkspaceGroup",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateWorkspaceGroupRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WorkspaceGroupResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "workspace-group-controller" ]
+      }
+    },
+    "/api/v1/workspace-groups/{groupId}" : {
+      "delete" : {
+        "operationId" : "removeWorkspaceGroup",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "groupId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "workspace-group-controller" ]
+      },
+      "patch" : {
+        "operationId" : "updateWorkspaceGroup",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "groupId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateWorkspaceGroupRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WorkspaceGroupResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "workspace-group-controller" ]
+      }
+    },
     "/api/v1/workspaces" : {
       "get" : {
         "operationId" : "listWorkspaces",
@@ -3425,7 +3996,7 @@
             "description" : "OK"
           }
         },
-        "summary" : "List active workspaces owned by the current user",
+        "summary" : "List active workspaces available to the current user",
         "tags" : [ "Workspaces" ]
       },
       "post" : {
@@ -4154,6 +4725,36 @@
         },
         "summary" : "Delete a knowledge reference link",
         "tags" : [ "Knowledge Links" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/members" : {
+      "get" : {
+        "operationId" : "listWorkspaceMembers",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/WorkspaceMemberResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "Workspaces" ]
       }
     },
     "/api/v1/workspaces/{workspaceId}/milestones" : {
@@ -5522,6 +6123,14 @@
             "default" : false,
             "type" : "boolean"
           }
+        }, {
+          "in" : "query",
+          "name" : "assigneeUserId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -6661,9 +7270,6 @@
     "description" : "Service health endpoints",
     "name" : "System"
   }, {
-    "description" : "Personal workspace management",
-    "name" : "Workspaces"
-  }, {
     "description" : "Custom saved filter and display views per workspace",
     "name" : "Saved Views"
   }, {
@@ -6684,6 +7290,9 @@
   }, {
     "description" : "Workspace-level quick capture for unassigned tasks",
     "name" : "Inbox"
+  }, {
+    "description" : "Personal and team workspace management",
+    "name" : "Workspaces"
   }, {
     "description" : "Workspace Trash listing for trashed knowledge nodes and tasks",
     "name" : "Trash"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useWorkspaceRole } from '@/composables/useWorkspaceRole'
 import { computed, ref, watch } from 'vue'
 import { ChevronDown, Columns3, List, Save, SlidersHorizontal, Trash2 } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
@@ -39,6 +40,7 @@ import { useWorkbenchStore } from '@/stores/workbench'
 const route = useRoute()
 const router = useRouter()
 const store = useWorkbenchStore()
+const { readonly: readOnly } = useWorkspaceRole()
 
 const workspaceId = computed(() => store.activeWorkspaceId ?? '')
 const viewId = computed(() => String(route.params.viewId ?? ''))
@@ -113,6 +115,7 @@ const selectedTask = computed(
 )
 
 useTaskHotkeys((action) => {
+  if (readOnly.value) return false
   if (!selectedTask.value) return false
   quickAction.value = action
   return true
@@ -207,7 +210,7 @@ function toggleGroup(key: string) {
               <button type="button" :aria-pressed="mode === 'list'" @click="mode = 'list'"><List class="size-3.5" /> 列表</button>
               <button type="button" :aria-pressed="mode === 'board'" @click="mode = 'board'"><Columns3 class="size-3.5" /> 看板</button>
             </div>
-            <AnchoredPopover label="编辑视图" :width="440" :max-height="480" role="dialog" trigger-class="wb-button">
+            <AnchoredPopover v-if="!readOnly" label="编辑视图" :width="440" :max-height="480" role="dialog" trigger-class="wb-button">
               <template #trigger>
                 <SlidersHorizontal class="size-3.5" aria-hidden="true" />
                 <span>筛选与配置</span>
@@ -242,7 +245,7 @@ function toggleGroup(key: string) {
                 </form>
               </template>
             </AnchoredPopover>
-            <button type="submit" form="edit-saved-view" class="wb-button wb-primary"
+            <button v-if="!readOnly" type="submit" form="edit-saved-view" class="wb-button wb-primary"
               :disabled="!isDirty || !name.trim() || updateView.isPending.value"><Save class="size-3.5" /> 保存视图</button>
 
             <button
@@ -250,7 +253,7 @@ function toggleGroup(key: string) {
               class="wb-icon"
               aria-label="删除自定义视图"
               title="删除自定义视图"
-              @click="confirmingDelete = true"
+              v-if="!readOnly" @click="confirmingDelete = true"
             >
               <Trash2 class="size-3.5" />
             </button>
@@ -320,6 +323,7 @@ function toggleGroup(key: string) {
                   :node-color-key="task.nodeId ? nodeColorMap.get(task.nodeId) : undefined"
                   :node-label="task.nodeId ? nodeNameMap.get(task.nodeId) : null"
                   @select="handleSelectTask"
+                  :read-only="readOnly"
                   @toggle-done="handleToggleDone"
                   @open-node="(id) => router.push({ name: 'node', params: { nodeId: id } })"
                 />

@@ -30,7 +30,7 @@ public class TaskTemplateApplicationService {
     }
 
     public List<TaskTemplateView> listTemplatesForCurrentUser(UUID workspaceId, UUID nodeId) {
-        requireOwnedWorkspace(workspaceId);
+        workspaceAccessApi.requireWorkspaceRead(workspaceId, currentUserProvider.requireCurrentUser().id());
         if (nodeId != null) {
             return taskTemplateApi.listEffectiveForNode(workspaceId, nodeId);
         }
@@ -39,7 +39,7 @@ public class TaskTemplateApplicationService {
 
     @Transactional
     public TaskTemplateView createTemplateForCurrentUser(UUID workspaceId, CreateTaskTemplateRequest request) {
-        requireOwnedWorkspace(workspaceId);
+        requireWorkspaceAdmin(workspaceId);
         return taskTemplateApi.createTemplate(
                 workspaceId,
                 request.nodeId(),
@@ -53,12 +53,12 @@ public class TaskTemplateApplicationService {
 
     @Transactional
     public void deleteTemplateForCurrentUser(UUID workspaceId, UUID templateId) {
-        requireOwnedWorkspace(workspaceId);
+        requireWorkspaceAdmin(workspaceId);
         taskTemplateApi.deleteTemplate(workspaceId, templateId);
     }
 
-    private void requireOwnedWorkspace(UUID workspaceId) {
+    private void requireWorkspaceAdmin(UUID workspaceId) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceAdmin(workspaceId, user.id());
     }
 }

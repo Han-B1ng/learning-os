@@ -29,6 +29,8 @@ public record TaskDetailResponse(
         Instant deletedAt,
         Long version,
         Instant createdAt,
+        UUID assigneeUserId,
+        String assigneeDisplayName,
         Instant updatedAt,
         List<TaskResponse> subtasks,
         List<TaskLinkedNodeResponse> linkedNodes,

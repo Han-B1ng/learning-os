@@ -96,7 +96,7 @@ public class McpKnowledgeContext {
                         .map(McpKnowledgeContext::summary).toList());
             }
             if (include.contains("tasks")) {
-                item.put("tasks", tasks.listTasks(workspaceId, id, false, null, null, false, true).stream()
+                item.put("tasks", tasks.listTasks(workspaceId, id, false, null, null, false, true, null).stream()
                         .filter(task -> task.parentTaskId() == null && task.archivedAt() == null)
                         .map(McpKnowledgeContext::taskSummary).toList());
             }

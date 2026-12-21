@@ -60,7 +60,7 @@ public class CycleService implements PlanningCycleQueryApi {
     @Override
     public List<LearningCycleResponse> listCycles(UUID workspaceId) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceRead(workspaceId, user.id());
 
         List<LearningCycleEntity> cycles = cycleMapper.findByWorkspaceOrdered(workspaceId);
         if (cycles.isEmpty()) {
@@ -88,7 +88,7 @@ public class CycleService implements PlanningCycleQueryApi {
     @Transactional
     public LearningCycleResponse createCycle(UUID workspaceId, CreateCycleRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         validateDateRange(request.startDate(), request.endDate());
         String status = normalizeStatus(request.status(), "active");
@@ -118,7 +118,7 @@ public class CycleService implements PlanningCycleQueryApi {
     @Transactional
     public LearningCycleResponse updateCycle(UUID workspaceId, UUID cycleId, UpdateCycleRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         LearningCycleEntity entity = requireCycle(workspaceId, cycleId);
         if (request.version() != null && !request.version().equals(entity.getVersion())) {
@@ -165,7 +165,7 @@ public class CycleService implements PlanningCycleQueryApi {
     @Transactional
     public void deleteCycle(UUID workspaceId, UUID cycleId) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         LearningCycleEntity entity = requireCycle(workspaceId, cycleId);
         cycleMapper.deleteById(entity.getId());
@@ -183,7 +183,7 @@ public class CycleService implements PlanningCycleQueryApi {
     @Transactional
     public LearningCycleResponse attachTasks(UUID workspaceId, UUID cycleId, AttachTasksRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         LearningCycleEntity cycle = requireCycle(workspaceId, cycleId);
         Set<UUID> uniqueTaskIds = new LinkedHashSet<>(request.taskIds());
@@ -215,7 +215,7 @@ public class CycleService implements PlanningCycleQueryApi {
     @Transactional
     public void detachTask(UUID workspaceId, UUID cycleId, UUID taskId) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         LearningCycleEntity cycle = requireCycle(workspaceId, cycleId);
         cycleMapper.deleteCycleTask(workspaceId, cycle.getId(), taskId);
@@ -233,7 +233,7 @@ public class CycleService implements PlanningCycleQueryApi {
     @Transactional
     public CycleRolloverResponse rolloverCycle(UUID workspaceId, UUID sourceCycleId, RolloverCycleRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         if (sourceCycleId.equals(request.targetCycleId())) {
             throw new IllegalArgumentException("Source and target cycles must be different");
