@@ -172,9 +172,6 @@ public class KnowledgeNodeService implements KnowledgeTreeQueryApi {
         }
         String description = request.description() != null ? request.description() : existing.getDescription();
         if (content != null) {
-            if (existing.getArchivedAt() != null) {
-                throw new ConflictException("Cannot append to an archived knowledge node");
-            }
             description = MarkdownAppend.join(description, content);
         }
         String icon = request.icon() != null ? request.icon() : existing.getIcon();

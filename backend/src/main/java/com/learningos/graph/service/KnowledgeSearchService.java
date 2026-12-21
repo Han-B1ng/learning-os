@@ -73,16 +73,27 @@ public class KnowledgeSearchService {
                 )
                 SELECT c.type, c.id, c.node_id, c.task_id, c.label, c.identifier, COALESCE(n.path, 'Inbox') AS path,
                        (CASE WHEN offset_pos.start_at > 1 THEN '…' ELSE '' END) ||
-                       substr(hit.value, offset_pos.start_at, 158) ||
-                       (CASE WHEN length(hit.value) >= offset_pos.start_at + 158 THEN '…' ELSE '' END) AS snippet
+                       substr(snippet_src.text_val, offset_pos.start_at, 158) ||
+                       (CASE WHEN length(snippet_src.text_val) >= offset_pos.start_at + 158 THEN '…' ELSE '' END) AS snippet
                 FROM candidates c LEFT JOIN nodes n ON n.id = c.node_id
                 CROSS JOIN LATERAL (
                     SELECT value, strpos(lower(value), lower(:query)) AS position
-                    FROM (VALUES (c.label, 1), (c.identifier, 2), (c.body, 3)) AS fields(value, rank)
+                    FROM (VALUES (c.body, 1), (c.label, 2), (c.identifier, 3)) AS fields(value, rank)
                     WHERE strpos(lower(value), lower(:query)) > 0
                     ORDER BY rank LIMIT 1
                 ) hit
-                CROSS JOIN LATERAL (SELECT greatest(1, hit.position - 48) AS start_at) offset_pos
+                CROSS JOIN LATERAL (
+                    SELECT CASE
+                             WHEN hit.value IS NOT DISTINCT FROM c.body THEN c.body
+                             WHEN c.body IS NOT NULL AND btrim(c.body) <> '' THEN c.body
+                             ELSE hit.value
+                           END AS text_val,
+                           CASE
+                             WHEN hit.value IS NOT DISTINCT FROM c.body THEN hit.position
+                             ELSE 1
+                           END AS match_pos
+                ) snippet_src
+                CROSS JOIN LATERAL (SELECT greatest(1, snippet_src.match_pos - 48) AS start_at) offset_pos
                 WHERE c.type IN (:types)
                   AND (c.node_id IS NULL OR n.id IS NOT NULL)
                   AND (CAST(:nodeId AS uuid) IS NULL OR n.id = :nodeId OR (:subtree AND :nodeId = ANY(n.ancestors)))

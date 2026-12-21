@@ -47,6 +47,7 @@ A resource or review hit can point to the owning task or node through its target
 | Situation | Where to put it |
 | --- | --- |
 | A useful idea or action with unclear ownership | Inbox via `quick_record` or `capture_inbox` |
+| An Inbox task whose primary subject is now clear | File into a knowledge node via `organize_task` (no `version` required) |
 | A durable topic or experiment with a clear subject | Task under the existing knowledge node via `quick_record` |
 | A reusable category without a suitable parent | A knowledge node under the nearest relevant subject |
 | A scheduled learning push | Attach the task to its cycle and milestone via `manage_planning_item` |
@@ -65,7 +66,7 @@ Keep follow-up work in its own task when it can be scheduled or verified indepen
 
 ## Write the smallest complete record
 
-Use only the sections that fit the material:
+Match the language of the user and the existing workspace (for example, use Chinese headings such as `## 结论`、`## 核心机制`、`## 边界与反例`、`## 验证`、`## 参考` in a Chinese workspace). Use only the sections that fit the material:
 
 ```markdown
 ## Conclusion

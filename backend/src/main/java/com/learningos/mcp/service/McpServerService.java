@@ -48,6 +48,8 @@ import com.learningos.workflow.api.WorkflowStatusApi;
 import com.learningos.workspace.api.WorkspaceAccessApi;
 import com.learningos.workspace.service.WorkspaceService;
 import jakarta.validation.Validator;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -205,8 +207,8 @@ public class McpServerService {
             return jsonRpcResult(id, toolSuccess(payload));
         } catch (ResourceNotFoundException ex) {
             return jsonRpcResult(id, toolError("NOT_FOUND", "Resource not found or workspace not authorized"));
-        } catch (ConflictException ex) {
-            return jsonRpcResult(id, toolError("CONFLICT", ex.getMessage()));
+        } catch (ConflictException | DuplicateKeyException | OptimisticLockingFailureException ex) {
+            return jsonRpcResult(id, toolError("CONFLICT", ex.getMessage() != null ? ex.getMessage() : "Resource conflict"));
         } catch (IllegalArgumentException ex) {
             return jsonRpcResult(id, toolError("BAD_REQUEST", ex.getMessage()));
         }
@@ -336,7 +338,7 @@ public class McpServerService {
                             optionalUuid(args, "nodeId"),
                             optionalUuid(args, "parentTaskId"),
                             optionalUuid(args, "statusId"),
-                            requireLong(args, "version")
+                            optionalLong(args, "version")
                     )
             );
             case "create_knowledge_node" -> knowledgeNodeService.createNode(
@@ -589,7 +591,19 @@ public class McpServerService {
         UUID nodeId = actor.hasPermission("write") ? optionalUuid(args, "nodeId") : null;
         CreateTaskRequest request = validated(new CreateTaskRequest(nodeId, null, requireNonBlank(args, "title"),
                 optionalText(args, "markdown"), null, optionalText(args, "priority"), null, null, null, null));
-        return knowledgeWrites.quickRecord(workspaceId, request, textList(args, "resources"));
+        List<String> urls = new ArrayList<>(new LinkedHashSet<>());
+        Set<String> seenUrls = new LinkedHashSet<>();
+        for (JsonNode item : array(args, "resources")) {
+            if (!item.isTextual()) {
+                throw new IllegalArgumentException("resources must contain strings");
+            }
+            String trimmed = item.textValue().strip();
+            if (!trimmed.isEmpty()) {
+                seenUrls.add(trimmed);
+            }
+        }
+        urls.addAll(seenUrls);
+        return knowledgeWrites.quickRecord(workspaceId, request, urls);
     }
 
     private Object appendContent(JsonNode args, RequestActor actor) {
@@ -604,13 +618,19 @@ public class McpServerService {
         String heading = optionalText(args, "heading");
         String content = heading == null || heading.isBlank() ? markdown : "### " + heading.strip() + "\n" + markdown;
         UUID statusId = optionalUuid(args, "statusId");
-        if (statusId != null && (!task || !actor.hasPermission("write"))) {
-            throw new IllegalArgumentException("statusId requires task and write permission");
+        if (statusId != null && !task) {
+            throw new IllegalArgumentException("statusId is only valid for task");
         }
         if (!actor.hasPermission("write")) {
             var comment = task ? taskService.addComment(workspaceId, id, content)
                     : knowledgeNodeService.addComment(workspaceId, id, content);
-            return Map.of("id", id, "commentId", comment.id());
+            Map<String, Object> fallback = new LinkedHashMap<>();
+            fallback.put("id", id);
+            fallback.put("commentId", comment.id());
+            if (statusId != null) {
+                fallback.put("statusSkipped", true);
+            }
+            return fallback;
         }
         if (task) {
             var updated = taskService.appendDescription(workspaceId, id, content, statusId);
@@ -662,8 +682,8 @@ public class McpServerService {
 
     private static List<UUID> batchIds(JsonNode args, String field) {
         JsonNode items = array(args, field);
-        if (items.size() > 20) {
-            throw new IllegalArgumentException(field + " accepts at most 20 IDs");
+        if (items.size() > 30) {
+            throw new IllegalArgumentException(field + " accepts at most 30 IDs");
         }
         Set<UUID> ids = new LinkedHashSet<>();
         for (String item : textList(args, field)) {

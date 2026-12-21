@@ -48,8 +48,8 @@ public final class McpToolRegistry {
                     "nodeId", UUID_PROPERTY, "includeSubtree", Map.of("type", "boolean"),
                     "limit", Map.of("type", "integer", "minimum", 1, "maximum", 50, "default", 15)),
             tool("batch_get_knowledge", "Read full nodes and tasks. Include defaults to all context.", Set.of("read"),
-                    List.of("workspaceId"), "nodeIds", Map.of("type", "array", "items", UUID_PROPERTY, "maxItems", 20),
-                    "taskIds", Map.of("type", "array", "items", UUID_PROPERTY, "maxItems", 20),
+                    List.of("workspaceId"), "nodeIds", Map.of("type", "array", "items", UUID_PROPERTY, "maxItems", 30),
+                    "taskIds", Map.of("type", "array", "items", UUID_PROPERTY, "maxItems", 30),
                     "include", array(choice("stats", "links", "tasks", "subtasks", "dependencies", "resources", "reviews"))),
             tool("quick_record", "Create a task with resources. Assign a node with write permission, otherwise use Inbox.",
                     Set.of("capture", "write"), List.of("workspaceId", "title"), "title", Map.of("type", "string", "maxLength", 300),
@@ -207,18 +207,18 @@ public final class McpToolRegistry {
             ),
             new ToolDefinition(
                     "organize_task",
-                    "Assign an Inbox task to a knowledge node, move a task across nodes, or change parentTaskId (version required).",
+                    "Assign an Inbox task to a knowledge node, move a task across nodes, or change parentTaskId (optional version).",
                     Set.of("organize"),
                     schema(
                             orderedMap(
                                     "workspaceId", uuidProp("Authorized workspace UUID"),
                                     "taskId", uuidProp("Task UUID"),
-                                    "version", Map.of("type", "integer", "description", "Current optimistic lock version"),
+                                    "version", Map.of("type", "integer", "description", "Optional optimistic lock version"),
                                     "nodeId", uuidProp("Target knowledge node UUID (or null for Inbox)"),
                                     "parentTaskId", uuidProp("Target parent task UUID (or null for top-level)"),
                                     "statusId", uuidProp("Optional workflow status UUID")
                             ),
-                            List.of("workspaceId", "taskId", "version")
+                            List.of("workspaceId", "taskId")
                     )
             ),
             new ToolDefinition(

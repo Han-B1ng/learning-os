@@ -544,6 +544,10 @@ class Stage4AiConnectionsAndMcpIntegrationTest extends AbstractPostgresIntegrati
         JsonNode single = toolResult(token, "search_knowledge", Map.of("workspaceId", ws, "query", "锁")).path("items");
         assertThat(single).hasSize(1);
         assertThat(single.get(0).path("type").asText()).isEqualTo("node");
+        JsonNode titleHit = toolResult(token, "search_knowledge", Map.of("workspaceId", ws, "query", "索引")).path("items");
+        assertThat(titleHit).hasSize(1);
+        assertThat(titleHit.get(0).path("label").asText()).isEqualTo("索引");
+        assertThat(titleHit.get(0).path("snippet").asText()).isEqualTo("锁与并发");
         JsonNode hits = toolResult(token, "search_knowledge", Map.of("workspaceId", ws, "query", "b+",
                 "nodeId", parent, "includeSubtree", true)).path("items");
         assertThat(hits).hasSize(3);
@@ -618,8 +622,17 @@ class Stage4AiConnectionsAndMcpIntegrationTest extends AbstractPostgresIntegrati
         assertThat(nodeAppend.path("version").asLong()).isEqualTo(1);
         assertThat(toolResult(capture, "append_content", Map.of("workspaceId", ws, "targetType", "task",
                 "targetId", task, "markdown", "Progress")).has("commentId")).isTrue();
-        assertToolError(capture, "append_content", Map.of("workspaceId", ws, "targetType", "task",
-                "targetId", task, "markdown", "Progress", "statusId", done), "BAD_REQUEST");
+        JsonNode gracefulCapture = toolResult(capture, "append_content", Map.of("workspaceId", ws, "targetType", "task",
+                "targetId", task, "markdown", "Progress with status hint", "statusId", done));
+        assertThat(gracefulCapture.has("commentId")).isTrue();
+        assertThat(gracefulCapture.path("statusSkipped").asBoolean()).isTrue();
+        assertToolError(token, "append_content", Map.of("workspaceId", ws, "targetType", "knowledge_node",
+                "targetId", node, "markdown", "Invalid status target", "statusId", done), "BAD_REQUEST");
+
+        String organizer = createConnection("Organizer", "codex", List.of(ws), List.of("read", "write", "organize")).token();
+        JsonNode organizedInbox = toolResult(organizer, "organize_task", Map.of("workspaceId", ws,
+                "taskId", inbox.path("id").asText(), "nodeId", node));
+        assertThat(organizedInbox.path("nodeId").asText()).isEqualTo(node.toString());
 
         JsonNode updatedTask = toolResult(token, "update_task", Map.of("workspaceId", ws, "taskId", task, "title", "Updated task"));
         assertThat(updatedTask.path("title").asText()).isEqualTo("Updated task");
@@ -630,6 +643,11 @@ class Stage4AiConnectionsAndMcpIntegrationTest extends AbstractPostgresIntegrati
         assertThat(updatedNode.path("description").asText()).isEqualTo("### Mechanism\nRow locking");
         assertToolError(token, "update_task", Map.of("workspaceId", ws, "taskId", task, "version", 0, "title", "Stale"), "CONFLICT");
         assertToolError(token, "update_knowledge_node", Map.of("workspaceId", ws, "nodeId", node, "version", 0, "name", "Stale"), "CONFLICT");
+
+        toolResult(organizer, "archive_knowledge_node", Map.of("workspaceId", ws, "nodeId", node, "version", 2));
+        assertThat(toolResult(token, "append_content", Map.of("workspaceId", ws, "targetType", "knowledge_node",
+                "targetId", node, "markdown", "Historical supplement")).path("version").asLong()).isEqualTo(4);
+        toolResult(organizer, "unarchive_knowledge_node", Map.of("workspaceId", ws, "nodeId", node, "version", 4));
 
         try (var executor = java.util.concurrent.Executors.newFixedThreadPool(2)) {
             var a = executor.submit(() -> toolResult(token, "append_content", Map.of("workspaceId", ws, "targetType", "task",
@@ -662,6 +680,8 @@ class Stage4AiConnectionsAndMcpIntegrationTest extends AbstractPostgresIntegrati
         assertThat(repeat.path("createdCount").asInt()).isZero();
         assertThat(repeat.path("skippedCount").asInt()).isEqualTo(3);
 
+        assertToolError(token, "create_knowledge_link", Map.of("workspaceId", ws,
+                "sourceNodeId", source, "targetNodeId", target), "CONFLICT");
         assertToolError(token, "link_knowledge", Map.of("workspaceId", ws,
                 "nodeLinks", List.of(Map.of("sourceNodeId", target, "targetNodeId", source)),
                 "taskDependencies", List.of(Map.of("taskId", blocker, "blockerTaskId", task))), "CONFLICT");

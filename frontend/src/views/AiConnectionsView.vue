@@ -30,12 +30,14 @@ async function copyCodexCommand() {
 }
 
 const skillClient = ref('codex')
+const currentSkillCommand = computed(() => {
+  const client = MCP_SKILL_CLIENTS.find(({ value }) => value === skillClient.value) ?? MCP_SKILL_CLIENTS[0]
+  return skillInstallCommand(window.location.origin, client)
+})
 
 async function copySkillInstallCommand() {
-  const client = MCP_SKILL_CLIENTS.find(({ value }) => value === skillClient.value)
-  if (!client) return
   try {
-    await navigator.clipboard.writeText(skillInstallCommand(mcpAddress, client))
+    await navigator.clipboard.writeText(currentSkillCommand.value)
     store.pushToast('已复制官方 Skill 安装命令', 'success')
   } catch {
     store.pushToast('无法访问剪贴板', 'error')
@@ -195,9 +197,11 @@ async function confirmRevoke() {
       </div>
     </div>
     <div class="los-setting-card">
-      <h2>官方 Learning OS Skill</h2>
+      <h2>官方 Learning OS Skill（SKILL.md）</h2>
+      <p>为客户端注入先搜后写、增量追加、图谱关联与费曼复述规范，自动匹配工作区语言并节省上下文 Token。</p>
       <div class="flex flex-wrap items-center gap-2">
         <ChoiceMenu v-model="skillClient" label="Skill 客户端" :options="MCP_SKILL_CLIENTS" />
+        <code class="los-endpoint flex-1 min-w-[240px]">{{ currentSkillCommand }}</code>
         <button type="button" class="wb-button wb-outlined" @click="copySkillInstallCommand">
           <Copy class="size-3.5" /> 复制 Skill 安装命令
         </button>

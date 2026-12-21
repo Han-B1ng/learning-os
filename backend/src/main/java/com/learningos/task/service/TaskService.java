@@ -354,9 +354,6 @@ public class TaskService implements TaskQueryApi {
         }
         String description = request.description() != null ? request.description() : existing.getDescription();
         if (content != null) {
-            if (existing.getArchivedAt() != null) {
-                throw new ConflictException("Cannot append to an archived task");
-            }
             description = MarkdownAppend.join(description, content);
         }
         UUID statusId = existing.getStatusId();
@@ -418,7 +415,7 @@ public class TaskService implements TaskQueryApi {
         if (existing == null) {
             throw new ResourceNotFoundException("Task not found");
         }
-        if (!Objects.equals(existing.getVersion(), request.version())) {
+        if (request.version() != null && !Objects.equals(existing.getVersion(), request.version())) {
             throw new ConflictException("Task version conflict; please reload and retry");
         }
 
@@ -464,7 +461,7 @@ public class TaskService implements TaskQueryApi {
 
         Instant now = Instant.now();
         int updatedRows = taskMapper.organizeTaskAtomic(
-                taskId, workspaceId, targetNodeId, targetParentTaskId, targetStatusId, request.version(), now
+                taskId, workspaceId, targetNodeId, targetParentTaskId, targetStatusId, existing.getVersion(), now
         );
         if (updatedRows == 0) {
             throw new ConflictException("Task version conflict; please reload and retry");
@@ -567,7 +564,7 @@ public class TaskService implements TaskQueryApi {
         if (existing == null) {
             throw new ResourceNotFoundException("Task not found");
         }
-        if (!Objects.equals(existing.getVersion(), request.version())) {
+        if (request.version() != null && !Objects.equals(existing.getVersion(), request.version())) {
             throw new ConflictException("Task version conflict; please reload and retry");
         }
 
@@ -591,7 +588,7 @@ public class TaskService implements TaskQueryApi {
         if (existing == null) {
             throw new ResourceNotFoundException("Task not found");
         }
-        if (!Objects.equals(existing.getVersion(), request.version())) {
+        if (request.version() != null && !Objects.equals(existing.getVersion(), request.version())) {
             throw new ConflictException("Task version conflict; please reload and retry");
         }
 
@@ -615,7 +612,7 @@ public class TaskService implements TaskQueryApi {
         if (existing == null) {
             throw new ResourceNotFoundException("Task not found");
         }
-        if (!Objects.equals(existing.getVersion(), request.version())) {
+        if (request.version() != null && !Objects.equals(existing.getVersion(), request.version())) {
             throw new ConflictException("Task version conflict; please reload and retry");
         }
 

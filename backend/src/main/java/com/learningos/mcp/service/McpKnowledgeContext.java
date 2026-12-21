@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -88,9 +89,11 @@ public class McpKnowledgeContext {
             }
             if (include.contains("links")) {
                 item.put("outgoingLinks", graph.links().stream().filter(link -> id.equals(link.sourceNodeId()))
-                        .map(link -> summary(index.get(link.targetNodeId()))).toList());
+                        .map(link -> index.get(link.targetNodeId())).filter(Objects::nonNull)
+                        .map(McpKnowledgeContext::summary).toList());
                 item.put("backlinks", graph.links().stream().filter(link -> id.equals(link.targetNodeId()))
-                        .map(link -> summary(index.get(link.sourceNodeId()))).toList());
+                        .map(link -> index.get(link.sourceNodeId())).filter(Objects::nonNull)
+                        .map(McpKnowledgeContext::summary).toList());
             }
             if (include.contains("tasks")) {
                 item.put("tasks", tasks.listTasks(workspaceId, id, false, null, null, false, true).stream()
