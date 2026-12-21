@@ -842,3 +842,15 @@ export interface BootstrapResponse {
 
 // GET /api/v1/mcp/skill.md, text/markdown.
 export type LearningOsSkillMarkdown = string
+
+export interface KnowledgeSearchHit {
+  type: 'node' | 'task' | 'review' | 'resource'
+  id: UUID
+  nodeId?: UUID | null
+  taskId?: UUID | null
+  label: string
+  identifier?: string | null
+  nodePath: string
+  snippet: string
+  url?: string | null
+}

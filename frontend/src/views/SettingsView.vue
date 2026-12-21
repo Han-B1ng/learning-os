@@ -27,6 +27,7 @@ import OwnerLockButton from '@/modules/auth/OwnerLockButton.vue'
 import NotionSettingsCard from '@/modules/integration/NotionSettingsCard.vue'
 import { themeOptions } from '@/modules/workbench/navigation'
 import CreateWorkspaceModal from '@/modules/workspace/CreateWorkspaceModal.vue'
+import WorkspaceExportCard from '@/modules/workspace/WorkspaceExportCard.vue'
 import WorkflowSettings from '@/modules/workspace/WorkflowSettings.vue'
 import { getLastWorkbenchPath } from '@/router'
 import { useOwnerSessionStore } from '@/stores/ownerSession'
@@ -349,6 +350,7 @@ async function saveWorkspace() {
             </div>
             <p v-else class="los-muted">尚未创建学习空间</p>
           </section>
+          <WorkspaceExportCard v-if="workspace" :key="`export-${workspace.id}`" :workspace="workspace" />
           <NotionSettingsCard v-if="workspace" :key="workspace.id" :workspace-id="workspace.id" />
         </template>
 

@@ -14,7 +14,7 @@ import {
   Trash2,
   Unlink,
 } from 'lucide-vue-next'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { normalizeApiError } from '@/api/client'
 import { useAllWorkflowStatusesQuery, useKnowledgeTreeQuery, useTasksQuery } from '@/api/queries'
 import type {
@@ -67,12 +67,22 @@ type DeleteConfirmTarget =
   | { kind: 'milestone'; item: LearningMilestoneResponse }
   | { kind: 'review'; item: ReviewRecordResponse }
 
+const route = useRoute()
 const router = useRouter()
 const store = useWorkbenchStore()
 const drawerTaskId = useTaskPanel()
 
 const workspaceId = computed(() => store.activeWorkspaceId ?? '')
-const activeTab = ref<PlanningTab>('cycles')
+const activeTab = computed<PlanningTab>({
+  get: () => {
+    const tab = route.query.tab
+    return tab === 'milestones' || tab === 'timeline' || tab === 'reviews' ? tab : 'cycles'
+  },
+  set: (tab) => {
+    const query = { ...route.query, tab: tab === 'cycles' ? undefined : tab }
+    void router.replace({ query })
+  },
+})
 const reviewDueOnly = ref(true)
 const today = todayIsoDate()
 
@@ -551,7 +561,7 @@ function reviewOutcomeClass(outcome: ReviewOutcome): string {
       <nav class="flex flex-wrap gap-1 border-b border-[var(--border-subtle)] pb-2" aria-label="规划视图切换">
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors"
+          class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors max-md:min-h-11"
           :class="activeTab === 'cycles' ? 'bg-[var(--bg-surface-active)] text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'"
           @click="activeTab = 'cycles'"
         >
@@ -561,7 +571,7 @@ function reviewOutcomeClass(outcome: ReviewOutcome): string {
         </button>
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors"
+          class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors max-md:min-h-11"
           :class="activeTab === 'milestones' ? 'bg-[var(--bg-surface-active)] text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'"
           @click="activeTab = 'milestones'"
         >
@@ -571,7 +581,7 @@ function reviewOutcomeClass(outcome: ReviewOutcome): string {
         </button>
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors"
+          class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors max-md:min-h-11"
           :class="activeTab === 'timeline' ? 'bg-[var(--bg-surface-active)] text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'"
           @click="activeTab = 'timeline'"
         >
@@ -580,7 +590,7 @@ function reviewOutcomeClass(outcome: ReviewOutcome): string {
         </button>
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors"
+          class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors max-md:min-h-11"
           :class="activeTab === 'reviews' ? 'bg-[var(--bg-surface-active)] text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'"
           @click="activeTab = 'reviews'"
         >
@@ -961,7 +971,7 @@ function reviewOutcomeClass(outcome: ReviewOutcome): string {
           <div class="flex items-center gap-2">
             <button
               type="button"
-              class="rounded-md border px-2.5 py-1 text-[12px]"
+              class="rounded-md border px-2.5 py-1 text-[12px] max-md:min-h-11"
               :class="reviewDueOnly ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-subtle)] text-[var(--text-secondary)]'"
               @click="reviewDueOnly = true"
             >
@@ -969,7 +979,7 @@ function reviewOutcomeClass(outcome: ReviewOutcome): string {
             </button>
             <button
               type="button"
-              class="rounded-md border px-2.5 py-1 text-[12px]"
+              class="rounded-md border px-2.5 py-1 text-[12px] max-md:min-h-11"
               :class="!reviewDueOnly ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-subtle)] text-[var(--text-secondary)]'"
               @click="reviewDueOnly = false"
             >
@@ -1006,7 +1016,7 @@ function reviewOutcomeClass(outcome: ReviewOutcome): string {
                 <button
                   v-if="item.taskId"
                   type="button"
-                  class="text-[13px] font-medium text-[var(--text-primary)] hover:text-[var(--accent)]"
+                  class="text-[13px] font-medium text-[var(--text-primary)] hover:text-[var(--accent)] max-md:min-h-11"
                   @click="drawerTaskId = item.taskId"
                 >
                   <span v-if="item.taskIssueKey" class="mr-1 font-mono text-[11px] text-[var(--text-muted)]">{{ item.taskIssueKey }}</span>
@@ -1015,7 +1025,7 @@ function reviewOutcomeClass(outcome: ReviewOutcome): string {
                 <button
                   v-else-if="item.nodeId"
                   type="button"
-                  class="text-[13px] font-medium text-[var(--text-primary)] hover:text-[var(--accent)]"
+                  class="text-[13px] font-medium text-[var(--text-primary)] hover:text-[var(--accent)] max-md:min-h-11"
                   @click="router.push({ name: 'node', params: { nodeId: item.nodeId } })"
                 >
                   [板块] {{ item.nodeName ?? '查看知识板块' }}

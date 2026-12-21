@@ -569,7 +569,7 @@ public class McpServerService {
         if (limit != null && (limit < 1 || limit > 50)) {
             throw new IllegalArgumentException("limit must be between 1 and 50");
         }
-        List<Map<String, Object>> results = knowledgeSearch.search(workspaceId, query,
+        List<Map<String, Object>> results = knowledgeSearch.searchForMcp(workspaceId, query,
                 types, optionalUuid(args, "nodeId"),
                 Boolean.TRUE.equals(optionalBoolean(args, "includeSubtree")), limit == null ? 15 : limit);
         return Map.of("items", results, "count", results.size());
