@@ -3368,6 +3368,25 @@
         "tags" : [ "System" ]
       }
     },
+    "/api/v1/mcp/skill.md" : {
+      "get" : {
+        "operationId" : "downloadLearningOsSkill",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/markdown" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "UTF-8 Agent Skill Markdown"
+          }
+        },
+        "summary" : "Download the official Learning OS Agent Skill",
+        "tags" : [ "MCP" ]
+      }
+    },
     "/api/v1/openapi.json" : {
       "get" : {
         "operationId" : "openApiJson",

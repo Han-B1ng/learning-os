@@ -39,6 +39,8 @@
 - **MCP 协议形态**：在 `/mcp` 上自研轻量 Streamable HTTP JSON-RPC 2.0 端点，不引入重型外部 AI 框架依赖。
 - **最小授权模型**：AI 连接（`ai_connections`）签发前缀为 `los_ai_` 的一次性明文令牌（库内仅存 SHA-256 摘要），绑定显式 `workspaceIds` 与细粒度权限集合（`read`、`capture`、`write`、`organize`）。
 - **工具安全契约**：`McpToolRegistry` 集中定义精选工具与 OpenAI 兼容 JSON Schema（总序列化体积受限以控制上下文开销）；除 `list_workspaces` 外全部强制校验 `workspaceId`；严禁向 AI 暴露永久删除或授权变更能力。
+- **MCP V3.5**：`search_knowledge` 返回关键词命中摘要，`batch_get_knowledge` 按需读取节点与任务上下文。`quick_record` 与 `append_content` 根据连接权限选择归属与写入方式。`update_task` 和 `update_knowledge_node` 的 MCP 调用可省略版本，更新服务在事务中锁定并读取最新记录。REST 更新仍要求版本。`link_knowledge` 使用领域校验并幂等跳过重复边。
+- **官方 Agent Skill**：`skills/learning-os/SKILL.md` 是唯一源文件。后端构建将其打入 classpath，并通过公开的 `GET /api/v1/mcp/skill.md` 返回 UTF-8 Markdown。公开文档和工作台 AI 设置页提供客户端安装命令。
 - **多入口 SSE 实时同步**：写操作在数据库事务提交后通过 `@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)` 向工作区订阅者广播轻量变更事件，服务端每 25 秒发送注释心跳保活；前端通过 `EventSource` 接收事件并按域触发 TanStack Vue Query 缓存失效，统一覆盖 Web 多标签页、桌面端 Quick Capture 与外部 MCP 写入。
 
 ## 五、前端与 Tauri v2 轻量桌面壳架构

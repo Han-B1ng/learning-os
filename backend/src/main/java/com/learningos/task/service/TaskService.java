@@ -6,6 +6,7 @@ import com.learningos.activity.vo.ActivityLogResponse;
 import com.learningos.common.identity.CurrentUser;
 import com.learningos.common.identity.CurrentUserProvider;
 import com.learningos.common.web.ConflictException;
+import com.learningos.common.text.MarkdownAppend;
 import com.learningos.common.web.ResourceNotFoundException;
 import com.learningos.knowledge.api.KnowledgeNodeAccessApi;
 import com.learningos.task.api.TaskQueryApi;
@@ -30,6 +31,7 @@ import com.learningos.workflow.api.TaskTemplateApi;
 import com.learningos.workflow.api.TaskTemplateView;
 import com.learningos.workflow.api.WorkflowStatusApi;
 import com.learningos.workspace.api.WorkspaceAccessApi;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -322,6 +324,15 @@ public class TaskService implements TaskQueryApi {
 
     @Transactional
     public TaskResponse updateTask(UUID workspaceId, UUID taskId, UpdateTaskRequest request) {
+        return updateTask(workspaceId, taskId, request, null);
+    }
+
+    @Transactional
+    public TaskResponse appendDescription(UUID workspaceId, UUID taskId, String content, UUID statusId) {
+        return updateTask(workspaceId, taskId, new UpdateTaskRequest(null, null, statusId, null, null), content);
+    }
+
+    private TaskResponse updateTask(UUID workspaceId, UUID taskId, UpdateTaskRequest request, String content) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
         workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
 
@@ -329,7 +340,7 @@ public class TaskService implements TaskQueryApi {
         if (existing == null) {
             throw new ResourceNotFoundException("Task not found");
         }
-        if (!Objects.equals(existing.getVersion(), request.version())) {
+        if (request.version() != null && !Objects.equals(existing.getVersion(), request.version())) {
             throw new ConflictException("Task version conflict; please reload and retry");
         }
 
@@ -342,6 +353,9 @@ public class TaskService implements TaskQueryApi {
             title = trimmed;
         }
         String description = request.description() != null ? request.description() : existing.getDescription();
+        if (content != null) {
+            description = MarkdownAppend.join(description, content);
+        }
         UUID statusId = existing.getStatusId();
         if (request.statusId() != null) {
             statusId = workflowStatusApi.alignStatusIdToNodeScope(workspaceId, request.statusId(), existing.getNodeId());
@@ -358,7 +372,7 @@ public class TaskService implements TaskQueryApi {
 
         int updatedRows = taskMapper.updateTaskFieldsAtomic(
                 taskId, workspaceId, title, description, statusId, priority,
-                startDate, dueDate, snoozedUntil, sort, request.version(), Instant.now()
+                startDate, dueDate, snoozedUntil, sort, existing.getVersion(), Instant.now()
         );
         if (updatedRows == 0) {
             throw new ConflictException("Task version conflict; please reload and retry");
@@ -401,7 +415,7 @@ public class TaskService implements TaskQueryApi {
         if (existing == null) {
             throw new ResourceNotFoundException("Task not found");
         }
-        if (!Objects.equals(existing.getVersion(), request.version())) {
+        if (request.version() != null && !Objects.equals(existing.getVersion(), request.version())) {
             throw new ConflictException("Task version conflict; please reload and retry");
         }
 
@@ -447,7 +461,7 @@ public class TaskService implements TaskQueryApi {
 
         Instant now = Instant.now();
         int updatedRows = taskMapper.organizeTaskAtomic(
-                taskId, workspaceId, targetNodeId, targetParentTaskId, targetStatusId, request.version(), now
+                taskId, workspaceId, targetNodeId, targetParentTaskId, targetStatusId, existing.getVersion(), now
         );
         if (updatedRows == 0) {
             throw new ConflictException("Task version conflict; please reload and retry");
@@ -478,6 +492,14 @@ public class TaskService implements TaskQueryApi {
 
     @Transactional
     public TaskDetailResponse addDependency(UUID workspaceId, UUID blockedTaskId, AddTaskDependencyRequest request) {
+        if (!addDependencyIfAbsent(workspaceId, blockedTaskId, request)) {
+            throw new DuplicateKeyException("Task dependency already exists");
+        }
+        return getTaskDetail(workspaceId, blockedTaskId);
+    }
+
+    @Transactional
+    public boolean addDependencyIfAbsent(UUID workspaceId, UUID blockedTaskId, AddTaskDependencyRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
         workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
 
@@ -500,7 +522,9 @@ public class TaskService implements TaskQueryApi {
             throw new ConflictException("Dependency would create a cycle");
         }
 
-        taskDependencyMapper.insertDependency(workspaceId, blockerTaskId, blockedTaskId, Instant.now());
+        if (taskDependencyMapper.insertDependency(workspaceId, blockerTaskId, blockedTaskId, Instant.now()) == 0) {
+            return false;
+        }
         activityLogApi.recordUserRestActivity(
                 workspaceId,
                 user.id(),
@@ -509,7 +533,7 @@ public class TaskService implements TaskQueryApi {
                 blockedTaskId,
                 Map.of("blockerTaskId", blockerTaskId.toString())
         );
-        return getTaskDetail(workspaceId, blockedTaskId);
+        return true;
     }
 
     @Transactional
@@ -540,7 +564,7 @@ public class TaskService implements TaskQueryApi {
         if (existing == null) {
             throw new ResourceNotFoundException("Task not found");
         }
-        if (!Objects.equals(existing.getVersion(), request.version())) {
+        if (request.version() != null && !Objects.equals(existing.getVersion(), request.version())) {
             throw new ConflictException("Task version conflict; please reload and retry");
         }
 
@@ -564,7 +588,7 @@ public class TaskService implements TaskQueryApi {
         if (existing == null) {
             throw new ResourceNotFoundException("Task not found");
         }
-        if (!Objects.equals(existing.getVersion(), request.version())) {
+        if (request.version() != null && !Objects.equals(existing.getVersion(), request.version())) {
             throw new ConflictException("Task version conflict; please reload and retry");
         }
 
@@ -588,7 +612,7 @@ public class TaskService implements TaskQueryApi {
         if (existing == null) {
             throw new ResourceNotFoundException("Task not found");
         }
-        if (!Objects.equals(existing.getVersion(), request.version())) {
+        if (request.version() != null && !Objects.equals(existing.getVersion(), request.version())) {
             throw new ConflictException("Task version conflict; please reload and retry");
         }
 
@@ -707,6 +731,19 @@ public class TaskService implements TaskQueryApi {
 
     @Transactional
     public TaskLinkedNodeResponse addLinkedNode(UUID workspaceId, UUID taskId, LinkTaskNodeRequest request) {
+        if (!addLinkedNodeIfAbsent(workspaceId, taskId, request)) {
+            throw new DuplicateKeyException("Task node link already exists");
+        }
+        UUID nodeId = request.nodeId();
+        return taskKnowledgeLinkMapper.findActiveLinkedNodes(workspaceId, taskId).stream()
+                .filter(row -> row.getNodeId().equals(nodeId))
+                .findFirst()
+                .map(row -> new TaskLinkedNodeResponse(row.getNodeId(), row.getNodeName(), row.getCreatedAt()))
+                .orElse(new TaskLinkedNodeResponse(nodeId, null, Instant.now()));
+    }
+
+    @Transactional
+    public boolean addLinkedNodeIfAbsent(UUID workspaceId, UUID taskId, LinkTaskNodeRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
         workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
 
@@ -722,16 +759,14 @@ public class TaskService implements TaskQueryApi {
         }
 
         Instant now = Instant.now();
-        taskKnowledgeLinkMapper.insertLink(workspaceId, taskId, nodeId, now);
+        if (taskKnowledgeLinkMapper.insertLink(workspaceId, taskId, nodeId, now) == 0) {
+            return false;
+        }
 
         activityLogApi.recordUserRestActivity(
                 workspaceId, user.id(), "task_link.created", "task", taskId, Map.of("nodeId", nodeId.toString()));
 
-        return taskKnowledgeLinkMapper.findActiveLinkedNodes(workspaceId, taskId).stream()
-                .filter(row -> row.getNodeId().equals(nodeId))
-                .findFirst()
-                .map(row -> new TaskLinkedNodeResponse(row.getNodeId(), row.getNodeName(), row.getCreatedAt()))
-                .orElse(new TaskLinkedNodeResponse(nodeId, null, now));
+        return true;
     }
 
     @Transactional

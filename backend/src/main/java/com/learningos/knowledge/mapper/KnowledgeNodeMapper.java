@@ -15,6 +15,17 @@ import java.util.UUID;
 @Mapper
 public interface KnowledgeNodeMapper extends BaseMapper<KnowledgeNodeEntity> {
 
+    @Select("""
+            SELECT id, workspace_id, parent_id, name, description, icon, sort, is_favorite, pinned_x, pinned_y,
+                   archived_at, deleted_at, version, created_at, updated_at
+            FROM knowledge_nodes
+            WHERE id = #{nodeId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              AND deleted_at IS NULL
+            FOR UPDATE
+            """)
+    KnowledgeNodeEntity findActiveNodeForUpdate(@Param("nodeId") UUID nodeId, @Param("workspaceId") UUID workspaceId);
+
     /**
      * Acquires a PostgreSQL transaction-scoped advisory lock for the given workspace lock key
      * (derived from workspace UUID MSB ^ LSB) so concurrent subtree moves/trashes/restores serialize (DEC-030).

@@ -109,6 +109,7 @@ public interface TaskDependencyMapper {
                 #{blockedTaskId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler},
                 #{createdAt}
             )
+            ON CONFLICT DO NOTHING
             """)
     int insertDependency(
             @Param("workspaceId") UUID workspaceId,

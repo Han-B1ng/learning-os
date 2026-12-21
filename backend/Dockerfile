@@ -1,8 +1,9 @@
 FROM maven:3.9-eclipse-temurin-21 AS build
-WORKDIR /src
+WORKDIR /src/backend
 COPY backend/pom.xml .
 COPY backend/openapi.json .
 COPY backend/src ./src
+COPY skills/learning-os/SKILL.md /src/skills/learning-os/SKILL.md
 RUN --mount=type=cache,target=/root/.m2 \
     mvn -B -ntp -Dmaven.test.skip=true package && \
     java -Djarmode=tools -jar target/learning-os-backend-*.jar extract --layers --launcher --destination /src/extracted

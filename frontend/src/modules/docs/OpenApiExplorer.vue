@@ -267,6 +267,7 @@ function isPublicEndpoint(path: string): boolean {
   return (
     path === '/api/v1/health' ||
     path === '/api/v1/openapi.json' ||
+    path === '/api/v1/mcp/skill.md' ||
     path === '/api/v1/bootstrap' ||
     path === '/api/v1/auth/login' ||
     path === '/api/v1/auth/register'
@@ -321,7 +322,8 @@ function buildFetchForEndpoint(ep: EndpointEntry): string {
   lines.push('});')
   lines.push('if (!res.ok) throw new Error(`HTTP ${res.status}`);')
   if (ep.method !== 'DELETE') {
-    lines.push('const data = await res.json();')
+    const markdown = ep.operation.responses?.['200']?.content?.['text/markdown']
+    lines.push(markdown ? 'const data = await res.text();' : 'const data = await res.json();')
     lines.push('console.log(data);')
   }
   return lines.join('\n')

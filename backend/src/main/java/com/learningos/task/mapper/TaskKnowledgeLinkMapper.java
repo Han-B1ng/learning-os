@@ -51,6 +51,7 @@ public interface TaskKnowledgeLinkMapper {
                 #{nodeId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler},
                 #{createdAt}
             )
+            ON CONFLICT DO NOTHING
             """)
     int insertLink(
             @Param("workspaceId") UUID workspaceId,

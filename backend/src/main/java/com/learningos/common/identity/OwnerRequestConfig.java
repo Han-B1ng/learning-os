@@ -47,7 +47,8 @@ class OwnerRequestConfig implements WebMvcConfigurer, HandlerInterceptor {
                         "/api/v1/health",
                         "/api/v1/auth/session",
                         "/api/v1/bootstrap",
-                        "/api/v1/openapi.json"
+                        "/api/v1/openapi.json",
+                        "/api/v1/mcp/skill.md"
                 );
     }
 

@@ -1,8 +1,12 @@
 **
 !backend/
 !backend/pom.xml
+!backend/openapi.json
 !backend/src/
 !backend/src/**
+!skills/
+!skills/learning-os/
+!skills/learning-os/SKILL.md
 **/.env
 **/.env.*
 **/*.pem

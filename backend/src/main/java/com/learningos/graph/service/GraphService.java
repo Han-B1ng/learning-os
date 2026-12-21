@@ -46,16 +46,19 @@ public class GraphService {
     }
 
     public WorkspaceGraphResponse getWorkspaceGraph(UUID workspaceId, boolean includeArchived) {
-        CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
-
-        List<GraphNodeResponse> nodes = graphQueryMapper.queryWorkspaceGraphStats(workspaceId, includeArchived).stream()
-                .map(this::toGraphNode)
-                .toList();
+        List<GraphNodeResponse> nodes = getWorkspaceStats(workspaceId, includeArchived);
         List<GraphLinkResponse> links = graphQueryMapper.queryWorkspaceGraphLinks(workspaceId, includeArchived).stream()
                 .map(this::toGraphLink)
                 .toList();
         return new WorkspaceGraphResponse(workspaceId, nodes, links);
+    }
+
+    public List<GraphNodeResponse> getWorkspaceStats(UUID workspaceId, boolean includeArchived) {
+        CurrentUser user = currentUserProvider.requireCurrentUser();
+        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        return graphQueryMapper.queryWorkspaceGraphStats(workspaceId, includeArchived).stream()
+                .map(this::toGraphNode)
+                .toList();
     }
 
     public LocalGraphResponse getLocalGraph(UUID workspaceId, UUID centerNodeId, int depth) {

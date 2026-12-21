@@ -3,11 +3,13 @@ package com.learningos.mcp.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.learningos.activity.service.ActivityService;
 import com.learningos.common.identity.RequestActor;
 import com.learningos.common.web.ConflictException;
 import com.learningos.common.web.ResourceNotFoundException;
 import com.learningos.graph.service.GraphService;
+import com.learningos.graph.service.KnowledgeSearchService;
 import com.learningos.graph.vo.WorkspaceGraphResponse;
 import com.learningos.integration.dto.ArchiveTaskToNotionRequest;
 import com.learningos.integration.service.NotionIntegrationService;
@@ -46,14 +48,20 @@ import com.learningos.workflow.api.WorkflowStatusApi;
 import com.learningos.workspace.api.WorkspaceAccessApi;
 import com.learningos.workspace.service.WorkspaceService;
 import jakarta.validation.Validator;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.UUID;
 
 /**
@@ -83,7 +91,12 @@ public class McpServerService {
     private final CycleService cycleService;
     private final MilestoneService milestoneService;
     private final ReviewRecordService reviewRecordService;
+    private static final List<String> SEARCH_TYPES = List.of("node", "task", "review", "resource");
+
     private final Validator validator;
+    private final KnowledgeSearchService knowledgeSearch;
+    private final McpKnowledgeContext knowledgeContext;
+    private final McpKnowledgeWrites knowledgeWrites;
 
     public McpServerService(
             ObjectMapper objectMapper,
@@ -102,7 +115,10 @@ public class McpServerService {
             CycleService cycleService,
             MilestoneService milestoneService,
             ReviewRecordService reviewRecordService,
-            Validator validator
+            Validator validator,
+            KnowledgeSearchService knowledgeSearch,
+            McpKnowledgeContext knowledgeContext,
+            McpKnowledgeWrites knowledgeWrites
     ) {
         this.objectMapper = objectMapper;
         this.workspaceService = workspaceService;
@@ -121,6 +137,9 @@ public class McpServerService {
         this.milestoneService = milestoneService;
         this.reviewRecordService = reviewRecordService;
         this.validator = validator;
+        this.knowledgeSearch = knowledgeSearch;
+        this.knowledgeContext = knowledgeContext;
+        this.knowledgeWrites = knowledgeWrites;
     }
 
     /**
@@ -188,8 +207,8 @@ public class McpServerService {
             return jsonRpcResult(id, toolSuccess(payload));
         } catch (ResourceNotFoundException ex) {
             return jsonRpcResult(id, toolError("NOT_FOUND", "Resource not found or workspace not authorized"));
-        } catch (ConflictException ex) {
-            return jsonRpcResult(id, toolError("CONFLICT", ex.getMessage() + " (re-read latest version and retry)"));
+        } catch (ConflictException | DuplicateKeyException | OptimisticLockingFailureException ex) {
+            return jsonRpcResult(id, toolError("CONFLICT", ex.getMessage() != null ? ex.getMessage() : "Resource conflict"));
         } catch (IllegalArgumentException ex) {
             return jsonRpcResult(id, toolError("BAD_REQUEST", ex.getMessage()));
         }
@@ -197,6 +216,11 @@ public class McpServerService {
 
     private Object executeTool(String toolName, JsonNode args, RequestActor actor) {
         return switch (toolName) {
+            case "search_knowledge" -> searchKnowledge(args);
+            case "batch_get_knowledge" -> batchGetKnowledge(args);
+            case "quick_record" -> quickRecord(args, actor);
+            case "append_content" -> appendContent(args, actor);
+            case "link_knowledge" -> linkKnowledge(args, actor);
             case "list_workspaces" -> workspaceService.listWorkspaces();
             case "list_workflow_statuses" -> {
                 UUID workspaceId = requireUuid(args, "workspaceId");
@@ -221,6 +245,10 @@ public class McpServerService {
             case "get_knowledge_tree" -> {
                 UUID workspaceId = requireUuid(args, "workspaceId");
                 boolean includeArchived = Boolean.TRUE.equals(optionalBoolean(args, "includeArchived"));
+                if (Boolean.TRUE.equals(optionalBoolean(args, "compact"))) {
+                    yield Map.of("workspaceId", workspaceId,
+                            "tree", McpKnowledgeContext.outline(graphService.getWorkspaceStats(workspaceId, includeArchived)));
+                }
                 List<KnowledgeTreeNodeResponse> tree = knowledgeNodeService.getTree(workspaceId, includeArchived);
                 WorkspaceGraphResponse graph = graphService.getWorkspaceGraph(workspaceId, includeArchived);
                 Map<String, Object> combined = new LinkedHashMap<>();
@@ -251,9 +279,18 @@ public class McpServerService {
                 List<TaskResponse> tasks = taskService.listTasks(
                         workspaceId, nodeId, includeSubtree, statusId, priority, includeInbox, includeSnoozed
                 );
+                String query = optionalText(args, "query");
+                Pattern match = query == null || query.isBlank() ? null : Pattern.compile(query.strip(),
+                        Pattern.LITERAL | Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+                if (match != null) {
+                    tasks = tasks.stream().filter(task -> matches(match, task.identifier()) || matches(match, task.title())
+                            || matches(match, task.description())).toList();
+                }
                 boolean truncated = tasks.size() > limit;
                 List<TaskResponse> slice = truncated ? tasks.subList(0, limit) : tasks;
-                yield Map.of("items", slice, "count", slice.size(), "truncated", truncated);
+                List<?> items = Boolean.TRUE.equals(optionalBoolean(args, "compact"))
+                        ? slice.stream().map(task -> compactTask(task, match)).toList() : slice;
+                yield Map.of("items", items, "count", items.size(), "truncated", truncated);
             }
             case "get_task_detail" -> taskService.getTaskDetail(
                     requireUuid(args, "workspaceId"),
@@ -291,7 +328,7 @@ public class McpServerService {
                             optionalInstant(args, "snoozedUntil"),
                             optionalBoolean(args, "clearSnooze"),
                             optionalInt(args, "sort"),
-                            requireLong(args, "version")
+                            optionalLong(args, "version")
                     )
             );
             case "organize_task" -> taskService.organizeTask(
@@ -301,7 +338,7 @@ public class McpServerService {
                             optionalUuid(args, "nodeId"),
                             optionalUuid(args, "parentTaskId"),
                             optionalUuid(args, "statusId"),
-                            requireLong(args, "version")
+                            optionalLong(args, "version")
                     )
             );
             case "create_knowledge_node" -> knowledgeNodeService.createNode(
@@ -326,14 +363,14 @@ public class McpServerService {
             case "update_knowledge_node" -> knowledgeNodeService.updateNode(
                     requireUuid(args, "workspaceId"),
                     requireUuid(args, "nodeId"),
-                    validated(new UpdateKnowledgeNodeRequest(
+                    validateNodeUpdate(new UpdateKnowledgeNodeRequest(
                             optionalText(args, "name"),
                             optionalText(args, "description"),
                             optionalText(args, "icon"),
                             optionalInt(args, "sort"),
                             optionalBoolean(args, "isFavorite"),
                             null, null, null,
-                            requireLong(args, "version")
+                            optionalLong(args, "version")
                     ))
             );
             case "archive_knowledge_node" -> knowledgeNodeService.archiveNode(
@@ -519,6 +556,172 @@ public class McpServerService {
         }
 
         throw new IllegalArgumentException("targetType must be cycle or milestone");
+    }
+
+    private Object searchKnowledge(JsonNode args) {
+        UUID workspaceId = requireUuid(args, "workspaceId");
+        String query = requireNonBlank(args, "query").strip();
+        List<String> types = args.hasNonNull("types") ? textList(args, "types") : SEARCH_TYPES;
+        if (!SEARCH_TYPES.containsAll(types)) {
+            throw new IllegalArgumentException("types must contain node, task, review or resource");
+        }
+        Integer limit = optionalInt(args, "limit");
+        if (limit != null && (limit < 1 || limit > 50)) {
+            throw new IllegalArgumentException("limit must be between 1 and 50");
+        }
+        List<Map<String, Object>> results = knowledgeSearch.search(workspaceId, query,
+                types, optionalUuid(args, "nodeId"),
+                Boolean.TRUE.equals(optionalBoolean(args, "includeSubtree")), limit == null ? 15 : limit);
+        return Map.of("items", results, "count", results.size());
+    }
+
+    private Object batchGetKnowledge(JsonNode args) {
+        UUID workspaceId = requireUuid(args, "workspaceId");
+        List<UUID> nodeIds = batchIds(args, "nodeIds");
+        List<UUID> taskIds = batchIds(args, "taskIds");
+        Set<String> include = args.hasNonNull("include") ? Set.copyOf(textList(args, "include")) : McpKnowledgeContext.SECTIONS;
+        if (!McpKnowledgeContext.SECTIONS.containsAll(include)) {
+            throw new IllegalArgumentException("Unknown include section");
+        }
+        return knowledgeContext.batch(workspaceId, nodeIds, taskIds, include);
+    }
+
+    private Object quickRecord(JsonNode args, RequestActor actor) {
+        UUID workspaceId = requireUuid(args, "workspaceId");
+        UUID nodeId = actor.hasPermission("write") ? optionalUuid(args, "nodeId") : null;
+        CreateTaskRequest request = validated(new CreateTaskRequest(nodeId, null, requireNonBlank(args, "title"),
+                optionalText(args, "markdown"), null, optionalText(args, "priority"), null, null, null, null));
+        List<String> urls = new ArrayList<>(new LinkedHashSet<>());
+        Set<String> seenUrls = new LinkedHashSet<>();
+        for (JsonNode item : array(args, "resources")) {
+            if (!item.isTextual()) {
+                throw new IllegalArgumentException("resources must contain strings");
+            }
+            String trimmed = item.textValue().strip();
+            if (!trimmed.isEmpty()) {
+                seenUrls.add(trimmed);
+            }
+        }
+        urls.addAll(seenUrls);
+        return knowledgeWrites.quickRecord(workspaceId, request, urls);
+    }
+
+    private Object appendContent(JsonNode args, RequestActor actor) {
+        UUID workspaceId = requireUuid(args, "workspaceId");
+        UUID id = requireUuid(args, "targetId");
+        String targetType = requireNonBlank(args, "targetType");
+        boolean task = "task".equals(targetType);
+        if (!task && !"knowledge_node".equals(targetType)) {
+            throw new IllegalArgumentException("targetType must be task or knowledge_node");
+        }
+        String markdown = requireNonBlank(args, "markdown");
+        String heading = optionalText(args, "heading");
+        String content = heading == null || heading.isBlank() ? markdown : "### " + heading.strip() + "\n" + markdown;
+        UUID statusId = optionalUuid(args, "statusId");
+        if (statusId != null && !task) {
+            throw new IllegalArgumentException("statusId is only valid for task");
+        }
+        if (!actor.hasPermission("write")) {
+            var comment = task ? taskService.addComment(workspaceId, id, content)
+                    : knowledgeNodeService.addComment(workspaceId, id, content);
+            Map<String, Object> fallback = new LinkedHashMap<>();
+            fallback.put("id", id);
+            fallback.put("commentId", comment.id());
+            if (statusId != null) {
+                fallback.put("statusSkipped", true);
+            }
+            return fallback;
+        }
+        if (task) {
+            var updated = taskService.appendDescription(workspaceId, id, content, statusId);
+            return appendSummary(id, updated.version(), updated.description());
+        }
+        var updated = knowledgeNodeService.appendDescription(workspaceId, id, content);
+        return appendSummary(id, updated.version(), updated.description());
+    }
+
+    private Object linkKnowledge(JsonNode args, RequestActor actor) {
+        UUID workspaceId = requireUuid(args, "workspaceId");
+        List<McpKnowledgeWrites.Association> links = new ArrayList<>();
+        addAssociations(links, args, "nodeLinks", McpKnowledgeWrites.AssociationType.NODE_LINK, "sourceNodeId", "targetNodeId");
+        addAssociations(links, args, "taskNodes", McpKnowledgeWrites.AssociationType.TASK_NODE, "taskId", "nodeId");
+        addAssociations(links, args, "taskDependencies", McpKnowledgeWrites.AssociationType.TASK_DEPENDENCY, "taskId", "blockerTaskId");
+        workspaceAccessApi.requireOwnedWorkspace(workspaceId, actor.user().id());
+        return knowledgeWrites.linkKnowledge(workspaceId, links);
+    }
+
+    private static void addAssociations(List<McpKnowledgeWrites.Association> links, JsonNode args,
+                                        String field, McpKnowledgeWrites.AssociationType type,
+                                        String source, String target) {
+        for (JsonNode item : array(args, field)) {
+            links.add(new McpKnowledgeWrites.Association(type, requireUuid(item, source), requireUuid(item, target)));
+        }
+    }
+
+    private static JsonNode array(JsonNode args, String field) {
+        if (!args.hasNonNull(field)) {
+            return JsonNodeFactory.instance.arrayNode();
+        }
+        JsonNode items = args.get(field);
+        if (!items.isArray()) {
+            throw new IllegalArgumentException(field + " must be an array");
+        }
+        return items;
+    }
+
+    private static List<String> textList(JsonNode args, String field) {
+        List<String> values = new ArrayList<>();
+        for (JsonNode item : array(args, field)) {
+            if (!item.isTextual() || item.textValue().isBlank()) {
+                throw new IllegalArgumentException(field + " must contain non-blank strings");
+            }
+            values.add(item.textValue());
+        }
+        return values;
+    }
+
+    private static List<UUID> batchIds(JsonNode args, String field) {
+        JsonNode items = array(args, field);
+        if (items.size() > 30) {
+            throw new IllegalArgumentException(field + " accepts at most 30 IDs");
+        }
+        Set<UUID> ids = new LinkedHashSet<>();
+        for (String item : textList(args, field)) {
+            ids.add(UUID.fromString(item));
+        }
+        return List.copyOf(ids);
+    }
+
+    private static Map<String, Object> appendSummary(UUID id, Long version, String description) {
+        return Map.of("id", id, "version", version, "updatedLength", description.codePointCount(0, description.length()));
+    }
+
+    private static boolean matches(Pattern query, String text) {
+        return text != null && query.matcher(text).find();
+    }
+
+    private static Map<String, Object> compactTask(TaskResponse task, Pattern query) {
+        Map<String, Object> result = McpKnowledgeContext.taskSummary(task);
+        if (task.description() != null && !task.description().isBlank()) {
+            String text = task.description();
+            var match = query == null ? null : query.matcher(text);
+            int start = match != null && match.find() ? Math.max(0, text.codePointCount(0, match.start()) - 48) : 0;
+            int end = Math.min(start + 158, text.codePointCount(0, text.length()));
+            int endOffset = text.offsetByCodePoints(0, end);
+            result.put("excerpt", (start > 0 ? "…" : "") + text.substring(text.offsetByCodePoints(0, start), endOffset)
+                    + (endOffset < text.length() ? "…" : ""));
+        }
+        return result;
+    }
+
+    private UpdateKnowledgeNodeRequest validateNodeUpdate(UpdateKnowledgeNodeRequest request) {
+        for (String field : List.of("name", "icon")) {
+            var violations = validator.validateProperty(request, field);
+            if (!violations.isEmpty()) {
+                throw new IllegalArgumentException(violations.iterator().next().getMessage());
+            }
+        }
+        return request;
     }
 
     private <T> T validated(T input) {

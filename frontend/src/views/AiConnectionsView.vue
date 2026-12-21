@@ -3,6 +3,7 @@ import ChoiceMenu from '@/components/ChoiceMenu.vue'
 import { computed, ref } from 'vue'
 import { Check, Copy, KeyRound, Plus, ShieldAlert, ShieldOff, Zap } from 'lucide-vue-next'
 import { getMcpEndpoint } from '@/api/aiConnections'
+import { MCP_SKILL_CLIENTS, skillInstallCommand } from '@/api/mcpSkill'
 import { normalizeApiError } from '@/api/client'
 import {
   useAiConnectionsQuery,
@@ -23,6 +24,21 @@ async function copyCodexCommand() {
   try {
     await navigator.clipboard.writeText(codexCommand)
     store.pushToast('已复制 Codex CLI 命令', 'success')
+  } catch {
+    store.pushToast('无法访问剪贴板', 'error')
+  }
+}
+
+const skillClient = ref('codex')
+const currentSkillCommand = computed(() => {
+  const client = MCP_SKILL_CLIENTS.find(({ value }) => value === skillClient.value) ?? MCP_SKILL_CLIENTS[0]
+  return skillInstallCommand(window.location.origin, client)
+})
+
+async function copySkillInstallCommand() {
+  try {
+    await navigator.clipboard.writeText(currentSkillCommand.value)
+    store.pushToast('已复制官方 Skill 安装命令', 'success')
   } catch {
     store.pushToast('无法访问剪贴板', 'error')
   }
@@ -178,6 +194,17 @@ async function confirmRevoke() {
       <div class="flex flex-wrap items-center justify-between gap-2">
         <p class="los-muted">将连接令牌设置为环境变量 <code>LEARNING_OS_MCP_TOKEN</code>。</p>
         <button type="button" class="wb-button wb-outlined" @click="copyCodexCommand"><Copy class="size-3.5" /> 复制命令</button>
+      </div>
+    </div>
+    <div class="los-setting-card">
+      <h2>官方 Learning OS Skill（SKILL.md）</h2>
+      <p>为客户端注入先搜后写、增量追加、图谱关联与费曼复述规范，自动匹配工作区语言并节省上下文 Token。</p>
+      <div class="flex flex-wrap items-center gap-2">
+        <ChoiceMenu v-model="skillClient" label="Skill 客户端" :options="MCP_SKILL_CLIENTS" />
+        <code class="los-endpoint flex-1 min-w-[240px]">{{ currentSkillCommand }}</code>
+        <button type="button" class="wb-button wb-outlined" @click="copySkillInstallCommand">
+          <Copy class="size-3.5" /> 复制 Skill 安装命令
+        </button>
       </div>
     </div>
     <div :class="embedded ? 'los-ai-toolbar' : 'view-toolbar'">

@@ -2,6 +2,7 @@ package com.learningos.knowledge.service;
 
 import com.learningos.activity.api.ActivityLogApi;
 import com.learningos.common.identity.CurrentUser;
+import com.learningos.common.id.UuidV7IdentifierGenerator;
 import com.learningos.common.identity.CurrentUserProvider;
 import com.learningos.common.web.ConflictException;
 import com.learningos.common.web.ResourceNotFoundException;
@@ -11,9 +12,11 @@ import com.learningos.knowledge.mapper.KnowledgeLinkMapper;
 import com.learningos.knowledge.mapper.KnowledgeNodeMapper;
 import com.learningos.knowledge.vo.KnowledgeLinkResponse;
 import com.learningos.workspace.api.WorkspaceAccessApi;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -26,23 +29,35 @@ public class KnowledgeLinkService {
     private final KnowledgeNodeMapper knowledgeNodeMapper;
     private final KnowledgeLinkMapper knowledgeLinkMapper;
     private final ActivityLogApi activityLogApi;
+    private final UuidV7IdentifierGenerator ids;
 
     public KnowledgeLinkService(
             CurrentUserProvider currentUserProvider,
             WorkspaceAccessApi workspaceAccessApi,
             KnowledgeNodeMapper knowledgeNodeMapper,
             KnowledgeLinkMapper knowledgeLinkMapper,
-            ActivityLogApi activityLogApi
+            ActivityLogApi activityLogApi,
+            UuidV7IdentifierGenerator ids
     ) {
         this.currentUserProvider = currentUserProvider;
         this.workspaceAccessApi = workspaceAccessApi;
         this.knowledgeNodeMapper = knowledgeNodeMapper;
         this.knowledgeLinkMapper = knowledgeLinkMapper;
         this.activityLogApi = activityLogApi;
+        this.ids = ids;
     }
 
     @Transactional
     public KnowledgeLinkResponse createLink(UUID workspaceId, CreateKnowledgeLinkRequest request) {
+        KnowledgeLinkResponse link = createLinkIfAbsent(workspaceId, request);
+        if (link == null) {
+            throw new DuplicateKeyException("Knowledge link already exists");
+        }
+        return link;
+    }
+
+    @Transactional
+    public KnowledgeLinkResponse createLinkIfAbsent(UUID workspaceId, CreateKnowledgeLinkRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
         workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
 
@@ -58,7 +73,11 @@ public class KnowledgeLinkService {
         entity.setWorkspaceId(workspaceId);
         entity.setSourceNodeId(request.sourceNodeId());
         entity.setTargetNodeId(request.targetNodeId());
-        knowledgeLinkMapper.insert(entity);
+        entity.setId(ids.generateUuid());
+        entity.setCreatedAt(Instant.now());
+        if (knowledgeLinkMapper.insertIfAbsent(entity) == 0) {
+            return null;
+        }
 
         activityLogApi.recordUserRestActivity(
                 workspaceId,

@@ -17,6 +17,7 @@ const AUTH_NO_REFRESH_PATHS = new Set([
   '/api/v1/auth/logout',
   '/api/v1/bootstrap',
   '/api/v1/openapi.json',
+  '/api/v1/mcp/skill.md',
 ])
 
 const AUTH_REFRESH_LOCK_NAME = 'learning-os-auth-refresh'
@@ -118,7 +119,7 @@ export async function runCoordinatedRefresh(): Promise<boolean> {
   }
 
   ensureBroadcastChannel()
-  const enteredAt = Date.now()
+  const baselineRefreshAt = lastCrossTabRefreshAt
 
   const execute = async (): Promise<boolean> => {
     const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
@@ -126,7 +127,7 @@ export async function runCoordinatedRefresh(): Promise<boolean> {
       return locks.request(AUTH_REFRESH_LOCK_NAME, async () => {
         // If a sibling tab completed a refresh while we waited for the lock, verify
         // the updated cookie via /session instead of re-submitting a rotated refresh token.
-        if (lastCrossTabRefreshAt >= enteredAt) {
+        if (lastCrossTabRefreshAt > baselineRefreshAt) {
           if (await checkSessionAuthenticated()) {
             return true
           }
