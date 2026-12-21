@@ -40,18 +40,35 @@ PR 检查运行前后端测试和镜像构建。合入 `main` 后，CI 发布两
 
 - `backend/Dockerfile` 使用 Spring Boot 3 分层提取（`dependencies` / `spring-boot-loader` / `snapshot-dependencies` / `application`），日常业务代码变更仅更新约数百 KB 的应用层，大幅缩短构建、推送与拉取耗时。
 - `frontend/Dockerfile` 通过 BuildKit 缓存挂载复用 npm 缓存（`--mount=type=cache,target=/root/.npm`）。
-- 除 GitHub Actions（`push: main` 或手动 `workflow_dispatch`）外，还可使用 `deploy/scripts/remote-build.sh` 通过 SSH 调用按需 Windows/Linux 构建机极速构建 `linux/amd64` 镜像并可选推送至 GHCR（所有主机与路径均通过环境变量或参数传入，零凭据落盘）：
+- 除 GitHub Actions（`push: main` 或手动 `workflow_dispatch`）外，还可使用 `deploy/scripts/remote-build.sh` 通过 SSH 调用按需 Windows/Linux 构建机，构建 `linux/amd64` 镜像并可选推送到 GHCR 或预热生产机：
+
+构建机需要已有 Git checkout 和 Docker Linux Engine。先按本机 SSH 配置准备构建机和生产机的连接。构建脚本会检查提交是否可从 `origin/main` 到达，并在构建机上强制检出该提交，请使用专用 checkout。
 
 ```bash
-# 1. 体检远程构建机（Docker Linux Engine、Buildx、磁盘与 WSL 数据盘位置）
-BUILDER_SSH_HOST=builder-host BUILDER_OS=windows BUILDER_REPO_DIR=D:/builds/learning-os \
-  ./deploy/scripts/remote-build.sh --check
+export BUILDER_SSH_HOST=builder-host
+export BUILDER_OS=windows
+export BUILDER_REPO_DIR=D:/builds/learning-os
 
-# 2. 仅在构建机本地产出镜像
-BUILDER_SSH_HOST=builder-host BUILDER_OS=windows BUILDER_REPO_DIR=D:/builds/learning-os \
-  ./deploy/scripts/remote-build.sh --commit <40位提交SHA>
+# 检查构建机的 Docker、Buildx、磁盘和 WSL 数据盘
+./deploy/scripts/remote-build.sh --check
 
-# 3. 构建并推送至 GHCR（通过本机 gh auth token 经 stdin 管道临时登录）
-BUILDER_SSH_HOST=builder-host BUILDER_OS=windows BUILDER_REPO_DIR=D:/builds/learning-os \
-  ./deploy/scripts/remote-build.sh --commit <40位提交SHA> --push
+# 提交必须已进入 origin/main
+commit_sha=$(git rev-parse HEAD)
+
+# 加载两个镜像到构建机
+./deploy/scripts/remote-build.sh --commit "$commit_sha"
+
+# 推送 GHCR
+./deploy/scripts/remote-build.sh --commit "$commit_sha" --push
+
+# 经本机转发到生产 Docker，默认执行 docker load
+./deploy/scripts/remote-build.sh --commit "$commit_sha" --seed-prod prod-host
+
+# 兼容 ssh-command.sh 的受限部署密钥，同时推送 GHCR
+./deploy/scripts/remote-build.sh --commit "$commit_sha" --push \
+  --seed-prod prod-host --seed-prod-cmd load-images
 ```
+
+`--seed-prod` 和 `--seed-prod-cmd` 也可用环境变量 `PROD_SEED_SSH_HOST` 和 `PROD_SEED_SSH_CMD` 设置。镜像流经本机转发。Linux 构建机在导出时压缩，Windows 构建产物在本机转发到生产机前压缩。两种方式都无需保存镜像归档。单独预热无需 GHCR 写权限，且只导入镜像。生产发布仍按上文流程执行。
+
+`--push` 默认从本机 `gh` 获取身份和令牌，也可通过 `GHCR_USER`、`GHCR_TOKEN` 提供。令牌通过 SSH 标准输入传递，构建机在结束时清理用于推送的临时 Docker 配置。
