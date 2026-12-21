@@ -72,7 +72,7 @@ const sectionGroups = computed<SettingsSectionGroup[]>(() => {
       label: '个人账户',
       items: [
         { id: 'account', label: '账号与安全', icon: ShieldCheck, to: '/settings/account' },
-        { id: 'appearance', label: '外观与偏好', icon: Monitor, to: '/settings' },
+        { id: 'appearance', label: '外观与偏好', icon: Monitor, to: '/settings/appearance' },
         { id: 'about', label: '快捷键与系统状态', icon: Activity, to: '/settings/about' },
       ],
     },

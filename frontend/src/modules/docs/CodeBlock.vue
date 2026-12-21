@@ -45,9 +45,9 @@ async function copy() {
 
 <style scoped>
 .doc-code {
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--p-line, var(--border-subtle));
   border-radius: 10px;
-  background: var(--bg-surface);
+  background: var(--p-surface, var(--bg-surface));
   overflow: hidden;
 }
 
@@ -57,41 +57,44 @@ async function copy() {
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.48rem 0.8rem;
-  border-bottom: 1px solid var(--border-subtle);
-  background: var(--bg-surface-subtle);
+  border-bottom: 1px solid var(--p-line, var(--border-subtle));
+  background: var(--p-glass, var(--bg-surface-subtle));
 }
 
 .doc-code-meta {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--p-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   font-size: 0.72rem;
-  color: var(--text-muted);
+  color: var(--p-muted, var(--text-muted));
 }
 
 .doc-copy-btn {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  padding: 0.2rem 0.5rem;
+  padding: 0.2rem 0.55rem;
   border-radius: 6px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
-  color: var(--text-secondary);
+  border: 1px solid var(--p-line-strong, var(--border-subtle));
+  background: var(--p-surface-elevated, var(--bg-surface));
+  color: var(--p-muted, var(--text-secondary));
   font-size: 0.72rem;
   cursor: pointer;
+  transition: border-color 0.16s, color 0.16s;
 }
 
 .doc-copy-btn:hover {
-  border-color: var(--border-strong);
-  color: var(--text-primary);
+  border-color: var(--p-text, var(--border-strong));
+  color: var(--p-text, var(--text-primary));
 }
 
 .doc-code-pre {
   margin: 0;
   padding: 0.85rem 1rem;
   overflow-x: auto;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  scrollbar-width: thin;
+  scrollbar-color: var(--p-line-strong, var(--border-strong)) transparent;
+  font-family: var(--p-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   font-size: 0.78rem;
   line-height: 1.62;
-  color: var(--text-primary);
+  color: var(--p-text, var(--text-primary));
 }
 </style>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { BookOpen, CircleHelp, LogOut, Palette, Send, Settings, UserRound, Zap } from 'lucide-vue-next'
+import { BookOpen, CircleHelp, Compass, LogOut, Palette, Send, Settings, UserRound, Zap } from 'lucide-vue-next'
 import { useRouter } from 'vue-router'
 import AnchoredPopover from '@/components/AnchoredPopover.vue'
 import { useOwnerSessionStore } from '@/stores/ownerSession'
@@ -76,9 +76,9 @@ async function handleLogout(close: () => void) {
             <Send class="size-4 shrink-0" />
             <span class="min-w-0 flex-1 truncate text-left">邀请与用户管理</span>
           </button>
-          <button type="button" class="wb-row min-h-8 w-full" @click="navigate('/settings', close)">
+          <button type="button" class="wb-row min-h-8 w-full" @click="navigate('/settings/appearance', close)">
             <Palette class="size-4 shrink-0" />
-            <span class="min-w-0 flex-1 truncate text-left">个性化</span>
+            <span class="min-w-0 flex-1 truncate text-left">外观与主题</span>
           </button>
           <button type="button" class="wb-row min-h-8 w-full" @click="navigate('/settings/account', close)">
             <UserRound class="size-4 shrink-0" />
@@ -95,6 +95,10 @@ async function handleLogout(close: () => void) {
           </button>
 
           <div class="mt-1 border-t border-[var(--border-subtle)] pt-1">
+            <button type="button" class="wb-row min-h-8 w-full" @click="navigate('/welcome', close)">
+              <Compass class="size-4 shrink-0" />
+              <span class="min-w-0 flex-1 truncate text-left">产品概览</span>
+            </button>
             <button type="button" class="wb-row min-h-8 w-full" @click="navigate('/docs', close)">
               <BookOpen class="size-4 shrink-0" />
               <span class="min-w-0 flex-1 truncate text-left">开发者文档</span>

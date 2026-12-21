@@ -38,7 +38,31 @@ const statusMap = computed(() => new Map(statuses.value.map((item) => [item.id, 
 const nodes = computed(() => flattenKnowledgeTree(tree.data.value ?? []))
 const graphById = computed(() => new Map(graph.data.value?.nodes.map((item) => [item.id, item])))
 const graphRoots = computed(() => (graph.data.value?.nodes ?? []).filter((item) => !item.parentId))
-const totals = computed(() => totalNodeProgress(graphRoots.value))
+const totals = computed(() => {
+  if (graphRoots.value.length > 0) {
+    return totalNodeProgress(graphRoots.value)
+  }
+  const fallback = {
+    effectiveTaskCount: 0,
+    doneCount: 0,
+    inProgressCount: 0,
+    reviewCount: 0,
+    todoCount: 0,
+    backlogCount: 0,
+  }
+  for (const task of tasks.data.value ?? []) {
+    if (task.parentTaskId || task.archivedAt) continue
+    const category = statusMap.value.get(task.statusId)
+    if (category === 'canceled') continue
+    fallback.effectiveTaskCount += 1
+    if (category === 'done') fallback.doneCount += 1
+    else if (category === 'in_progress') fallback.inProgressCount += 1
+    else if (category === 'review') fallback.reviewCount += 1
+    else if (category === 'todo') fallback.todoCount += 1
+    else fallback.backlogCount += 1
+  }
+  return fallback
+})
 const rootAreas = computed(() => (tree.data.value ?? []).map((item) => ({
   node: item, progress: graphById.value.get(item.id),
 })))
@@ -85,8 +109,13 @@ const recent = computed(() => {
   })).sort((a, b) => b.date - a.date).slice(0, 3)
 })
 const dateLabel = new Intl.DateTimeFormat('zh-CN', { month: 'short', day: 'numeric' })
-const loadError = computed(() => [tasks.error.value, statusQuery.error.value, tree.error.value, graph.error.value].find(Boolean))
-const busy = computed(() => [tasks, statusQuery, tree, graph].some((query) => query.isLoading.value))
+const hasCoreData = computed(() => Boolean(tree.data.value || tasks.data.value))
+const loadError = computed(() =>
+  hasCoreData.value ? undefined : [tasks.error.value, statusQuery.error.value, tree.error.value].find(Boolean),
+)
+const busy = computed(() =>
+  !hasCoreData.value && [tasks, statusQuery, tree].some((query) => query.isLoading.value),
+)
 
 async function finish(task: TaskResponse) {
   const done = statuses.value.find((status) => status.category === 'done')

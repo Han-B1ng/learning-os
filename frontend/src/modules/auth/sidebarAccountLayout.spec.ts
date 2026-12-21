@@ -106,9 +106,10 @@ describe('sidebar account footer, pure workspace switcher, and standalone settin
     expect(text).toContain('Han Admin')
     expect(text).toContain('Admin · admin@learningos.local')
     expect(text).toContain('邀请与用户管理')
-    expect(text).toContain('个性化')
+    expect(text).toContain('外观与主题')
     expect(text).toContain('个人资料与安全')
     expect(text).toContain('设置')
+    expect(text).toContain('产品概览')
     expect(text).toContain('退出登录')
 
     expect(host!.querySelector('a[aria-label="打开设置"]')).toBeNull()
