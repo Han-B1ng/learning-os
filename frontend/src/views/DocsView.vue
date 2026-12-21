@@ -17,6 +17,7 @@ import {
 } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import { fetchPublicOpenApi, getCachedPublicOpenApi, type OpenApiDocument } from '@/api/openapi'
+import { fetchLearningOsSkill, MCP_SKILL_CLIENTS, skillInstallCommand } from '@/api/mcpSkill'
 import '@/modules/portal/portal.css'
 import PortalFooter from '@/modules/portal/components/PortalFooter.vue'
 import PortalTopBar from '@/modules/portal/components/PortalTopBar.vue'
@@ -362,6 +363,35 @@ function scrollToAnchor(id: string) {
   }
 }
 
+const skillMarkdown = ref('')
+const skillPreview = ref(false)
+const skillLoading = ref(false)
+const skillCopied = ref(false)
+const skillError = ref('')
+
+async function showSkill(action: 'preview' | 'copy') {
+  if (action === 'preview' && skillPreview.value) {
+    skillPreview.value = false
+    return
+  }
+  skillLoading.value = true
+  skillError.value = ''
+  skillCopied.value = false
+  try {
+    if (!skillMarkdown.value) skillMarkdown.value = await fetchLearningOsSkill()
+    if (action === 'preview') {
+      skillPreview.value = true
+    } else {
+      await navigator.clipboard.writeText(skillMarkdown.value)
+      skillCopied.value = true
+    }
+  } catch {
+    skillError.value = skillMarkdown.value ? '无法访问剪贴板' : '无法加载 SKILL.md，请重试'
+  } finally {
+    skillLoading.value = false
+  }
+}
+
 const claudeCodeCmd = computed(
   () =>
     `claude mcp add --transport http learning-os "${currentOrigin.value}/mcp" \\\n  --header "Authorization: Bearer los_mcp_your_token_here"`,
@@ -588,7 +618,7 @@ npm --prefix desktop run tauri build`
                 <Cpu class="size-4" />
                 <div>
                   <strong>MCP &amp; AI Agent 接入指南</strong>
-                  <span>一键复制 Claude Code / Cursor / Codex 配置与 25 个 MCP 工具清单</span>
+                  <span>Claude Code / Cursor / Codex 配置、官方 Skill 与 MCP 工具清单</span>
                 </div>
               </button>
               <button type="button" class="portal-card docs-quick-card" @pointermove="moveSpotlight" @click="goSection('api')">
@@ -764,8 +794,44 @@ npm --prefix desktop run tauri build`
             </div>
           </section>
 
+          <section id="mcp-skill" class="docs-section">
+            <h2>3. 官方 Learning OS Skill（SKILL.md）</h2>
+            <p>安装到 Agent 客户端后，Skill 会指导它检索已有知识、增量记录、组织关联和安排复习。</p>
+            <div class="docs-table-wrap">
+              <table class="docs-table">
+                <thead><tr><th>组件</th><th>职责</th></tr></thead>
+                <tbody>
+                  <tr><td>Learning OS</td><td>存储、组织、可视化</td></tr>
+                  <tr><td>MCP</td><td>标准化读写接口</td></tr>
+                  <tr><td>Skill</td><td>使用方法和记录规范</td></tr>
+                  <tr><td>Agent</td><td>思考、判断、记忆、执行</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="grid gap-3 my-4">
+              <CodeBlock
+                v-for="client in MCP_SKILL_CLIENTS"
+                :key="client.value"
+                :code="skillInstallCommand(currentOrigin, client)"
+                language="bash"
+                :title="client.label"
+              />
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" class="docs-tool-btn" :disabled="skillLoading" :aria-expanded="skillPreview" @click="showSkill('preview')">
+                {{ skillPreview ? '收起 SKILL.md' : '在线预览 SKILL.md' }}
+              </button>
+              <button type="button" class="docs-tool-btn" :disabled="skillLoading" @click="showSkill('copy')">
+                <Copy class="size-3.5" /> {{ skillCopied ? '已复制 SKILL.md' : '复制 SKILL.md' }}
+              </button>
+              <span v-if="skillLoading" role="status">正在加载 SKILL.md…</span>
+              <span v-if="skillError" role="alert">{{ skillError }}</span>
+            </div>
+            <CodeBlock v-if="skillPreview" :code="skillMarkdown" language="markdown" title="SKILL.md" />
+          </section>
+
           <section id="mcp-tools" class="docs-section">
-            <h2>3. 已暴露 MCP 工具清单（共 {{ MCP_TOOL_DOCS.length }} 个）</h2>
+            <h2>4. MCP 工具清单（共 {{ MCP_TOOL_DOCS.length }} 个）</h2>
             <div class="docs-table-wrap">
               <table class="docs-table">
                 <thead>
@@ -789,7 +855,7 @@ npm --prefix desktop run tauri build`
           </section>
 
           <section id="mcp-sse" class="docs-section">
-            <h2>4. SSE 实时事件流</h2>
+            <h2>5. SSE 实时事件流</h2>
             <p class="mb-2.5 text-sm text-[var(--p-muted)]">
               任意 Web、桌面端或 MCP 写操作提交事务后，服务端通过 <code>GET /api/v1/workspaces/{workspaceId}/events</code>
               推送 <code>workspace_changed</code> 事件，每 25 秒发送心跳注释保活。

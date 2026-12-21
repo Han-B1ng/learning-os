@@ -3,7 +3,7 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { createPinia, setActivePinia } from 'pinia'
 import { createApp, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiClient } from '@/api/client'
 import { clearPublicOpenApiCache } from '@/api/openapi'
 import { queryKeys } from '@/api/queries'
@@ -367,6 +367,46 @@ describe('Public Landing Page, Invite Auth, and /docs Developer Portal', () => {
       expect(host.textContent).toContain('请求代码示例')
     } finally {
       cleanup()
+    }
+  })
+
+  it('shows MCP tooling and lets guests preview and copy the official Skill', async () => {
+    const markdown = '---\nname: learning-os\n---\n# Learning OS'
+    apiClient.defaults.adapter = async (config) => ({
+      config,
+      status: 200,
+      statusText: 'OK',
+      headers: {},
+      data: config.url === '/api/v1/mcp/skill.md'
+        ? markdown
+        : { openapi: '3.0.1', info: { title: 'Learning OS API' }, paths: {} },
+    })
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+
+    const { host, cleanup } = await mountAt('/docs/mcp')
+    try {
+      const skill = host.querySelector('#mcp-skill')!
+      for (const directory of ['.claude/skills', '.agents/skills', '.cursor/skills']) {
+        expect(skill.textContent).toContain(`${directory}/learning-os`)
+      }
+      for (const tool of ['search_knowledge', 'batch_get_knowledge', 'quick_record', 'append_content', 'link_knowledge']) {
+        expect(host.querySelector(`#mcp-tool-${tool}`)).toBeTruthy()
+      }
+
+      const button = (label: string) => Array.from(skill.querySelectorAll('button')).find(
+        (element) => element.textContent?.trim() === label,
+      )!
+      button('在线预览 SKILL.md').click()
+      await vi.waitFor(() => expect(skill.textContent).toContain(markdown))
+      button('复制 SKILL.md').click()
+      await vi.waitFor(() => expect(skill.textContent).toContain('已复制 SKILL.md'))
+      expect(writeText).toHaveBeenCalledWith(markdown)
+    } finally {
+      cleanup()
+      if (original) Object.defineProperty(navigator, 'clipboard', original)
+      else Reflect.deleteProperty(navigator, 'clipboard')
     }
   })
 

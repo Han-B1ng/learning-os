@@ -6,6 +6,7 @@ import com.learningos.activity.vo.ActivityLogResponse;
 import com.learningos.common.identity.CurrentUser;
 import com.learningos.common.identity.CurrentUserProvider;
 import com.learningos.common.web.ConflictException;
+import com.learningos.common.text.MarkdownAppend;
 import com.learningos.common.web.ResourceNotFoundException;
 import com.learningos.knowledge.api.KnowledgeTreeQueryApi;
 import com.learningos.knowledge.dto.CreateKnowledgeNodeRequest;
@@ -138,15 +139,26 @@ public class KnowledgeNodeService implements KnowledgeTreeQueryApi {
 
     @Transactional
     public KnowledgeNodeResponse updateNode(UUID workspaceId, UUID nodeId, UpdateKnowledgeNodeRequest request) {
+        return updateNode(workspaceId, nodeId, request, null);
+    }
+
+    @Transactional
+    public KnowledgeNodeResponse appendDescription(UUID workspaceId, UUID nodeId, String content) {
+        return updateNode(workspaceId, nodeId, new UpdateKnowledgeNodeRequest(null, null, null, null, null), content);
+    }
+
+    private KnowledgeNodeResponse updateNode(
+            UUID workspaceId, UUID nodeId, UpdateKnowledgeNodeRequest request, String content
+    ) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
         workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
 
-        KnowledgeNodeEntity existing = knowledgeNodeMapper.findActiveByIdAndWorkspace(nodeId, workspaceId);
+        KnowledgeNodeEntity existing = knowledgeNodeMapper.findActiveNodeForUpdate(nodeId, workspaceId);
         if (existing == null) {
             throw new ResourceNotFoundException("Knowledge node not found");
         }
 
-        if (!Objects.equals(existing.getVersion(), request.version())) {
+        if (request.version() != null && !Objects.equals(existing.getVersion(), request.version())) {
             throw new ConflictException("Knowledge node version conflict; please reload and retry");
         }
 
@@ -159,6 +171,12 @@ public class KnowledgeNodeService implements KnowledgeTreeQueryApi {
             name = trimmed;
         }
         String description = request.description() != null ? request.description() : existing.getDescription();
+        if (content != null) {
+            if (existing.getArchivedAt() != null) {
+                throw new ConflictException("Cannot append to an archived knowledge node");
+            }
+            description = MarkdownAppend.join(description, content);
+        }
         String icon = request.icon() != null ? request.icon() : existing.getIcon();
         int sort = request.sort() != null ? request.sort() : (existing.getSort() != null ? existing.getSort() : 0);
         boolean isFavorite = request.isFavorite() != null
@@ -173,7 +191,7 @@ public class KnowledgeNodeService implements KnowledgeTreeQueryApi {
 
         int updatedRows = knowledgeNodeMapper.updateNodeFieldsAtomic(
                 nodeId, workspaceId, name, description, icon, sort, isFavorite, pinnedX, pinnedY,
-                request.version(), Instant.now()
+                existing.getVersion(), Instant.now()
         );
         if (updatedRows == 0) {
             throw new ConflictException("Knowledge node version conflict; please reload and retry");

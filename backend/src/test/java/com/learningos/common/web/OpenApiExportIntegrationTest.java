@@ -49,6 +49,8 @@ class OpenApiExportIntegrationTest extends AbstractPostgresIntegrationTest {
         assertThat(paths).isNotNull();
         assertThat(paths.has("/api/v1/health")).isTrue();
         assertThat(paths.has("/api/v1/openapi.json")).isTrue();
+        assertThat(paths.path("/api/v1/mcp/skill.md")
+                .at("/get/responses/200/content/text~1markdown/schema/type").asText()).isEqualTo("string");
         assertThat(paths.has("/api/v1/bootstrap")).isTrue();
         assertThat(paths.has("/api/v1/auth/session")).isTrue();
         assertThat(paths.has("/api/v1/auth/login")).isTrue();

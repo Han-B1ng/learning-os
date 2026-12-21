@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -63,12 +64,22 @@ public class ReviewRecordService {
             LocalDate dueBefore,
             Integer limit
     ) {
+        int effectiveLimit = limit == null ? DEFAULT_LIMIT : Math.max(1, Math.min(MAX_LIMIT, limit));
+        return findReviews(workspaceId, nodeId, taskId, dueBefore, effectiveLimit);
+    }
+
+    public List<ReviewRecordResponse> listTaskReviews(UUID workspaceId, UUID taskId) {
+        return findReviews(workspaceId, null, Objects.requireNonNull(taskId), null, null);
+    }
+
+    private List<ReviewRecordResponse> findReviews(
+            UUID workspaceId, UUID nodeId, UUID taskId, LocalDate dueBefore, Integer limit
+    ) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
         workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
 
-        int effectiveLimit = limit == null ? DEFAULT_LIMIT : Math.max(1, Math.min(MAX_LIMIT, limit));
         List<ReviewRecordEntity> entities = reviewRecordMapper.findFiltered(
-                workspaceId, nodeId, taskId, dueBefore, effectiveLimit
+                workspaceId, nodeId, taskId, dueBefore, limit
         );
         if (entities.isEmpty()) {
             return List.of();

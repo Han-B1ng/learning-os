@@ -114,6 +114,13 @@
                     <include>openapi.json</include>
                 </includes>
             </resource>
+            <resource>
+                <directory>${project.basedir}/../skills</directory>
+                <targetPath>skills</targetPath>
+                <includes>
+                    <include>learning-os/SKILL.md</include>
+                </includes>
+            </resource>
         </resources>
         <plugins>
             <plugin>

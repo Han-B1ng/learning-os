@@ -160,7 +160,8 @@ class Stage4AiConnectionsAndMcpIntegrationTest extends AbstractPostgresIntegrati
         }
         assertThat(toolNames).containsExactlyInAnyOrder(
                 "list_workspaces", "get_knowledge_tree", "get_local_graph", "search_tasks", "get_task_detail",
-                "list_workflow_statuses", "list_activities", "list_planning_horizon", "get_effective_node_workflow");
+                "list_workflow_statuses", "list_activities", "list_planning_horizon", "get_effective_node_workflow",
+                "search_knowledge", "batch_get_knowledge");
 
         // Forced tools/call for capture_inbox is rejected with -32003 and writes nothing to DB
         mockMvc.perform(post("/mcp")
@@ -509,6 +510,169 @@ class Stage4AiConnectionsAndMcpIntegrationTest extends AbstractPostgresIntegrati
                         .param("taskId", blockedTask.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(resource.path("id").asText()));
+    }
+
+    @Test
+    void publicSkillIsAvailableWithoutIdentityAndMatchesThePackagedFile() throws Exception {
+        ACTIVE_USER.set(null);
+        MvcResult response = mockMvc.perform(get("/api/v1/mcp/skill.md"))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(MediaType.parseMediaType(response.getResponse().getContentType()))
+                .isEqualTo(new MediaType("text", "markdown", java.nio.charset.StandardCharsets.UTF_8));
+        assertThat(response.getResponse().getContentAsString()).startsWith("---\nname: learning-os\n");
+        assertThat(response.getResponse().getContentAsByteArray()).isEqualTo(
+                new org.springframework.core.io.ClassPathResource("skills/learning-os/SKILL.md").getContentAsByteArray());
+    }
+
+    @Test
+    void knowledgeSearchReadsAllTypesAndBatchReturnsFullContentWithPartialMisses() throws Exception {
+        UUID ws = createWorkspace("Knowledge search");
+        UUID parent = createNode(ws, "系统");
+        UUID other = createWorkspace("Other knowledge");
+        UUID foreignTask = UUID.fromString(createTask(other, createNode(other, "Other node"), "Private").path("id").asText());
+        String token = createConnection("Search writer", "codex", List.of(ws), List.of("read", "write", "organize")).token();
+        String node = toolResult(token, "create_knowledge_node", Map.of("workspaceId", ws,
+                "parentId", parent, "name", "索引", "description", "锁与并发")).path("id").asText();
+        String body = "填充".repeat(150) + " B+ 与 GC " + "更多".repeat(140);
+        String task = toolResult(token, "quick_record", Map.of("workspaceId", ws, "nodeId", node,
+                "title", "Index study", "markdown", body, "priority", "high",
+                "resources", List.of("https://learning.example.com/B+"))).path("id").asText();
+        toolResult(token, "record_learning_review", Map.of("workspaceId", ws, "taskId", task, "note", "复述 B+"));
+        toolResult(token, "record_learning_review", Map.of("workspaceId", ws, "nodeId", node, "note", "复述持久化"));
+
+        JsonNode single = toolResult(token, "search_knowledge", Map.of("workspaceId", ws, "query", "锁")).path("items");
+        assertThat(single).hasSize(1);
+        assertThat(single.get(0).path("type").asText()).isEqualTo("node");
+        JsonNode hits = toolResult(token, "search_knowledge", Map.of("workspaceId", ws, "query", "b+",
+                "nodeId", parent, "includeSubtree", true)).path("items");
+        assertThat(hits).hasSize(3);
+        assertThat(hits.findValuesAsText("type")).containsExactlyInAnyOrder("task", "review", "resource");
+        assertThat(hits.findValuesAsText("nodePath")).containsOnly("系统 / 索引");
+        assertThat(hits.findValuesAsText("snippet")).allSatisfy(snippet -> {
+            assertThat(snippet).contains("B+");
+            assertThat(snippet.length()).isLessThanOrEqualTo(160);
+        });
+        assertThat(toolResult(token, "search_knowledge", Map.of("workspaceId", ws, "query", "B+",
+                "nodeId", parent, "types", List.of("task"))).path("items")).isEmpty();
+        assertToolError(token, "search_knowledge", Map.of("workspaceId", other, "query", "Private"), "NOT_FOUND");
+
+        JsonNode compact = toolResult(token, "search_tasks", Map.of("workspaceId", ws, "query", "gc", "compact", true))
+                .path("items").get(0);
+        assertThat(compact.has("description")).isFalse();
+        assertThat(compact.path("excerpt").asText()).contains("GC").hasSizeLessThanOrEqualTo(160);
+
+        UUID missingNode = UUID.randomUUID();
+        JsonNode batch = toolResult(token, "batch_get_knowledge", Map.of("workspaceId", ws,
+                "nodeIds", List.of(node, missingNode), "taskIds", List.of(task, foreignTask)));
+        assertThat(batch.findValuesAsText("nodePath")).containsExactly("系统 / 索引");
+        assertThat(batch.path("nodes").get(0).path("description").asText()).isEqualTo("锁与并发");
+        assertThat(batch.path("nodes").get(0).path("stats").path("effectiveTaskCount").asInt()).isEqualTo(1);
+        assertThat(batch.path("nodes").get(0).path("reviews")).hasSize(1);
+        assertThat(batch.path("tasks").get(0).path("description").asText()).isEqualTo(body);
+        assertThat(batch.path("tasks").get(0).path("resources")).hasSize(1);
+        assertThat(batch.path("tasks").get(0).path("reviews")).hasSize(1);
+        assertThat(batch.path("notFound")).map(JsonNode::asText).containsExactly(missingNode.toString(), foreignTask.toString());
+        JsonNode core = toolResult(token, "batch_get_knowledge", Map.of("workspaceId", ws, "taskIds", List.of(task),
+                "include", List.of())).path("tasks").get(0);
+        assertThat(core.has("reviews")).isFalse();
+        assertThat(core.has("description")).isTrue();
+
+        JsonNode outline = toolResult(token, "get_knowledge_tree", Map.of("workspaceId", ws, "compact", true));
+        assertThat(outline.path("tree")).hasSize(2);
+        assertThat(outline.path("tree").get(0).fieldNames()).toIterable()
+                .containsExactlyInAnyOrder("id", "name", "effectiveTaskCount", "doneCount", "defaultColorKey");
+        assertThat(outline.has("links")).isFalse();
+    }
+
+    @Test
+    void quickRecordAndAppendUsePermissionAwareWritesAndOptionalVersions() throws Exception {
+        UUID ws = createWorkspace("Knowledge writes");
+        UUID node = createNode(ws, "Concurrency");
+        String token = createConnection("Writer", "codex", List.of(ws), List.of("read", "write")).token();
+        String capture = createConnection("Capture only", "codex", List.of(ws), List.of("capture")).token();
+        JsonNode inbox = toolResult(capture, "quick_record", Map.of("workspaceId", ws, "nodeId", node,
+                "title", "Inbox idea", "priority", "urgent", "resources", List.of("https://learning.example.com")));
+        assertThat(inbox.path("inbox").asBoolean()).isTrue();
+        assertThat(inbox.path("resourceCount").asInt()).isOne();
+        assertThat(toolResult(token, "get_task_detail", Map.of("workspaceId", ws, "taskId", inbox.path("id").asText()))
+                .path("priority").asText()).isEqualTo("urgent");
+        assertToolError(capture, "quick_record", Map.of("workspaceId", ws,
+                "title", "Invalid resource", "resources", List.of("file:///tmp/invalid")), "BAD_REQUEST");
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM tasks WHERE workspace_id = ?", Integer.class, ws))
+                .isOne();
+
+        JsonNode recorded = toolResult(token, "quick_record", Map.of("workspaceId", ws, "nodeId", node,
+                "title", "Transaction", "markdown", "Initial"));
+        String task = recorded.path("id").asText();
+        assertThat(recorded.path("nodeId").asText()).isEqualTo(node.toString());
+        String done = StreamSupport.stream(toolResult(token, "list_workflow_statuses", Map.of("workspaceId", ws))
+                .spliterator(), false).filter(status -> status.path("category").asText().equals("done"))
+                .findFirst().orElseThrow().path("id").asText();
+        JsonNode append = toolResult(token, "append_content", Map.of("workspaceId", ws, "targetType", "task",
+                "targetId", task, "heading", "边界推演", "markdown", "Serialized writes", "statusId", done));
+        assertThat(append.fieldNames()).toIterable().containsExactlyInAnyOrder("id", "version", "updatedLength");
+        assertThat(append.path("version").asLong()).isEqualTo(1);
+        JsonNode nodeAppend = toolResult(token, "append_content", Map.of("workspaceId", ws, "targetType", "knowledge_node",
+                "targetId", node, "heading", "Mechanism", "markdown", "Row locking"));
+        assertThat(nodeAppend.path("version").asLong()).isEqualTo(1);
+        assertThat(toolResult(capture, "append_content", Map.of("workspaceId", ws, "targetType", "task",
+                "targetId", task, "markdown", "Progress")).has("commentId")).isTrue();
+        assertToolError(capture, "append_content", Map.of("workspaceId", ws, "targetType", "task",
+                "targetId", task, "markdown", "Progress", "statusId", done), "BAD_REQUEST");
+
+        JsonNode updatedTask = toolResult(token, "update_task", Map.of("workspaceId", ws, "taskId", task, "title", "Updated task"));
+        assertThat(updatedTask.path("title").asText()).isEqualTo("Updated task");
+        assertThat(updatedTask.path("description").asText()).isEqualTo("Initial\n\n### 边界推演\nSerialized writes");
+        assertThat(updatedTask.path("statusId").asText()).isEqualTo(done);
+        JsonNode updatedNode = toolResult(token, "update_knowledge_node", Map.of("workspaceId", ws, "nodeId", node, "name", "Locks"));
+        assertThat(updatedNode.path("name").asText()).isEqualTo("Locks");
+        assertThat(updatedNode.path("description").asText()).isEqualTo("### Mechanism\nRow locking");
+        assertToolError(token, "update_task", Map.of("workspaceId", ws, "taskId", task, "version", 0, "title", "Stale"), "CONFLICT");
+        assertToolError(token, "update_knowledge_node", Map.of("workspaceId", ws, "nodeId", node, "version", 0, "name", "Stale"), "CONFLICT");
+
+        try (var executor = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var a = executor.submit(() -> toolResult(token, "append_content", Map.of("workspaceId", ws, "targetType", "task",
+                    "targetId", task, "markdown", "Concurrent A")));
+            var b = executor.submit(() -> toolResult(token, "append_content", Map.of("workspaceId", ws, "targetType", "task",
+                    "targetId", task, "markdown", "Concurrent B")));
+            assertThat(List.of(a.get().path("version").asLong(), b.get().path("version").asLong()))
+                    .containsExactlyInAnyOrder(3L, 4L);
+        }
+        assertThat(toolResult(token, "get_task_detail", Map.of("workspaceId", ws, "taskId", task))
+                .path("description").asText()).contains("Concurrent A", "Concurrent B");
+    }
+
+    @Test
+    void batchLinkingSkipsExistingEdgesAndRollsBackAnInvalidBatch() throws Exception {
+        UUID ws = createWorkspace("Knowledge links");
+        UUID source = createNode(ws, "WAL");
+        UUID target = createNode(ws, "Raft");
+        String task = createTask(ws, source, "Apply Raft").path("id").asText();
+        String blocker = createTask(ws, target, "Read the paper").path("id").asText();
+        String token = createConnection("Organize", "codex", List.of(ws), List.of("read", "organize")).token();
+        Map<String, Object> args = Map.of("workspaceId", ws,
+                "nodeLinks", List.of(Map.of("sourceNodeId", source, "targetNodeId", target)),
+                "taskNodes", List.of(Map.of("taskId", task, "nodeId", target)),
+                "taskDependencies", List.of(Map.of("taskId", task, "blockerTaskId", blocker)));
+        JsonNode first = toolResult(token, "link_knowledge", args);
+        assertThat(first.path("createdCount").asInt()).isEqualTo(3);
+        assertThat(first.path("skippedCount").asInt()).isZero();
+        JsonNode repeat = toolResult(token, "link_knowledge", args);
+        assertThat(repeat.path("createdCount").asInt()).isZero();
+        assertThat(repeat.path("skippedCount").asInt()).isEqualTo(3);
+
+        assertToolError(token, "link_knowledge", Map.of("workspaceId", ws,
+                "nodeLinks", List.of(Map.of("sourceNodeId", target, "targetNodeId", source)),
+                "taskDependencies", List.of(Map.of("taskId", blocker, "blockerTaskId", task))), "CONFLICT");
+        JsonNode batch = toolResult(token, "batch_get_knowledge", Map.of("workspaceId", ws,
+                "nodeIds", List.of(source, target), "taskIds", List.of(task, blocker)));
+        assertThat(batch.path("nodes").get(0).path("outgoingLinks")).hasSize(1);
+        assertThat(batch.path("nodes").get(1).path("backlinks")).hasSize(1);
+        assertThat(batch.path("nodes").get(1).path("outgoingLinks")).isEmpty();
+        assertThat(batch.path("tasks").get(0).path("linkedNodes")).hasSize(1);
+        assertThat(batch.path("tasks").get(0).path("blockedBy")).hasSize(1);
+        assertThat(batch.path("tasks").get(1).path("blocking")).hasSize(1);
     }
 
     private String toolCallBody(String tool, Map<String, Object> arguments) throws Exception {

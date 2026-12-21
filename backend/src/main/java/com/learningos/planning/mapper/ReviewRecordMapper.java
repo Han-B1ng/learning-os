@@ -37,7 +37,7 @@ public interface ReviewRecordMapper extends BaseMapper<ReviewRecordEntity> {
                   reviewed_at DESC, created_at DESC
                 </otherwise>
               </choose>
-            LIMIT #{limit}
+            <if test="limit != null">LIMIT #{limit}</if>
             </script>
             """)
     List<ReviewRecordEntity> findFiltered(
@@ -45,7 +45,7 @@ public interface ReviewRecordMapper extends BaseMapper<ReviewRecordEntity> {
             @Param("nodeId") UUID nodeId,
             @Param("taskId") UUID taskId,
             @Param("dueBefore") LocalDate dueBefore,
-            @Param("limit") int limit
+            @Param("limit") Integer limit
     );
 
     @Select("""

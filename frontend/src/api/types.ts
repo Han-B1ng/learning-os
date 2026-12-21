@@ -839,3 +839,6 @@ export interface BootstrapResponse {
   session: SessionSnapshot
   workspaces: WorkspaceResponse[]
 }
+
+// GET /api/v1/mcp/skill.md, text/markdown.
+export type LearningOsSkillMarkdown = string

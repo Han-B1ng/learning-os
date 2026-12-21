@@ -111,6 +111,12 @@ function parseExportedInterfaces(filePath: string): Map<string, Set<string>> {
 }
 
 describe('OpenAPI contract sync with src/api/types.ts', () => {
+  it('documents the public Skill as a Markdown string', () => {
+    const spec = JSON.parse(fs.readFileSync(openApiPath, 'utf8'))
+    const response = spec.paths['/api/v1/mcp/skill.md'].get.responses['200']
+    expect(response.content['text/markdown'].schema.type).toBe('string')
+  })
+
   it('exports every OpenAPI component schema (except JsonNode) with identical property keys', () => {
     const openApi = JSON.parse(fs.readFileSync(openApiPath, 'utf8')) as {
       components: { schemas: Record<string, { properties?: Record<string, unknown> }> }

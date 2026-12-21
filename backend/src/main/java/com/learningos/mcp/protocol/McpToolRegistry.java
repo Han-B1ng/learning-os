@@ -39,7 +39,31 @@ public final class McpToolRegistry {
         }
     }
 
+    private static final Map<String, Object> UUID_PROPERTY = Map.of("type", "string", "format", "uuid");
+
     private static final List<ToolDefinition> TOOLS = List.of(
+            tool("search_knowledge", "Find nodes, tasks, reviews and resources with snippets.", Set.of("read"),
+                    List.of("workspaceId", "query"), "query", Map.of("type", "string"),
+                    "types", array(choice("node", "task", "review", "resource")),
+                    "nodeId", UUID_PROPERTY, "includeSubtree", Map.of("type", "boolean"),
+                    "limit", Map.of("type", "integer", "minimum", 1, "maximum", 50, "default", 15)),
+            tool("batch_get_knowledge", "Read full nodes and tasks. Include defaults to all context.", Set.of("read"),
+                    List.of("workspaceId"), "nodeIds", Map.of("type", "array", "items", UUID_PROPERTY, "maxItems", 20),
+                    "taskIds", Map.of("type", "array", "items", UUID_PROPERTY, "maxItems", 20),
+                    "include", array(choice("stats", "links", "tasks", "subtasks", "dependencies", "resources", "reviews"))),
+            tool("quick_record", "Create a task with resources. Assign a node with write permission, otherwise use Inbox.",
+                    Set.of("capture", "write"), List.of("workspaceId", "title"), "title", Map.of("type", "string", "maxLength", 300),
+                    "markdown", Map.of("type", "string"), "nodeId", UUID_PROPERTY,
+                    "priority", choice("urgent", "high", "medium", "low", "none"),
+                    "resources", array(Map.of("type", "string", "format", "uri"))),
+            tool("append_content", "Append Markdown. Capture-only adds a comment. Write can also set task status.",
+                    Set.of("capture", "write"), List.of("workspaceId", "targetType", "targetId", "markdown"),
+                    "targetType", choice("task", "knowledge_node"), "targetId", UUID_PROPERTY,
+                    "markdown", Map.of("type", "string"), "heading", Map.of("type", "string"), "statusId", UUID_PROPERTY),
+            tool("link_knowledge", "Add graph links, task nodes and dependencies. Skips duplicates.",
+                    Set.of("organize", "write"), List.of("workspaceId"),
+                    "nodeLinks", pairs("sourceNodeId", "targetNodeId"), "taskNodes", pairs("taskId", "nodeId"),
+                    "taskDependencies", pairs("taskId", "blockerTaskId")),
             new ToolDefinition(
                     "list_workspaces",
                     "List active workspaces authorized for this AI connection.",
@@ -53,6 +77,7 @@ public final class McpToolRegistry {
                     schema(
                             orderedMap(
                                     "workspaceId", uuidProp("Authorized workspace UUID"),
+                                    "compact", Map.of("type", "boolean"),
                                     "includeArchived", Map.of("type", "boolean", "description", "Include archived knowledge nodes (default false)")
                             ),
                             List.of("workspaceId")
@@ -103,6 +128,8 @@ public final class McpToolRegistry {
                                     "includeSubtree", Map.of("type", "boolean", "description", "When nodeId is provided, include tasks in all descendant knowledge nodes (default false)"),
                                     "statusId", uuidProp("Optional workflow status UUID filter"),
                                     "priority", Map.of("type", "string", "description", "Optional priority filter (urgent, high, medium, low, none)"),
+                                    "query", Map.of("type", "string"),
+                                    "compact", Map.of("type", "boolean"),
                                     "includeInbox", Map.of("type", "boolean", "description", "Include unassigned Inbox tasks (default false)"),
                                     "includeSnoozed", Map.of("type", "boolean", "description", "Include currently snoozed tasks (default false)"),
                                     "limit", Map.of("type", "integer", "description", "Max tasks returned (1..50, default 20)")
@@ -158,7 +185,7 @@ public final class McpToolRegistry {
             ),
             new ToolDefinition(
                     "update_task",
-                    "Update task title, description, statusId, priority, dates, snooze, or sort with optimistic locking (version required).",
+                    "Update task title, description, statusId, priority, dates, snooze, or sort with optimistic locking (optional version).",
                     Set.of("write"),
                     schema(
                             orderedMap(
@@ -175,7 +202,7 @@ public final class McpToolRegistry {
                                     "clearSnooze", Map.of("type", "boolean", "description", "Set true to clear snoozedUntil"),
                                     "sort", Map.of("type", "integer", "description", "Updated sort order")
                             ),
-                            List.of("workspaceId", "taskId", "version")
+                            List.of("workspaceId", "taskId")
                     )
             ),
             new ToolDefinition(
@@ -227,7 +254,7 @@ public final class McpToolRegistry {
             ),
             new ToolDefinition(
                     "update_knowledge_node",
-                    "Update node metadata or favorite status with optimistic locking.",
+                    "Update node metadata or favorite status with optional optimistic locking.",
                     Set.of("organize", "write"),
                     schema(
                             orderedMap(
@@ -240,7 +267,7 @@ public final class McpToolRegistry {
                                     "sort", Map.of("type", "integer"),
                                     "isFavorite", Map.of("type", "boolean")
                             ),
-                            List.of("workspaceId", "nodeId", "version")
+                            List.of("workspaceId", "nodeId")
                     )
             ),
             new ToolDefinition(
@@ -432,6 +459,25 @@ public final class McpToolRegistry {
         return TOOLS.stream()
                 .filter(tool -> tool.name().equals(name))
                 .findFirst();
+    }
+
+    private static ToolDefinition tool(String name, String description, Set<String> permissions,
+                                       List<String> required, Object... fields) {
+        Map<String, Object> properties = orderedMap("workspaceId", UUID_PROPERTY);
+        properties.putAll(orderedMap(fields));
+        return new ToolDefinition(name, description, permissions, schema(properties, required));
+    }
+
+    private static Map<String, Object> choice(String... values) {
+        return Map.of("type", "string", "enum", List.of(values));
+    }
+
+    private static Map<String, Object> array(Map<String, Object> items) {
+        return Map.of("type", "array", "items", items);
+    }
+
+    private static Map<String, Object> pairs(String source, String target) {
+        return array(schema(Map.of(source, UUID_PROPERTY, target, UUID_PROPERTY), List.of(source, target)));
     }
 
     private static Map<String, Object> progressCommentSchema() {

@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.learningos.knowledge.entity.KnowledgeLinkEntity;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
@@ -12,6 +13,16 @@ import java.util.UUID;
 
 @Mapper
 public interface KnowledgeLinkMapper extends BaseMapper<KnowledgeLinkEntity> {
+
+    @Insert("""
+            INSERT INTO knowledge_links (id, workspace_id, source_node_id, target_node_id, created_at)
+            VALUES (#{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler},
+                    #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler},
+                    #{sourceNodeId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler},
+                    #{targetNodeId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}, #{createdAt})
+            ON CONFLICT ON CONSTRAINT uq_knowledge_links_workspace_pair DO NOTHING
+            """)
+    int insertIfAbsent(KnowledgeLinkEntity link);
 
     @Select("""
             SELECT kl.id, kl.workspace_id, kl.source_node_id, kl.target_node_id, kl.created_at

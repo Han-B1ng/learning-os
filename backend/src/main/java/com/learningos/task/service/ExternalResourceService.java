@@ -118,6 +118,9 @@ public class ExternalResourceService {
             throw new IllegalArgumentException("URL must not be blank");
         }
         String trimmed = rawUrl.trim();
+        if (trimmed.codePointCount(0, trimmed.length()) > 2048) {
+            throw new IllegalArgumentException("URL must not exceed 2048 characters");
+        }
         String lower = trimmed.toLowerCase(Locale.ROOT);
         if (!lower.startsWith("http://") && !lower.startsWith("https://")) {
             throw new IllegalArgumentException("URL must start with http:// or https://");
