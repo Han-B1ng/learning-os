@@ -95,6 +95,11 @@ class OpenApiExportIntegrationTest extends AbstractPostgresIntegrationTest {
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/links")).isTrue();
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/links/{linkId}")).isTrue();
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/graph")).isTrue();
+        assertThat(paths.path("/api/v1/workspaces/{workspaceId}/graph/search")
+                .at("/get/responses/200/content/application~1json/schema/items/$ref").asText())
+                .isEqualTo("#/components/schemas/KnowledgeSearchHit");
+        assertThat(paths.path("/api/v1/workspaces/{workspaceId}/export.zip")
+                .at("/get/responses/200/content/application~1zip/schema/format").asText()).isEqualTo("binary");
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/nodes/{nodeId}/local-graph")).isTrue();
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/nodes/{nodeId}/backlinks")).isTrue();
         assertThat(paths.has("/api/v1/workspaces/{workspaceId}/tasks/from-template")).isTrue();

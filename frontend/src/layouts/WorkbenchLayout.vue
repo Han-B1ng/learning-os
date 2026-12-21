@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { useQueryClient } from '@tanstack/vue-query'
 import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue'
-import { Box, ChevronDown, ChevronRight, Copy, Layers, Link2, PanelLeft, Plus, Search, SquarePen } from 'lucide-vue-next'
+import { Box, CalendarRange, ChevronDown, ChevronRight, Copy, Inbox, Layers, Link2, Network, PanelLeft, Plus, Search, SquarePen } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import { normalizeApiError } from '@/api/client'
+import type { KnowledgeSearchHit } from '@/api/types'
 import {
   prefetchRouteData,
   useInboxQuery,
@@ -59,6 +60,18 @@ const treePanel = ref<InstanceType<typeof KnowledgeTreePanel> | null>(null)
 const workspaceOpen = ref(true)
 const viewsOpen = ref(true)
 const overlay = ref<'commands' | 'capture' | null>(null)
+const narrow = ref(false)
+const sidebarOverlay = computed(() => narrow.value && !store.sidebarCollapsed)
+let mobileViewport: MediaQueryList | undefined
+
+function updateViewport() {
+  narrow.value = mobileViewport?.matches ?? false
+  if (narrow.value) store.setSidebarOpen(false, false)
+}
+
+function closeSidebar() {
+  store.setSidebarOpen(false, false)
+}
 const captureNodeId = ref<string>()
 const benchmark = computed(() => route.name === 'graph-benchmark')
 const navigation = [...personalNavigation, ...Object.values(workspaceNavigation)]
@@ -103,10 +116,15 @@ function handleSettingsKey(event: KeyboardEvent) {
   void router.push('/settings')
 }
 onMounted(() => {
-  if (window.matchMedia('(max-width: 620px)').matches) store.setSidebarOpen(false, false)
+  mobileViewport = window.matchMedia('(width < 768px)')
+  updateViewport()
+  mobileViewport.addEventListener('change', updateViewport)
   window.addEventListener('keydown', handleSettingsKey)
 })
-onUnmounted(() => window.removeEventListener('keydown', handleSettingsKey))
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleSettingsKey)
+  mobileViewport?.removeEventListener('change', updateViewport)
+})
 
 async function copyTask(kind: 'id' | 'link') {
   if (!task.value) return
@@ -140,9 +158,7 @@ watch(workspaceList, (list) => {
 }, { immediate: true })
 
 watch(() => route.fullPath, () => {
-  if (window.matchMedia('(max-width: 620px)').matches && !store.sidebarCollapsed) {
-    store.setSidebarOpen(false, false)
-  }
+  if (sidebarOverlay.value) closeSidebar()
 })
 
 function switchWorkspace(id: string) {
@@ -152,6 +168,12 @@ function switchWorkspace(id: string) {
   store.setActiveWorkspaceId(id)
   if (route.name === 'node' || route.name === 'saved-view') void router.push(store.defaultHome)
   else if (shellTaskId.value) routeTaskId.value = null
+}
+
+function openSearchHit(hit: KnowledgeSearchHit) {
+  const query = hit.taskId ? { task: hit.taskId } : {}
+  if (hit.nodeId) void router.push({ name: 'node', params: { nodeId: hit.nodeId }, query })
+  else if (hit.taskId) void router.push({ name: 'my-tasks', query })
 }
 
 function openCapture() {
@@ -288,7 +310,8 @@ useHotkeys({
         @keydown.right.prevent="store.setSidebarWidth(store.sidebarWidth + 10)" />
     </aside>
 
-    <div class="wb-main">
+    <button v-if="sidebarOverlay" class="wb-mobile-scrim" type="button" aria-label="收起侧栏" @click="closeSidebar" />
+    <div class="wb-main" :inert="sidebarOverlay">
       <header class="wb-topbar">
         <button type="button" class="wb-icon" :aria-label="store.sidebarCollapsed ? '展开侧栏' : '收起侧栏'" aria-keyshortcuts="[" @click="store.toggleSidebar()">
           <PanelLeft class="size-4" />
@@ -359,8 +382,16 @@ useHotkeys({
       </main>
     </div>
 
+    <nav v-if="workspaceId && !benchmark" class="wb-mobile-nav" :inert="sidebarOverlay" aria-label="移动工作台快捷操作">
+      <RouterLink :to="{ name: 'inbox' }"><Inbox aria-hidden="true" />收件箱</RouterLink>
+      <button type="button" @click="openCapture"><Plus aria-hidden="true" />快速捕获</button>
+      <button type="button" @click="overlay = 'commands'"><Search aria-hidden="true" />全局搜索</button>
+      <RouterLink :to="{ name: 'planning', query: { tab: 'reviews' } }"><CalendarRange aria-hidden="true" />规划与温习</RouterLink>
+      <RouterLink :to="{ name: 'graph' }"><Network aria-hidden="true" />知识树/图谱</RouterLink>
+    </nav>
+
     <CreateSavedView v-if="workspaceId" :key="workspaceId" v-model="createViewOpen" :workspace-id="workspaceId" :nodes="flatNodes" />
-    <CommandPalette :open="overlay === 'commands'" :commands="commands" @close="overlay = null" />
+    <CommandPalette :open="overlay === 'commands'" :commands="commands" :workspace-id="workspaceId" @select-hit="openSearchHit" @close="overlay = null" />
     <QuickCapture v-if="workspaceId" :key="workspaceId" :open="overlay === 'capture'" :workspace-id="workspaceId" :nodes="flatNodes" :initial-node-id="captureNodeId" @close="overlay = null" />
   </div>
 </template>

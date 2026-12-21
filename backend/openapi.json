@@ -1237,6 +1237,45 @@
         },
         "type" : "object"
       },
+      "KnowledgeSearchHit" : {
+        "description" : "Workspace knowledge search result",
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "identifier" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "nodeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "nodePath" : {
+            "type" : "string"
+          },
+          "snippet" : {
+            "type" : "string"
+          },
+          "taskId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "type" : {
+            "enum" : [ "node", "task", "review", "resource" ],
+            "type" : "string"
+          },
+          "url" : {
+            "description" : "External URL for resource hits",
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "label", "nodePath", "snippet", "type" ],
+        "type" : "object"
+      },
       "KnowledgeTreeNodeResponse" : {
         "description" : "Recursive knowledge tree node representation",
         "properties" : {
@@ -3846,6 +3885,43 @@
         "tags" : [ "Workspace Events" ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/export.zip" : {
+      "get" : {
+        "operationId" : "export",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/zip" : {
+                "schema" : {
+                  "format" : "binary",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "Workspace Markdown ZIP archive",
+            "headers" : {
+              "Content-Disposition" : {
+                "schema" : {
+                  "type" : "string"
+                },
+                "style" : "simple"
+              }
+            }
+          }
+        },
+        "summary" : "Download the workspace as a Markdown directory tree",
+        "tags" : [ "workspace-export-controller" ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/graph" : {
       "get" : {
         "operationId" : "getWorkspaceGraph",
@@ -3879,6 +3955,83 @@
           }
         },
         "summary" : "Fetch knowledge nodes with subtree-aggregated task statistics and default color keys (excludes archived nodes by default)",
+        "tags" : [ "Knowledge Graph" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/graph/search" : {
+      "get" : {
+        "operationId" : "search",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "q",
+          "required" : true,
+          "schema" : {
+            "minLength" : 1,
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "types",
+          "required" : false,
+          "schema" : {
+            "default" : [ "node", "task", "review", "resource" ],
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        }, {
+          "in" : "query",
+          "name" : "nodeId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "includeSubtree",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "default" : 20,
+            "format" : "int32",
+            "maximum" : 50,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/KnowledgeSearchHit"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Search workspace knowledge, task notes, reviews, and resources",
         "tags" : [ "Knowledge Graph" ]
       }
     },

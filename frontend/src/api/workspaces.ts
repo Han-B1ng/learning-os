@@ -23,3 +23,12 @@ export async function updateWorkspace(
   const { data } = await apiClient.patch<WorkspaceResponse>(`/api/v1/workspaces/${workspaceId}`, payload)
   return data
 }
+
+export async function exportWorkspace(workspaceId: UUID) {
+  const { data, headers } = await apiClient.get<Blob>(`/api/v1/workspaces/${workspaceId}/export.zip`, {
+    responseType: 'blob',
+    headers: { Accept: 'application/zip, application/json' },
+    timeout: 0,
+  })
+  return { blob: data, disposition: headers['content-disposition'] as string | undefined }
+}
