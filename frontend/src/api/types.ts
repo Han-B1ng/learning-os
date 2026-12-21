@@ -130,6 +130,7 @@ export interface CreateTaskFromTemplateRequest {
 }
 
 export interface CreateTaskRequest {
+  assigneeUserId?: UUID | null
   description?: string | null
   dueDate?: ISODate | null
   nodeId?: UUID | null
@@ -152,6 +153,8 @@ export interface CreateTaskTemplateRequest {
 }
 
 export interface CreateWorkspaceRequest {
+  teamId?: UUID | null
+  groupId?: UUID | null
   icon?: string | null
   issuePrefix?: string
   name: string
@@ -204,7 +207,7 @@ export interface GraphNodeResponse {
   todoCount: number
 }
 
-export interface InboxTaskResponse extends Omit<TaskResponse, 'archivedAt' | 'deletedAt'> {
+export interface InboxTaskResponse extends Omit<TaskResponse, 'archivedAt' | 'deletedAt' | 'assigneeUserId' | 'assigneeDisplayName'> {
   nodeId: null
   nodeName: null
   parentTaskId: null
@@ -336,6 +339,8 @@ export interface TaskLinkedNodeResponse {
 }
 
 export interface TaskResponse {
+  assigneeUserId?: UUID | null
+  assigneeDisplayName?: string | null
   archivedAt: ISODateTime | null
   createdAt: ISODateTime
   deletedAt: ISODateTime | null
@@ -506,6 +511,8 @@ export interface UpdateSavedViewRequest {
 }
 
 export interface UpdateTaskRequest {
+  assigneeUserId?: UUID | null
+  clearAssignee?: boolean
   clearSnooze?: boolean
   description?: string | null
   dueDate?: ISODate | null
@@ -519,6 +526,9 @@ export interface UpdateTaskRequest {
 }
 
 export interface UpdateWorkspaceRequest {
+  teamId?: UUID | null
+  groupId?: UUID | null
+  clearGroup?: boolean
   icon?: string | null
   name?: string
   version: number
@@ -541,6 +551,11 @@ export interface WorkspaceGraphResponse {
 }
 
 export interface WorkspaceResponse {
+  teamId?: UUID | null
+  teamName?: string | null
+  groupId?: UUID | null
+  groupName?: string | null
+  myRole?: WorkspaceRole
   createdAt: ISODateTime
   icon: string | null
   id: UUID
@@ -557,6 +572,7 @@ export interface WorkspaceTrashResponse {
 }
 
 export interface ListTasksParams {
+  assigneeUserId?: UUID
   nodeId?: UUID
   includeSubtree?: boolean
   statusId?: UUID
@@ -694,6 +710,8 @@ export interface CreateReviewRecordRequest {
 }
 
 export interface ReviewRecordResponse {
+  reviewerUserId?: UUID | null
+  reviewerDisplayName?: string | null
   createdAt: ISODateTime
   id: UUID
   nextReviewDate: ISODate | null
@@ -853,4 +871,66 @@ export interface KnowledgeSearchHit {
   nodePath: string
   snippet: string
   url?: string | null
+}
+
+export type WorkspaceRole = 'owner' | 'admin' | 'member' | 'viewer'
+
+export interface TeamResponse {
+  id: UUID
+  name: string
+  slug: string
+  description: string | null
+  icon: string | null
+  myRole: WorkspaceRole
+  memberCount: number
+  workspaceCount: number
+}
+
+export interface CreateTeamRequest {
+  name: string
+  slug?: string
+  description?: string
+  icon?: string
+}
+
+export interface UpdateTeamRequest {
+  name?: string
+  description?: string
+  icon?: string
+}
+
+export interface AddTeamMemberRequest {
+  email: string
+  role: Exclude<WorkspaceRole, 'owner'>
+}
+
+export interface UpdateTeamMemberRequest {
+  role: WorkspaceRole
+}
+
+export interface WorkspaceMemberResponse {
+  userId: UUID
+  email: string
+  displayName: string
+  role: WorkspaceRole
+  createdAt: string
+}
+
+export interface WorkspaceGroupResponse {
+  id: UUID
+  ownerUserId: UUID | null
+  teamId: UUID | null
+  name: string
+  sort: number
+}
+
+export interface CreateWorkspaceGroupRequest {
+  teamId?: UUID
+  name: string
+  sort?: number
+}
+
+export interface UpdateWorkspaceGroupRequest {
+  name?: string
+  sort?: number
 }

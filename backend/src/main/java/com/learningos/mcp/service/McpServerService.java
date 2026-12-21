@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.learningos.activity.service.ActivityService;
 import com.learningos.common.identity.RequestActor;
 import com.learningos.common.web.ConflictException;
+import com.learningos.common.web.ForbiddenException;
 import com.learningos.common.web.ResourceNotFoundException;
 import com.learningos.graph.service.GraphService;
 import com.learningos.graph.service.KnowledgeSearchService;
@@ -207,6 +208,8 @@ public class McpServerService {
             return jsonRpcResult(id, toolSuccess(payload));
         } catch (ResourceNotFoundException ex) {
             return jsonRpcResult(id, toolError("NOT_FOUND", "Resource not found or workspace not authorized"));
+        } catch (ForbiddenException ex) {
+            return jsonRpcResult(id, toolError("FORBIDDEN", ex.getMessage()));
         } catch (ConflictException | DuplicateKeyException | OptimisticLockingFailureException ex) {
             return jsonRpcResult(id, toolError("CONFLICT", ex.getMessage() != null ? ex.getMessage() : "Resource conflict"));
         } catch (IllegalArgumentException ex) {
@@ -224,7 +227,7 @@ public class McpServerService {
             case "list_workspaces" -> workspaceService.listWorkspaces();
             case "list_workflow_statuses" -> {
                 UUID workspaceId = requireUuid(args, "workspaceId");
-                workspaceAccessApi.requireOwnedWorkspace(workspaceId, actor.user().id());
+                workspaceAccessApi.requireWorkspaceRead(workspaceId, actor.user().id());
                 yield workflowStatusApi.listByWorkspaceId(workspaceId);
             }
             case "list_activities" -> {
@@ -277,7 +280,8 @@ public class McpServerService {
                         ? Math.max(1, Math.min(MAX_TASK_LIMIT, args.get("limit").asInt()))
                         : DEFAULT_TASK_LIMIT;
                 List<TaskResponse> tasks = taskService.listTasks(
-                        workspaceId, nodeId, includeSubtree, statusId, priority, includeInbox, includeSnoozed
+                        workspaceId, nodeId, includeSubtree, statusId, priority, includeInbox, includeSnoozed,
+                        optionalUuid(args, "assigneeUserId")
                 );
                 String query = optionalText(args, "query");
                 Pattern match = query == null || query.isBlank() ? null : Pattern.compile(query.strip(),
@@ -312,7 +316,8 @@ public class McpServerService {
                             optionalLocalDate(args, "startDate"),
                             optionalLocalDate(args, "dueDate"),
                             optionalInstant(args, "snoozedUntil"),
-                            optionalInt(args, "sort")
+                            optionalInt(args, "sort"),
+                            optionalUuid(args, "assigneeUserId")
                     )
             );
             case "update_task" -> taskService.updateTask(
@@ -328,7 +333,9 @@ public class McpServerService {
                             optionalInstant(args, "snoozedUntil"),
                             optionalBoolean(args, "clearSnooze"),
                             optionalInt(args, "sort"),
-                            optionalLong(args, "version")
+                            optionalLong(args, "version"),
+                            optionalUuid(args, "assigneeUserId"),
+                            optionalBoolean(args, "clearAssignee")
                     )
             );
             case "organize_task" -> taskService.organizeTask(
@@ -449,7 +456,7 @@ public class McpServerService {
             case "get_effective_node_workflow" -> {
                 UUID workspaceId = requireUuid(args, "workspaceId");
                 UUID nodeId = requireUuid(args, "nodeId");
-                workspaceAccessApi.requireOwnedWorkspace(workspaceId, actor.user().id());
+                workspaceAccessApi.requireWorkspaceRead(workspaceId, actor.user().id());
                 Map<String, Object> result = new LinkedHashMap<>();
                 result.put("workflow", workflowStatusApi.resolveEffectiveWorkflow(workspaceId, nodeId));
                 result.put("templates", taskTemplateApi.listEffectiveForNode(workspaceId, nodeId));
@@ -646,7 +653,7 @@ public class McpServerService {
         addAssociations(links, args, "nodeLinks", McpKnowledgeWrites.AssociationType.NODE_LINK, "sourceNodeId", "targetNodeId");
         addAssociations(links, args, "taskNodes", McpKnowledgeWrites.AssociationType.TASK_NODE, "taskId", "nodeId");
         addAssociations(links, args, "taskDependencies", McpKnowledgeWrites.AssociationType.TASK_DEPENDENCY, "taskId", "blockerTaskId");
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, actor.user().id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, actor.user().id());
         return knowledgeWrites.linkKnowledge(workspaceId, links);
     }
 

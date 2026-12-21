@@ -17,6 +17,8 @@ public record ReviewRecordResponse(
         LocalDate nextReviewDate,
         Instant reviewedAt,
         Instant createdAt,
+        UUID reviewerUserId,
+        String reviewerDisplayName,
         Instant updatedAt
 ) {
 }

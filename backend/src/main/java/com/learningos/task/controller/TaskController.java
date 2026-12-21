@@ -90,9 +90,10 @@ public class TaskController {
             @Parameter(description = "Include unassigned Inbox tasks when nodeId is not specified (default false)")
             @RequestParam(defaultValue = "false") boolean includeInbox,
             @Parameter(description = "Include tasks snoozed into the future (default false)")
-            @RequestParam(defaultValue = "false") boolean includeSnoozed
+            @RequestParam(defaultValue = "false") boolean includeSnoozed,
+            @RequestParam(required = false) UUID assigneeUserId
     ) {
-        return taskService.listTasks(workspaceId, nodeId, includeSubtree, statusId, priority, includeInbox, includeSnoozed);
+        return taskService.listTasks(workspaceId, nodeId, includeSubtree, statusId, priority, includeInbox, includeSnoozed, assigneeUserId);
     }
 
     @Operation(summary = "Get a single task together with subtasks, secondary linked nodes, and prerequisite dependencies")

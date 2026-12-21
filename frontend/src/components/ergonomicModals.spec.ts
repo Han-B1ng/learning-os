@@ -43,6 +43,7 @@ vi.mock('@/modules/planning/queries', async () => {
 vi.mock('@/api/queries', async () => {
   const { ref } = await import('vue')
   return {
+    useWorkspacesQuery: () => ({ data: ref([]) }),
     useNotionIntegrationStatusQuery: () => ({
       data: ref({
         connected: true,

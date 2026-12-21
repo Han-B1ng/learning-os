@@ -1,6 +1,7 @@
 package com.learningos.workspace.entity;
 
 import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -17,6 +18,27 @@ public class WorkspaceEntity {
     private UUID id;
 
     private UUID ownerUserId;
+
+    private UUID teamId;
+
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private UUID groupId;
+
+    public UUID getTeamId() {
+        return teamId;
+    }
+
+    public void setTeamId(UUID teamId) {
+        this.teamId = teamId;
+    }
+
+    public UUID getGroupId() {
+        return groupId;
+    }
+
+    public void setGroupId(UUID groupId) {
+        this.groupId = groupId;
+    }
 
     private String name;
 

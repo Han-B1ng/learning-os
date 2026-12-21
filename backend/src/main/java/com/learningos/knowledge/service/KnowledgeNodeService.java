@@ -60,7 +60,7 @@ public class KnowledgeNodeService implements KnowledgeTreeQueryApi {
     @Transactional
     public KnowledgeNodeResponse createNode(UUID workspaceId, CreateKnowledgeNodeRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         if (request.parentId() != null) {
             KnowledgeNodeEntity parent = knowledgeNodeMapper.findActiveByIdAndWorkspace(request.parentId(), workspaceId);
@@ -100,7 +100,7 @@ public class KnowledgeNodeService implements KnowledgeTreeQueryApi {
 
     public List<KnowledgeTreeNodeResponse> getTree(UUID workspaceId, boolean includeArchived) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceRead(workspaceId, user.id());
 
         List<KnowledgeNodeEntity> nodes = includeArchived
                 ? knowledgeNodeMapper.findActiveByWorkspaceOrdered(workspaceId)
@@ -124,7 +124,7 @@ public class KnowledgeNodeService implements KnowledgeTreeQueryApi {
     @Transactional
     public ActivityLogResponse addComment(UUID workspaceId, UUID nodeId, String body) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         String trimmedBody = CreateCommentRequest.normalizeBody(body);
         String name = knowledgeNodeMapper.findActiveNodeNameForShare(nodeId, workspaceId);
@@ -151,7 +151,7 @@ public class KnowledgeNodeService implements KnowledgeTreeQueryApi {
             UUID workspaceId, UUID nodeId, UpdateKnowledgeNodeRequest request, String content
     ) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         KnowledgeNodeEntity existing = knowledgeNodeMapper.findActiveNodeForUpdate(nodeId, workspaceId);
         if (existing == null) {
@@ -205,7 +205,7 @@ public class KnowledgeNodeService implements KnowledgeTreeQueryApi {
     @Transactional
     public KnowledgeNodeResponse moveNode(UUID workspaceId, UUID nodeId, MoveKnowledgeNodeRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         // DEC-030: Acquire workspace-scoped transaction advisory lock before cycle check and update.
         long workspaceLockKey = computeWorkspaceLockKey(workspaceId);
@@ -260,7 +260,7 @@ public class KnowledgeNodeService implements KnowledgeTreeQueryApi {
     @Transactional
     public KnowledgeNodeResponse archiveNode(UUID workspaceId, UUID nodeId, NodeVersionRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         knowledgeNodeMapper.acquireWorkspaceMoveLock(computeWorkspaceLockKey(workspaceId));
 
@@ -297,7 +297,7 @@ public class KnowledgeNodeService implements KnowledgeTreeQueryApi {
     @Transactional
     public KnowledgeNodeResponse unarchiveNode(UUID workspaceId, UUID nodeId, NodeVersionRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         knowledgeNodeMapper.acquireWorkspaceMoveLock(computeWorkspaceLockKey(workspaceId));
 
@@ -343,7 +343,7 @@ public class KnowledgeNodeService implements KnowledgeTreeQueryApi {
     @Transactional
     public KnowledgeNodeResponse trashNode(UUID workspaceId, UUID nodeId, NodeVersionRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         knowledgeNodeMapper.acquireWorkspaceMoveLock(computeWorkspaceLockKey(workspaceId));
 
@@ -376,7 +376,7 @@ public class KnowledgeNodeService implements KnowledgeTreeQueryApi {
     @Transactional
     public KnowledgeNodeResponse restoreNode(UUID workspaceId, UUID nodeId, RestoreKnowledgeNodeRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         knowledgeNodeMapper.acquireWorkspaceMoveLock(computeWorkspaceLockKey(workspaceId));
 
@@ -441,7 +441,7 @@ public class KnowledgeNodeService implements KnowledgeTreeQueryApi {
     @Transactional
     public void permanentlyDeleteNode(UUID workspaceId, UUID nodeId) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceAdmin(workspaceId, user.id());
 
         knowledgeNodeMapper.acquireWorkspaceMoveLock(computeWorkspaceLockKey(workspaceId));
 

@@ -5,6 +5,7 @@ import type { GraphColorKey, TaskResponse, WorkflowStatusResponse } from '@/api/
 import { formatDueDate, graphColorVar, PRIORITY_META } from './taskGrouping'
 
 const props = defineProps<{
+  readOnly?: boolean
   task: TaskResponse
   status?: WorkflowStatusResponse
   selected?: boolean
@@ -40,7 +41,7 @@ const resolvedNodeLabel = computed(() => props.nodeLabel ?? props.task.nodeName 
       :class="{ 'is-checked': isDone }"
       :aria-label="isDone ? `恢复任务 ${task.title}` : `完成任务 ${task.title}`"
       :aria-pressed="isDone"
-      :disabled="busy"
+      :disabled="busy || readOnly"
       @click.stop="emit('toggleDone', task)"
     >
       <Check v-if="isDone" class="size-3" :stroke-width="2.5" />

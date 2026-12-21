@@ -11,6 +11,25 @@ public class TaskViewRow {
 
     private UUID id;
     private UUID workspaceId;
+
+    private UUID assigneeUserId;
+    private String assigneeDisplayName;
+
+    public UUID getAssigneeUserId() {
+        return assigneeUserId;
+    }
+
+    public void setAssigneeUserId(UUID assigneeUserId) {
+        this.assigneeUserId = assigneeUserId;
+    }
+
+    public String getAssigneeDisplayName() {
+        return assigneeDisplayName;
+    }
+
+    public void setAssigneeDisplayName(String assigneeDisplayName) {
+        this.assigneeDisplayName = assigneeDisplayName;
+    }
     private String issuePrefix;
     private long taskNumber;
     private UUID nodeId;

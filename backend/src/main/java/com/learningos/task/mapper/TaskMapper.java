@@ -20,7 +20,8 @@ public interface TaskMapper extends BaseMapper<TaskEntity> {
             SELECT t.id, t.workspace_id, w.issue_prefix, t.task_number,
                    t.node_id, kn.name AS node_name, t.parent_task_id,
                    t.title, t.description, t.status_id, t.priority,
-                   t.start_date, t.due_date, t.snoozed_until,
+                   t.start_date, t.due_date, t.snoozed_until, t.assignee_user_id,
+                   assignee.display_name AS assignee_display_name,
                    EXISTS (
                        SELECT 1
                        FROM task_dependencies td
@@ -35,6 +36,7 @@ public interface TaskMapper extends BaseMapper<TaskEntity> {
                    t.sort, t.archived_at, t.deleted_at, t.version, t.created_at, t.updated_at
             FROM tasks t
             INNER JOIN workspaces w ON w.id = t.workspace_id
+            LEFT JOIN users assignee ON assignee.id = t.assignee_user_id
             LEFT JOIN knowledge_nodes kn ON kn.workspace_id = t.workspace_id AND kn.id = t.node_id
             """;
 
@@ -113,6 +115,9 @@ public interface TaskMapper extends BaseMapper<TaskEntity> {
               <if test="nodeId == null and !includeInbox">
                 AND t.node_id IS NOT NULL
               </if>
+              <if test="assigneeUserId != null">
+                AND t.assignee_user_id = #{assigneeUserId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              </if>
               <if test="statusId != null">
                 AND t.status_id = #{statusId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
               </if>
@@ -132,12 +137,13 @@ public interface TaskMapper extends BaseMapper<TaskEntity> {
             @Param("statusId") UUID statusId,
             @Param("priority") String priority,
             @Param("includeInbox") boolean includeInbox,
-            @Param("includeSnoozed") boolean includeSnoozed
+            @Param("includeSnoozed") boolean includeSnoozed,
+            @Param("assigneeUserId") UUID assigneeUserId
     );
 
     @Select("""
             SELECT id, workspace_id, task_number, node_id, parent_task_id, title, description, status_id,
-                   priority, start_date, due_date, snoozed_until, sort, archived_at, deleted_at, version, created_at, updated_at
+                   priority, start_date, due_date, snoozed_until, assignee_user_id, sort, archived_at, deleted_at, version, created_at, updated_at
             FROM tasks
             WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
               AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
@@ -147,7 +153,7 @@ public interface TaskMapper extends BaseMapper<TaskEntity> {
 
     @Select("""
             SELECT id, workspace_id, task_number, node_id, parent_task_id, title, description, status_id,
-                   priority, start_date, due_date, snoozed_until, sort, archived_at, deleted_at, version, created_at, updated_at
+                   priority, start_date, due_date, snoozed_until, assignee_user_id, sort, archived_at, deleted_at, version, created_at, updated_at
             FROM tasks
             WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
               AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
@@ -158,7 +164,7 @@ public interface TaskMapper extends BaseMapper<TaskEntity> {
 
     @Select("""
             SELECT id, workspace_id, task_number, node_id, parent_task_id, title, description, status_id,
-                   priority, start_date, due_date, snoozed_until, sort, archived_at, deleted_at, version, created_at, updated_at
+                   priority, start_date, due_date, snoozed_until, assignee_user_id, sort, archived_at, deleted_at, version, created_at, updated_at
             FROM tasks
             WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
               AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
@@ -169,7 +175,7 @@ public interface TaskMapper extends BaseMapper<TaskEntity> {
 
     @Select("""
             SELECT id, workspace_id, task_number, node_id, parent_task_id, title, description, status_id,
-                   priority, start_date, due_date, snoozed_until, sort, archived_at, deleted_at, version, created_at, updated_at
+                   priority, start_date, due_date, snoozed_until, assignee_user_id, sort, archived_at, deleted_at, version, created_at, updated_at
             FROM tasks
             WHERE id = #{id, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
               AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
@@ -210,6 +216,7 @@ public interface TaskMapper extends BaseMapper<TaskEntity> {
                 start_date = #{startDate},
                 due_date = #{dueDate},
                 snoozed_until = #{snoozedUntil},
+                assignee_user_id = #{assigneeUserId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler},
                 sort = #{sort},
                 version = version + 1,
                 updated_at = #{updatedAt}
@@ -228,6 +235,7 @@ public interface TaskMapper extends BaseMapper<TaskEntity> {
             @Param("startDate") java.time.LocalDate startDate,
             @Param("dueDate") java.time.LocalDate dueDate,
             @Param("snoozedUntil") Instant snoozedUntil,
+            @Param("assigneeUserId") UUID assigneeUserId,
             @Param("sort") int sort,
             @Param("expectedVersion") long expectedVersion,
             @Param("updatedAt") Instant updatedAt

@@ -41,7 +41,7 @@ public class SavedViewService {
     @Transactional
     public SavedViewResponse createView(UUID workspaceId, CreateSavedViewRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         SavedViewEntity entity = new SavedViewEntity();
         entity.setWorkspaceId(workspaceId);
@@ -59,7 +59,7 @@ public class SavedViewService {
 
     public List<SavedViewResponse> listViews(UUID workspaceId) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceRead(workspaceId, user.id());
 
         return savedViewMapper.findByWorkspaceOrdered(workspaceId).stream()
                 .map(this::toResponse)
@@ -69,7 +69,7 @@ public class SavedViewService {
     @Transactional
     public SavedViewResponse updateView(UUID workspaceId, UUID viewId, UpdateSavedViewRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         SavedViewEntity existing = savedViewMapper.findByIdAndWorkspace(viewId, workspaceId);
         if (existing == null) {
@@ -105,7 +105,7 @@ public class SavedViewService {
     @Transactional
     public void deleteView(UUID workspaceId, UUID viewId) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         int deleted = savedViewMapper.deleteByIdAndWorkspace(viewId, workspaceId);
         if (deleted == 0) {

@@ -15,26 +15,28 @@ public interface ReviewRecordMapper extends BaseMapper<ReviewRecordEntity> {
 
     @Select("""
             <script>
-            SELECT id, workspace_id, node_id, task_id, outcome, note, next_review_date, reviewed_at, created_at, updated_at
-            FROM review_records
-            WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+            SELECT r.id, r.workspace_id, r.node_id, r.task_id, r.reviewer_user_id, r.outcome, r.note, r.next_review_date, r.reviewed_at, r.created_at, r.updated_at,
+                   u.display_name AS reviewer_display_name
+            FROM review_records r
+            LEFT JOIN users u ON u.id = r.reviewer_user_id
+            WHERE r.workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
               <if test="nodeId != null">
-                AND node_id = #{nodeId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+                AND r.node_id = #{nodeId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
               </if>
               <if test="taskId != null">
-                AND task_id = #{taskId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+                AND r.task_id = #{taskId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
               </if>
               <if test="dueBefore != null">
-                AND next_review_date IS NOT NULL
-                AND next_review_date &lt;= #{dueBefore}
+                AND r.next_review_date IS NOT NULL
+                AND r.next_review_date &lt;= #{dueBefore}
               </if>
             ORDER BY
               <choose>
                 <when test="dueBefore != null">
-                  next_review_date ASC, reviewed_at DESC
+                  r.next_review_date ASC, r.reviewed_at DESC
                 </when>
                 <otherwise>
-                  reviewed_at DESC, created_at DESC
+                  r.reviewed_at DESC, r.created_at DESC
                 </otherwise>
               </choose>
             <if test="limit != null">LIMIT #{limit}</if>
@@ -49,7 +51,7 @@ public interface ReviewRecordMapper extends BaseMapper<ReviewRecordEntity> {
     );
 
     @Select("""
-            SELECT id, workspace_id, node_id, task_id, outcome, note, next_review_date, reviewed_at, created_at, updated_at
+            SELECT id, workspace_id, node_id, task_id, reviewer_user_id, outcome, note, next_review_date, reviewed_at, created_at, updated_at
             FROM review_records
             WHERE id = #{reviewId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
               AND workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}

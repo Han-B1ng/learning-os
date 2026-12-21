@@ -56,7 +56,7 @@ public class KnowledgeSearchService {
 
     private <T> List<T> search(UUID workspaceId, String query, List<String> types, UUID nodeId,
                                boolean subtree, int limit, boolean web, RowMapper<T> mapper) {
-        workspaces.requireOwnedWorkspace(workspaceId, users.requireCurrentUser().id());
+        workspaces.requireWorkspaceRead(workspaceId, users.requireCurrentUser().id());
         if (types.isEmpty()) {
             return List.of();
         }

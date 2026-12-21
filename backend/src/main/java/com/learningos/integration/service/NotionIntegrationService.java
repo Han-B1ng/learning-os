@@ -74,7 +74,7 @@ public class NotionIntegrationService {
     }
 
     public NotionIntegrationStatusResponse getStatus(UUID workspaceId) {
-        requireOwnedWorkspace(workspaceId);
+        workspaceAccessApi.requireWorkspaceRead(workspaceId, currentUserProvider.requireCurrentUser().id());
         WorkspaceIntegrationEntity entity = integrationMapper.findByWorkspaceAndProvider(workspaceId, PROVIDER_NOTION);
         return toStatusResponse(entity);
     }
@@ -84,7 +84,7 @@ public class NotionIntegrationService {
             UUID workspaceId,
             UpsertNotionIntegrationRequest request
     ) {
-        CurrentUser user = requireOwnedWorkspace(workspaceId);
+        CurrentUser user = requireWorkspaceAdmin(workspaceId);
         if (!cryptoService.isEncryptionAvailable()) {
             throw new ConflictException(
                     "Integration encryption key is not configured on this server (set INTEGRATION_ENCRYPTION_KEY)");
@@ -156,7 +156,7 @@ public class NotionIntegrationService {
 
     @Transactional
     public void disconnectNotion(UUID workspaceId) {
-        CurrentUser user = requireOwnedWorkspace(workspaceId);
+        CurrentUser user = requireWorkspaceAdmin(workspaceId);
         WorkspaceIntegrationEntity existing = integrationMapper.findByWorkspaceAndProvider(workspaceId, PROVIDER_NOTION);
         if (existing == null) {
             throw new ResourceNotFoundException("Notion integration is not connected for this workspace");
@@ -175,7 +175,7 @@ public class NotionIntegrationService {
     }
 
     public List<NotionPageSummaryResponse> searchPages(UUID workspaceId, NotionSearchRequest request) {
-        requireOwnedWorkspace(workspaceId);
+        workspaceAccessApi.requireWorkspaceRead(workspaceId, currentUserProvider.requireCurrentUser().id());
         String token = requireDecryptedToken(workspaceId);
         String query = request != null ? request.query() : null;
         int pageSize = request != null && request.pageSize() != null ? request.pageSize() : 20;
@@ -183,7 +183,7 @@ public class NotionIntegrationService {
     }
 
     public NotionPagePreviewResponse previewResource(UUID workspaceId, UUID resourceId) {
-        requireOwnedWorkspace(workspaceId);
+        workspaceAccessApi.requireWorkspaceRead(workspaceId, currentUserProvider.requireCurrentUser().id());
         TaskIntegrationAccessApi.ExternalResourceSnapshot resource =
                 taskIntegrationAccessApi.requireExternalResource(workspaceId, resourceId);
         String pageId = NotionApiClient.extractPageIdFromNotionUrl(resource.url());
@@ -197,7 +197,8 @@ public class NotionIntegrationService {
             UUID taskId,
             ArchiveTaskToNotionRequest request
     ) {
-        CurrentUser user = requireOwnedWorkspace(workspaceId);
+        CurrentUser user = currentUserProvider.requireCurrentUser();
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
         WorkspaceIntegrationEntity integration = requireIntegrationEntity(workspaceId);
         String token = cryptoService.decrypt(integration.getEncryptedCredentials());
 
@@ -333,9 +334,9 @@ public class NotionIntegrationService {
         );
     }
 
-    private CurrentUser requireOwnedWorkspace(UUID workspaceId) {
+    private CurrentUser requireWorkspaceAdmin(UUID workspaceId) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceAdmin(workspaceId, user.id());
         return user;
     }
 }

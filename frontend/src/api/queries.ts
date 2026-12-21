@@ -14,6 +14,7 @@ import { createConnection, listConnections, revokeConnection } from './aiConnect
 import { createLink, deleteLink } from './links'
 import { createResource, deleteResource, listResources } from './resources'
 import { createTemplate, deleteTemplate, listTemplates } from './templates'
+import { listTeamMembers, listTeams, listWorkspaceGroups, listWorkspaceMembers } from './collaboration'
 import { getWorkspaceTrash } from './trash'
 import { createView, deleteView, listViews, updateView } from './views'
 import { getWorkspaceGraph } from './graph'
@@ -267,11 +268,34 @@ export function useWorkspacesQuery() {
   })
 }
 
+export function useTeamsQuery() {
+  return useQuery({ queryKey: ['teams'], queryFn: listTeams })
+}
+
+export function useWorkspaceGroupsQuery() {
+  return useQuery({ queryKey: ['workspace-groups'], queryFn: listWorkspaceGroups })
+}
+
+export function useTeamMembersQuery(id: MaybeRefOrGetter<UUID | null>) {
+  return useQuery({
+    queryKey: computed(() => ['teams', toValue(id), 'members'] as const),
+    queryFn: ({ queryKey }) => listTeamMembers(queryKey[1]!),
+    enabled: computed(() => Boolean(toValue(id))),
+  })
+}
+
+export function useWorkspaceMembersQuery(id: WorkspaceId) {
+  return useWorkspaceQuery(id, 'members', listWorkspaceMembers, null)
+}
+
 export function useCreateWorkspaceMutation() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (payload: CreateWorkspaceRequest) => createWorkspace(payload),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.workspaces, exact: true }),
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.workspaces, exact: true }),
+      queryClient.invalidateQueries({ queryKey: ['teams'] }),
+    ]),
   })
 }
 

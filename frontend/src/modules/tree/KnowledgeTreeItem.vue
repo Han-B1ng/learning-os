@@ -16,6 +16,7 @@ const props = defineProps<{
   depth: number
   colors: ReadonlyMap<UUID, GraphColorKey>
   workspaceId?: UUID
+  readOnly?: boolean
 }>()
 const emit = defineEmits<{ action: [action: TreeAction, node: KnowledgeTreeNodeResponse] }>()
 
@@ -93,7 +94,7 @@ function run(action: TreeAction) {
         <ChevronDown v-if="expanded" class="size-3.5" />
         <ChevronRight v-else class="size-3.5" />
       </button>
-      <button type="button" class="wb-icon tree-extra ml-auto" :aria-label="`${node.name}操作`" :popovertarget="menuId">
+      <button v-if="!readOnly" type="button" class="wb-icon tree-extra ml-auto" :aria-label="`${node.name}操作`" :popovertarget="menuId">
         <MoreHorizontal class="size-4" />
       </button>
       <div :id="menuId" ref="menu" popover class="wb-popover">
@@ -110,6 +111,7 @@ function run(action: TreeAction) {
         :depth="depth + 1"
         :colors="colors"
         :workspace-id="workspaceId"
+        :read-only="readOnly"
         @action="(action, target) => emit('action', action, target)"
       />
     </ul>

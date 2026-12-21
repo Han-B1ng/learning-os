@@ -21,6 +21,16 @@ public class TaskEntity {
 
     private UUID workspaceId;
 
+    private UUID assigneeUserId;
+
+    public UUID getAssigneeUserId() {
+        return assigneeUserId;
+    }
+
+    public void setAssigneeUserId(UUID assigneeUserId) {
+        this.assigneeUserId = assigneeUserId;
+    }
+
     private Long taskNumber;
 
     private UUID nodeId;

@@ -28,6 +28,8 @@ public record TaskResponse(
         Instant deletedAt,
         Long version,
         Instant createdAt,
+        UUID assigneeUserId,
+        String assigneeDisplayName,
         Instant updatedAt
 ) {
 }

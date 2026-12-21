@@ -9,6 +9,7 @@ on:
     # GitHub evaluates paths for branch pushes only. Matching tags always run.
     paths:
       - 'desktop/**'
+      - '.github/workflows/desktop.yml'
   pull_request:
     paths:
       - 'desktop/**'

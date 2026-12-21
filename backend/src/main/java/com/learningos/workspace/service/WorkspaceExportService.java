@@ -59,9 +59,9 @@ public class WorkspaceExportService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Archive export(UUID workspaceId) throws IOException {
         UUID userId = users.requireCurrentUser().id();
-        access.requireOwnedWorkspace(workspaceId, userId);
-        WorkspaceEntity workspace = workspaces.findActiveByIdAndOwner(workspaceId, userId);
-        if (workspace == null) {
+        access.requireWorkspaceRead(workspaceId, userId);
+        WorkspaceEntity workspace = workspaces.selectById(workspaceId);
+        if (workspace == null || workspace.getDeletedAt() != null) {
             throw new ResourceNotFoundException("Workspace not found");
         }
 

@@ -52,7 +52,7 @@ public class ExternalResourceService {
     @Transactional
     public ExternalResourceResponse createResource(UUID workspaceId, CreateExternalResourceRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         if (request.nodeId() == null && request.taskId() == null) {
             throw new IllegalArgumentException("At least one of nodeId or taskId is required");
@@ -89,7 +89,7 @@ public class ExternalResourceService {
 
     public List<ExternalResourceResponse> listResources(UUID workspaceId, UUID nodeId, UUID taskId) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceRead(workspaceId, user.id());
 
         return externalResourceMapper.findByWorkspace(workspaceId, nodeId, taskId).stream()
                 .map(this::toResponse)
@@ -99,7 +99,7 @@ public class ExternalResourceService {
     @Transactional
     public void deleteResource(UUID workspaceId, UUID resourceId) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         int deleted = externalResourceMapper.deleteByIdAndWorkspace(resourceId, workspaceId);
         if (deleted == 0) {
