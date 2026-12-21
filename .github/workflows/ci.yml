@@ -4,6 +4,16 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      run_tests:
+        description: Run backend and frontend test suites
+        type: boolean
+        default: false
+      publish_images:
+        description: Build and push GHCR images for this ref
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -11,6 +21,7 @@ permissions:
 jobs:
   backend:
     name: Backend Build & Test
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_tests)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,6 +37,7 @@ jobs:
 
   frontend:
     name: Frontend Type-Check & Build
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_tests)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -47,7 +59,9 @@ jobs:
 
   images:
     name: Image (${{ matrix.image }})
-    needs: [backend, frontend]
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' && inputs.publish_images)
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -69,7 +83,7 @@ jobs:
         id: version
         run: echo "tag=sha-${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
       - name: Sign in to GHCR
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main'
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -80,7 +94,7 @@ jobs:
           context: .
           file: ${{ matrix.dockerfile }}
           platforms: linux/amd64
-          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          push: ${{ github.ref == 'refs/heads/main' }}
           tags: |
             ghcr.io/han-b1ng/learning-os-${{ matrix.image }}:${{ steps.version.outputs.tag }}
             ghcr.io/han-b1ng/learning-os-${{ matrix.image }}:main
