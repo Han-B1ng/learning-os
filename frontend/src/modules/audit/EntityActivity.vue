@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useWorkspaceRole } from '@/composables/useWorkspaceRole'
 import { computed, nextTick, ref, watch } from 'vue'
 import { ArrowUp, Circle, MessageSquare } from 'lucide-vue-next'
 import type { ActivityEntity } from '@/api/activities'
@@ -28,6 +29,8 @@ const events = computed(() => {
   return coalesceActivities(annotateActivities([...items.values()].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))), props.targetId)
 })
 const bodyOf = activityBody
+
+const { readonly: readOnly } = useWorkspaceRole(() => props.workspaceId)
 
 function excerpt(entry: (typeof events.value)[number]) {
   return bodyOf(entry)?.split('\n').find((line) => line.trim())?.replace(/^\s{0,3}[#>*-]+\s+/, '')?.slice(0, 100)
@@ -116,10 +119,10 @@ function start() {
       </li>
     </ol>
     <button v-if="mode === 'preview'" type="button" class="wb-button" @click="emit('viewAll')">查看全部</button>
-    <button v-if="mode === 'summary' && !composing" type="button" class="los-summary-trigger" @click="start">
+    <button v-if="!readOnly && mode === 'summary' && !composing" type="button" class="los-summary-trigger" @click="start">
       <MessageSquare class="size-4" /> 撰写阶段学习小结…
     </button>
-    <form v-if="mode === 'stream' || (mode === 'summary' && composing)" class="los-comment" @submit.prevent="submit">
+    <form v-if="!readOnly && (mode === 'stream' || (mode === 'summary' && composing))" class="los-comment" @submit.prevent="submit">
       <textarea ref="input" v-model="draft" rows="2" maxlength="20000" aria-label="学习进展"
         :placeholder="entityType === 'task' ? '记录学习进展、实验结论或复盘笔记…' : '记录阶段学习小结…'"
         @keydown.meta.enter.prevent="submit" @keydown.ctrl.enter.prevent="submit" />

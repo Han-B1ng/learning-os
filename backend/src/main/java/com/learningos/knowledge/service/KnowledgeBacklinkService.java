@@ -37,7 +37,7 @@ public class KnowledgeBacklinkService {
 
     public NodeBacklinksResponse getBacklinks(UUID workspaceId, UUID nodeId) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceRead(workspaceId, user.id());
 
         KnowledgeNodeEntity node = knowledgeNodeMapper.findActiveByIdAndWorkspace(nodeId, workspaceId);
         if (node == null) {

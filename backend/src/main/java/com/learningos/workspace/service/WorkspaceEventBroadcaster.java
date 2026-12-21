@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 /**
@@ -36,7 +37,7 @@ public class WorkspaceEventBroadcaster {
     private record UserWorkspaceKey(UUID workspaceId, UUID userId) {
     }
 
-    private record Subscription(UUID workspaceId, UUID userId, UUID sessionId, SseEmitter emitter) {
+    private record Subscription(UUID workspaceId, UUID userId, UUID sessionId, SseEmitter emitter, BooleanSupplier canRead) {
     }
 
     private final ConcurrentHashMap<UUID, Deque<Subscription>> workspaceSubscriptions = new ConcurrentHashMap<>();
@@ -56,8 +57,12 @@ public class WorkspaceEventBroadcaster {
     }
 
     public SseEmitter subscribe(UUID workspaceId, UUID userId, UUID sessionId) {
+        return subscribe(workspaceId, userId, sessionId, () -> true);
+    }
+
+    SseEmitter subscribe(UUID workspaceId, UUID userId, UUID sessionId, BooleanSupplier canRead) {
         SseEmitter emitter = emitterFactory.get();
-        Subscription subscription = new Subscription(workspaceId, userId, sessionId, emitter);
+        Subscription subscription = new Subscription(workspaceId, userId, sessionId, emitter, canRead);
         UserWorkspaceKey userKey = new UserWorkspaceKey(workspaceId, userId);
 
         List<Subscription> evicted = new ArrayList<>();
@@ -128,6 +133,9 @@ public class WorkspaceEventBroadcaster {
         payload.put("occurredAt", event.occurredAt() != null ? event.occurredAt().toString() : Instant.now().toString());
 
         for (Subscription sub : List.copyOf(subscribers)) {
+            if (!stillAuthorized(sub)) {
+                continue;
+            }
             try {
                 sub.emitter().send(SseEmitter.event()
                         .name("workspace_changed")
@@ -178,6 +186,9 @@ public class WorkspaceEventBroadcaster {
     public void sendHeartbeat() {
         for (Deque<Subscription> subscribers : workspaceSubscriptions.values()) {
             for (Subscription sub : List.copyOf(subscribers)) {
+                if (!stillAuthorized(sub)) {
+                    continue;
+                }
                 try {
                     sub.emitter().send(SseEmitter.event().comment("heartbeat"));
                 } catch (IOException | IllegalStateException ex) {
@@ -186,6 +197,15 @@ public class WorkspaceEventBroadcaster {
                 }
             }
         }
+    }
+
+    private boolean stillAuthorized(Subscription sub) {
+        if (sub.canRead().getAsBoolean()) {
+            return true;
+        }
+        removeSubscription(sub);
+        completeQuietly(sub.emitter());
+        return false;
     }
 
     public int activeSubscriptionCount(UUID workspaceId) {

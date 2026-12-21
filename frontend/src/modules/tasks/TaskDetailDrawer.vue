@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useWorkspaceRole } from '@/composables/useWorkspaceRole'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   ArrowDown,
@@ -39,6 +40,7 @@ import {
   useRemoveTaskLinkedNodeMutation,
   useResourcesQuery,
   useTaskDetailQuery,
+  useWorkspaceMembersQuery,
   useTasksQuery,
   useTrashTaskMutation,
   useUnarchiveTaskMutation,
@@ -80,6 +82,7 @@ const emit = defineEmits<{
 
 const router = useRouter()
 const store = useWorkbenchStore()
+const { readonly: readOnly } = useWorkspaceRole(() => props.workspaceId)
 
 const trashing = ref(false)
 
@@ -111,6 +114,33 @@ const trashTask = useTrashTaskMutation()
 const notionArchiveOpen = ref(false)
 const notionSearchOpen = ref(false)
 const previewResourceId = ref<UUID | null>(null)
+
+const assigneePopover = ref<InstanceType<typeof AnchoredPopover>>()
+const memberSearch = ref('')
+const assigneeError = ref('')
+const members = useWorkspaceMembersQuery(() => props.taskId ? props.workspaceId : null)
+const matchingMembers = computed(() => {
+  const search = memberSearch.value.trim().toLowerCase()
+  return (members.data.value ?? []).filter(member =>
+    [member.displayName, member.email].some(text => text.toLowerCase().includes(search)),
+  )
+})
+
+async function setAssignee(userId?: UUID) {
+  const task = detail.value
+  if (!task || readOnly.value) return
+  assigneeError.value = ''
+  try {
+    await updateTask.mutateAsync({
+      workspaceId: task.workspaceId,
+      taskId: task.id,
+      payload: { version: task.version, assigneeUserId: userId, clearAssignee: !userId },
+    })
+    assigneePopover.value?.close(true)
+  } catch (error) {
+    assigneeError.value = normalizeApiError(error).message
+  }
+}
 
 const detail = computed(() => detailQuery.data.value ?? null)
 const resources = computed(() => resourcesQuery.data.value ?? [])
@@ -610,14 +640,15 @@ async function handleTrash() {
             <input v-if="editingTitle" ref="formTitle" v-model="titleDraft" class="wb-field w-full los-task-title" maxlength="300"
               aria-label="任务标题" @blur="saveTitle" @keydown.enter.prevent="saveTitle" @keydown.esc.prevent.stop="editingTitle = false" />
             <h1 v-else class="los-task-title">
-              <button type="button" title="编辑任务标题" @click="editingTitle = true; nextTick(() => formTitle?.focus())">{{ detail.title }}</button>
+              <span v-if="readOnly">{{ detail.title }}</span>
+              <button v-else type="button" title="编辑任务标题" @click="editingTitle = true; nextTick(() => formTitle?.focus())">{{ detail.title }}</button>
             </h1>
         <!-- Learning Goal / Notes (Markdown + [[wikilinks]]) -->
         <section class="drawer-section">
           <div class="drawer-section-head">
             <h3>学习目标 / 备注</h3>
             <button
-              v-if="!editingDesc"
+              v-if="!readOnly && !editingDesc"
               type="button"
               class="wb-icon size-6!"
               aria-label="编辑学习目标与备注"
@@ -626,7 +657,7 @@ async function handleTrash() {
               <Pencil class="size-3.5" />
             </button>
           </div>
-          <div v-if="editingDesc" class="mt-2 grid gap-2">
+          <div v-if="!readOnly && editingDesc" class="mt-2 grid gap-2">
             <WikilinkTextarea
               v-model="descDraft"
               :nodes="nodes"
@@ -649,7 +680,7 @@ async function handleTrash() {
           <div
             v-else
             class="mt-2 cursor-text rounded-md p-1 -m-1 text-[13px] hover:bg-[var(--bg-surface-hover)]"
-            @click="editingDesc = true"
+            @click="!readOnly && (editingDesc = true)"
           >
             <MarkdownContent
               :text="detail.description" @open-task="emit('selectTask', $event)"
@@ -671,7 +702,7 @@ async function handleTrash() {
             <button
               type="button"
               class="wb-icon size-6!"
-              aria-label="新建子任务"
+              v-if="!readOnly" aria-label="新建子任务"
               @click="subtaskOpen = !subtaskOpen"
             >
               <Plus class="size-3.5" />
@@ -689,7 +720,7 @@ async function handleTrash() {
                 class="task-check"
                 :class="{ 'is-checked': isSubtaskDone(sub) }"
                 :aria-label="isSubtaskDone(sub) ? `恢复子任务 ${sub.title}` : `完成子任务 ${sub.title}`"
-                @click="toggleSubtask(sub)"
+                :disabled="readOnly" @click="toggleSubtask(sub)"
               >
                 <Check v-if="isSubtaskDone(sub)" class="size-3" :stroke-width="2.5" />
               </button>
@@ -702,7 +733,7 @@ async function handleTrash() {
               <button
                 type="button"
                 class="wb-icon size-5! opacity-0 group-hover:opacity-100"
-                :aria-label="`删除子任务 ${sub.title}`"
+                v-if="!readOnly" :aria-label="`删除子任务 ${sub.title}`"
                 @click="handleTrashSubtask(sub)"
               >
                 <X class="size-3" />
@@ -711,7 +742,7 @@ async function handleTrash() {
           </ul>
           <p v-else-if="!subtaskOpen" class="mt-1.5 text-xs text-[var(--text-muted)]">暂无子任务</p>
 
-          <form v-if="subtaskOpen" class="mt-2 flex gap-1.5" @submit.prevent="submitSubtask">
+          <form v-if="!readOnly && subtaskOpen" class="mt-2 flex gap-1.5" @submit.prevent="submitSubtask">
             <input
               v-model="subtaskDraft"
               class="wb-field h-7 min-w-0 flex-1 text-xs"
@@ -739,16 +770,41 @@ async function handleTrash() {
             <div class="drawer-section-head"><h3>属性</h3><span v-if="detail.archivedAt" class="wb-badge">已归档</span></div>
             <div class="los-task-property"><component :is="statusGlyph" class="size-4 shrink-0" :style="{ color: statusCategoryColorVar(currentStatus?.category) }" aria-hidden="true" />
               <ChoiceMenu v-model="statusValue" label="切换任务状态" :options="statuses.map((st) => ({ value: st.id, label: st.name }))"
-                :disabled="updateTask.isPending.value" />
+                :disabled="readOnly || updateTask.isPending.value" />
             </div>
             <div class="los-task-property">
               <span class="priority-signal" :style="{ color: PRIORITY_META[detail.priority].colorVar }" aria-hidden="true">
                 <i v-for="bar in 3" :key="bar" :class="{ lit: bar <= priorityBars }" :style="{ height: (4 + bar * 3) + 'px' }" />
               </span>
               <ChoiceMenu v-model="priorityValue" label="切换任务优先级"
-                :options="PRIORITY_ORDER.map((value) => ({ value, label: PRIORITY_META[value].label }))" :disabled="updateTask.isPending.value" />
+                :options="PRIORITY_ORDER.map((value) => ({ value, label: PRIORITY_META[value].label }))" :disabled="readOnly || updateTask.isPending.value" />
             </div>
-            <button ref="dateTrigger" type="button" class="wb-row w-full" :aria-expanded="dateOpen" @click="openDates">
+            <div class="los-task-property">
+              <span class="text-[var(--text-muted)]">负责人</span>
+              <span v-if="readOnly">{{ detail.assigneeDisplayName ?? '未指派' }}</span>
+              <AnchoredPopover v-else ref="assigneePopover" label="选择任务负责人" :width="280" role="dialog"
+                :disabled="updateTask.isPending.value" trigger-class="wb-button"
+                @opened="memberSearch = ''; assigneeError = ''; members.refetch()">
+                <template #trigger>{{ detail.assigneeDisplayName ?? '未指派' }}</template>
+                <div class="grid gap-1 p-1">
+                  <input v-model="memberSearch" type="search" class="wb-field" aria-label="搜索空间成员" placeholder="搜索姓名或邮箱" />
+                  <button v-if="detail.assigneeUserId" type="button" class="wb-row" :disabled="updateTask.isPending.value" @click="setAssignee()">清除负责人</button>
+                  <ul class="max-h-48 overflow-auto">
+                    <li v-for="member in matchingMembers" :key="member.userId">
+                      <button type="button" class="wb-row w-full" :disabled="updateTask.isPending.value"
+                        :aria-pressed="member.userId === detail.assigneeUserId" @click="setAssignee(member.userId)">
+                        <span class="min-w-0 flex-1 truncate text-left" :title="member.email">{{ member.displayName }}</span>
+                        <Check v-if="member.userId === detail.assigneeUserId" class="size-4" />
+                      </button>
+                    </li>
+                  </ul>
+                  <p v-if="members.isFetching.value" class="px-2 text-xs">正在加载成员…</p>
+                  <p v-else-if="members.isError.value || assigneeError" class="wb-error px-2 text-xs" role="alert">{{ assigneeError || normalizeApiError(members.error.value).message }}</p>
+                  <p v-else-if="!matchingMembers.length" class="px-2 text-xs text-[var(--text-muted)]">没有匹配的成员</p>
+                </div>
+              </AnchoredPopover>
+            </div>
+            <button ref="dateTrigger" type="button" :disabled="readOnly" class="wb-row w-full" :aria-expanded="dateOpen" @click="openDates">
               <CalendarDays class="size-4" /> {{ detail.startDate ? formatDueDate(detail.startDate).label : '开始日期' }} → {{ detail.dueDate ? formatDueDate(detail.dueDate).label : '截止日期' }}
             </button>
             <form ref="datePopover" popover="auto" class="los-date-editor" :style="datePlacement"
@@ -757,13 +813,13 @@ async function handleTrash() {
               <label>开始日期 <input v-model="startDateDraft" class="wb-field" type="date" /></label>
               <label>截止日期 <input v-model="dueDateDraft" class="wb-field" type="date" /></label>
               <p v-if="dateError" class="wb-error" role="alert">{{ dateError }}</p>
-              <button type="submit" class="wb-button wb-outlined" :disabled="updateTask.isPending.value">保存日期</button>
+              <button type="submit" class="wb-button wb-outlined" :disabled="readOnly || updateTask.isPending.value">保存日期</button>
             </form>
           </section>
           <section class="drawer-section">
             <div class="drawer-section-head"><h3>所属板块</h3>
               <NodePickerPopover
-                v-if="!detail.parentTaskId"
+                v-if="!readOnly && !detail.parentTaskId"
                 :key="detail.id"
                 label="更换所属板块"
                 :nodes="nodes"
@@ -785,7 +841,7 @@ async function handleTrash() {
               先修依赖 · Blocked by
             </h3>
             <AnchoredPopover
-              ref="depPopover"
+              v-if="!readOnly" ref="depPopover"
               :key="detail.id"
               label="添加先修依赖"
               :width="300"
@@ -849,7 +905,7 @@ async function handleTrash() {
               <button
                 type="button"
                 class="wb-icon size-5! los-hover-action"
-                :aria-label="`移除先修依赖 ${blocker.identifier}`"
+                v-if="!readOnly" :aria-label="`移除先修依赖 ${blocker.identifier}`"
                 @click="handleRemoveDependency(blocker.id)"
               >
                 <X class="size-3" />
@@ -863,7 +919,7 @@ async function handleTrash() {
         <section class="drawer-section">
           <div class="drawer-section-head">
             <h3>关联板块</h3>
-            <NodePickerPopover :key="detail.id" label="添加关联板块" :nodes="availableLinkNodes"
+            <NodePickerPopover v-if="!readOnly" :key="detail.id" label="添加关联板块" :nodes="availableLinkNodes"
               trigger-class="wb-icon size-6!" :disabled="addLinkedNode.isPending.value" @select="handleAddLinkedNode">
               <Plus class="size-3.5" aria-hidden="true" />
             </NodePickerPopover>
@@ -886,7 +942,7 @@ async function handleTrash() {
               <button
                 type="button"
                 class="wb-icon size-5! los-hover-action"
-                :aria-label="`移除关联板块 ${ln.nodeName}`"
+                v-if="!readOnly" :aria-label="`移除关联板块 ${ln.nodeName}`"
                 @click="handleRemoveLinkedNode(ln.nodeId)"
               >
                 <X class="size-3" />
@@ -900,7 +956,7 @@ async function handleTrash() {
         <section class="drawer-section">
           <div class="drawer-section-head">
             <h3>学习资料 / 笔记</h3>
-            <div class="flex items-center gap-1">
+            <div v-if="!readOnly" class="flex items-center gap-1">
               <button
                 type="button"
                 class="wb-button px-2 py-0.5 text-[11px]"
@@ -945,7 +1001,7 @@ async function handleTrash() {
               <button
                 type="button"
                 class="wb-icon size-5! los-hover-action"
-                :aria-label="`删除资料 ${res.title}`"
+                v-if="!readOnly" :aria-label="`删除资料 ${res.title}`"
                 @click="handleDeleteResource(res.id)"
               >
                 <X class="size-3" />
@@ -954,7 +1010,7 @@ async function handleTrash() {
           </ul>
           <p v-else class="mt-1.5 text-xs text-[var(--text-muted)]">暂无学习资料</p>
         </section>
-      <footer class="los-task-lifecycle">
+      <footer v-if="!readOnly" class="los-task-lifecycle">
         <button
           type="button"
           class="wb-button"

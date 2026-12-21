@@ -3,14 +3,18 @@ package com.learningos.common.web;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -29,7 +33,7 @@ public class GlobalExceptionHandler {
             HttpServletRequest request
     ) {
         log.warn("Unauthorized request on {} {}: {}", request.getMethod(), request.getRequestURI(), ex.getMessage());
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).contentType(MediaType.APPLICATION_JSON).body(
                 ApiErrorResponse.of("UNAUTHORIZED", "Authentication required", request.getRequestURI())
         );
     }
@@ -51,7 +55,7 @@ public class GlobalExceptionHandler {
             HttpServletRequest request
     ) {
         log.debug("Resource not found on {} {}: {}", request.getMethod(), request.getRequestURI(), ex.getMessage());
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).contentType(MediaType.APPLICATION_JSON).body(
                 ApiErrorResponse.of("NOT_FOUND", "Resource not found", request.getRequestURI())
         );
     }
@@ -94,6 +98,14 @@ public class GlobalExceptionHandler {
         }
         return ResponseEntity.badRequest().body(
                 ApiErrorResponse.of("VALIDATION_ERROR", "Request validation failed", request.getRequestURI(), fieldErrors)
+        );
+    }
+
+    @ExceptionHandler({HandlerMethodValidationException.class, MissingServletRequestParameterException.class,
+            TypeMismatchException.class})
+    public ResponseEntity<ApiErrorResponse> handleInvalidParameters(HttpServletRequest request) {
+        return ResponseEntity.badRequest().body(
+                ApiErrorResponse.of("VALIDATION_ERROR", "Invalid request parameters", request.getRequestURI())
         );
     }
 

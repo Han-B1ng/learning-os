@@ -55,7 +55,7 @@ public class GraphService {
 
     public List<GraphNodeResponse> getWorkspaceStats(UUID workspaceId, boolean includeArchived) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceRead(workspaceId, user.id());
         return graphQueryMapper.queryWorkspaceGraphStats(workspaceId, includeArchived).stream()
                 .map(this::toGraphNode)
                 .toList();
@@ -66,7 +66,7 @@ public class GraphService {
             throw new IllegalArgumentException("depth must be 1 or 2");
         }
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceRead(workspaceId, user.id());
 
         List<GraphNodeResponse> allNodes = graphQueryMapper.queryWorkspaceGraphStats(workspaceId, true).stream()
                 .map(this::toGraphNode)

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useWorkspaceRole } from '@/composables/useWorkspaceRole'
 import { computed, nextTick, reactive, ref } from 'vue'
 import {
   ArrowRightLeft,
@@ -14,7 +15,7 @@ import {
   Trash2,
   Unlink,
 } from 'lucide-vue-next'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { normalizeApiError } from '@/api/client'
 import { useAllWorkflowStatusesQuery, useKnowledgeTreeQuery, useTasksQuery } from '@/api/queries'
 import type {
@@ -67,12 +68,23 @@ type DeleteConfirmTarget =
   | { kind: 'milestone'; item: LearningMilestoneResponse }
   | { kind: 'review'; item: ReviewRecordResponse }
 
+const route = useRoute()
 const router = useRouter()
 const store = useWorkbenchStore()
+const { readonly: readOnly } = useWorkspaceRole()
 const drawerTaskId = useTaskPanel()
 
 const workspaceId = computed(() => store.activeWorkspaceId ?? '')
-const activeTab = ref<PlanningTab>('cycles')
+const activeTab = computed<PlanningTab>({
+  get: () => {
+    const tab = route.query.tab
+    return tab === 'milestones' || tab === 'timeline' || tab === 'reviews' ? tab : 'cycles'
+  },
+  set: (tab) => {
+    const query = { ...route.query, tab: tab === 'cycles' ? undefined : tab }
+    void router.replace({ query })
+  },
+})
 const reviewDueOnly = ref(true)
 const today = todayIsoDate()
 
@@ -529,7 +541,7 @@ function reviewOutcomeClass(outcome: ReviewOutcome): string {
         </div>
         <div class="flex items-center gap-2">
           <button
-            v-if="activeTab === 'cycles'"
+            v-if="!readOnly && activeTab === 'cycles'"
             type="button"
             class="wb-button wb-primary"
             @click="openCreateCycle"
@@ -537,7 +549,7 @@ function reviewOutcomeClass(outcome: ReviewOutcome): string {
             <Plus class="size-3.5" /> 新建周期
           </button>
           <button
-            v-else-if="activeTab === 'milestones'"
+            v-else-if="!readOnly && activeTab === 'milestones'"
             type="button"
             class="wb-button wb-primary"
             @click="openCreateMilestone"
@@ -551,7 +563,7 @@ function reviewOutcomeClass(outcome: ReviewOutcome): string {
       <nav class="flex flex-wrap gap-1 border-b border-[var(--border-subtle)] pb-2" aria-label="规划视图切换">
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors"
+          class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors max-md:min-h-11"
           :class="activeTab === 'cycles' ? 'bg-[var(--bg-surface-active)] text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'"
           @click="activeTab = 'cycles'"
         >
@@ -561,7 +573,7 @@ function reviewOutcomeClass(outcome: ReviewOutcome): string {
         </button>
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors"
+          class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors max-md:min-h-11"
           :class="activeTab === 'milestones' ? 'bg-[var(--bg-surface-active)] text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'"
           @click="activeTab = 'milestones'"
         >
@@ -571,7 +583,7 @@ function reviewOutcomeClass(outcome: ReviewOutcome): string {
         </button>
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors"
+          class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors max-md:min-h-11"
           :class="activeTab === 'timeline' ? 'bg-[var(--bg-surface-active)] text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'"
           @click="activeTab = 'timeline'"
         >
@@ -580,7 +592,7 @@ function reviewOutcomeClass(outcome: ReviewOutcome): string {
         </button>
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors"
+          class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors max-md:min-h-11"
           :class="activeTab === 'reviews' ? 'bg-[var(--bg-surface-active)] text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'"
           @click="activeTab = 'reviews'"
         >
@@ -622,12 +634,12 @@ function reviewOutcomeClass(outcome: ReviewOutcome): string {
               <button
                 type="button"
                 class="rounded border border-[var(--border-subtle)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
-                @click="openAttachModal('cycle', cycle)"
+                :disabled="readOnly" @click="openAttachModal('cycle', cycle)"
               >
                 + 挂载任务
               </button>
               <button
-                v-if="cycles.length > 1"
+                v-if="!readOnly && cycles.length > 1"
                 type="button"
                 class="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
                 @click="openRolloverModal(cycle)"
@@ -637,13 +649,13 @@ function reviewOutcomeClass(outcome: ReviewOutcome): string {
               <button
                 type="button"
                 class="rounded border border-[var(--border-subtle)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
-                @click="openEditCycle(cycle)"
+                :disabled="readOnly" @click="openEditCycle(cycle)"
               >
                 编辑
               </button>
               <button
                 type="button"
-                aria-label="删除周期"
+                v-if="!readOnly" aria-label="删除周期"
                 class="rounded p-1 text-[var(--text-muted)] hover:text-rose-500"
                 @click="deleteConfirm = { kind: 'cycle', item: cycle }"
               >
@@ -697,7 +709,7 @@ function reviewOutcomeClass(outcome: ReviewOutcome): string {
               <button
                 type="button"
                 aria-label="移出周期"
-                title="移出周期（不删除原任务）"
+                v-if="!readOnly" title="移出周期（不删除原任务）"
                 class="rounded p-1 text-[var(--text-muted)] hover:text-rose-500"
                 @click="handleDetachCycleTask(cycle.id, t.id)"
               >
@@ -747,7 +759,7 @@ function reviewOutcomeClass(outcome: ReviewOutcome): string {
                 :class="m.completed
                   ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
                   : 'border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:border-[var(--accent)]'"
-                @click="toggleMilestoneCompleted(m)"
+                :disabled="readOnly" @click="toggleMilestoneCompleted(m)"
               >
                 <CheckCircle2 v-if="m.completed" class="size-3.5" />
                 <Circle v-else class="size-3.5" />
@@ -756,20 +768,20 @@ function reviewOutcomeClass(outcome: ReviewOutcome): string {
               <button
                 type="button"
                 class="rounded border border-[var(--border-subtle)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
-                @click="openAttachModal('milestone', m)"
+                :disabled="readOnly" @click="openAttachModal('milestone', m)"
               >
                 + 挂载任务
               </button>
               <button
                 type="button"
                 class="rounded border border-[var(--border-subtle)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
-                @click="openEditMilestone(m)"
+                :disabled="readOnly" @click="openEditMilestone(m)"
               >
                 编辑
               </button>
               <button
                 type="button"
-                aria-label="删除里程碑"
+                v-if="!readOnly" aria-label="删除里程碑"
                 class="rounded p-1 text-[var(--text-muted)] hover:text-rose-500"
                 @click="deleteConfirm = { kind: 'milestone', item: m }"
               >
@@ -961,7 +973,7 @@ function reviewOutcomeClass(outcome: ReviewOutcome): string {
           <div class="flex items-center gap-2">
             <button
               type="button"
-              class="rounded-md border px-2.5 py-1 text-[12px]"
+              class="rounded-md border px-2.5 py-1 text-[12px] max-md:min-h-11"
               :class="reviewDueOnly ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-subtle)] text-[var(--text-secondary)]'"
               @click="reviewDueOnly = true"
             >
@@ -969,7 +981,7 @@ function reviewOutcomeClass(outcome: ReviewOutcome): string {
             </button>
             <button
               type="button"
-              class="rounded-md border px-2.5 py-1 text-[12px]"
+              class="rounded-md border px-2.5 py-1 text-[12px] max-md:min-h-11"
               :class="!reviewDueOnly ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-subtle)] text-[var(--text-secondary)]'"
               @click="reviewDueOnly = false"
             >
@@ -1006,7 +1018,7 @@ function reviewOutcomeClass(outcome: ReviewOutcome): string {
                 <button
                   v-if="item.taskId"
                   type="button"
-                  class="text-[13px] font-medium text-[var(--text-primary)] hover:text-[var(--accent)]"
+                  class="text-[13px] font-medium text-[var(--text-primary)] hover:text-[var(--accent)] max-md:min-h-11"
                   @click="drawerTaskId = item.taskId"
                 >
                   <span v-if="item.taskIssueKey" class="mr-1 font-mono text-[11px] text-[var(--text-muted)]">{{ item.taskIssueKey }}</span>
@@ -1015,7 +1027,7 @@ function reviewOutcomeClass(outcome: ReviewOutcome): string {
                 <button
                   v-else-if="item.nodeId"
                   type="button"
-                  class="text-[13px] font-medium text-[var(--text-primary)] hover:text-[var(--accent)]"
+                  class="text-[13px] font-medium text-[var(--text-primary)] hover:text-[var(--accent)] max-md:min-h-11"
                   @click="router.push({ name: 'node', params: { nodeId: item.nodeId } })"
                 >
                   [板块] {{ item.nodeName ?? '查看知识板块' }}
@@ -1029,7 +1041,7 @@ function reviewOutcomeClass(outcome: ReviewOutcome): string {
               </div>
               <button
                 type="button"
-                aria-label="删除复习记录"
+                v-if="!readOnly" aria-label="删除复习记录"
                 class="rounded p-1 text-[var(--text-muted)] hover:text-rose-500"
                 @click="deleteConfirm = { kind: 'review', item }"
               >

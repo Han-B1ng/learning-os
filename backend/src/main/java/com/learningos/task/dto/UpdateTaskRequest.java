@@ -40,8 +40,16 @@ public record UpdateTaskRequest(
 
         @Schema(description = "Expected optimistic lock version", example = "0")
         @NotNull(message = "version is required")
-        Long version
+        Long version,
+        UUID assigneeUserId,
+        Boolean clearAssignee
 ) {
+    public UpdateTaskRequest(String title, String description, UUID statusId, String priority,
+                             LocalDate startDate, LocalDate dueDate, Instant snoozedUntil, Boolean clearSnooze,
+                             Integer sort, Long version) {
+        this(title, description, statusId, priority, startDate, dueDate, snoozedUntil, clearSnooze, sort, version, null, null);
+    }
+
     public UpdateTaskRequest(String title, String description, UUID statusId, Integer sort, Long version) {
         this(title, description, statusId, null, null, null, null, null, sort, version);
     }

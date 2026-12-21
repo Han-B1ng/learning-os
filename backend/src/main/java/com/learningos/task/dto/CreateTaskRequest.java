@@ -40,8 +40,14 @@ public record CreateTaskRequest(
         Instant snoozedUntil,
 
         @Schema(description = "Optional sort order (defaults to 0)", example = "0")
-        Integer sort
+        Integer sort,
+        UUID assigneeUserId
 ) {
+    public CreateTaskRequest(UUID nodeId, UUID parentTaskId, String title, String description, UUID statusId,
+                             String priority, LocalDate startDate, LocalDate dueDate, Instant snoozedUntil, Integer sort) {
+        this(nodeId, parentTaskId, title, description, statusId, priority, startDate, dueDate, snoozedUntil, sort, null);
+    }
+
     public CreateTaskRequest(UUID nodeId, UUID parentTaskId, String title, String description, UUID statusId, Integer sort) {
         this(nodeId, parentTaskId, title, description, statusId, null, null, null, null, sort);
     }

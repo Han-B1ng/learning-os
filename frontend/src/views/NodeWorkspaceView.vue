@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useWorkspaceRole } from '@/composables/useWorkspaceRole'
 import { computed, reactive, ref, watch } from 'vue'
 import {
   Archive,
@@ -51,6 +52,7 @@ import { useWorkbenchStore } from '@/stores/workbench'
 const route = useRoute()
 const router = useRouter()
 const store = useWorkbenchStore()
+const { readonly: readOnly } = useWorkspaceRole()
 
 const workspaceId = computed(() => store.activeWorkspaceId ?? '')
 const nodeId = computed(() => String(route.params.nodeId ?? ''))
@@ -245,6 +247,7 @@ watch(nodeId, () => {
 })
 
 useTaskHotkeys((action) => {
+  if (readOnly.value) return false
   if (activeTab.value !== 'tasks' || !selectedTask.value) return false
   quickAction.value = action
   return true
@@ -273,6 +276,7 @@ async function handleToggleDone(task: TaskResponse) {
 }
 
 async function handleMoveStatus(task: TaskResponse, statusId: UUID) {
+  if (readOnly.value) return
   if (task.statusId === statusId) return
   try {
     await updateTask.mutateAsync({
@@ -408,13 +412,13 @@ const activeFilterCount = computed(() => {
               已筛选 {{ activeFilterCount }} ×
             </button>
             <ChoiceMenu v-if="viewMode === 'list'" v-model="groupBy" label="分组方式" :options="groups" />
-            <button v-if="!isNodeArchived" type="button" class="wb-icon" aria-label="新建任务" @click="openQuick()"><Plus class="size-4" /></button>
+            <button v-if="!readOnly && !isNodeArchived" type="button" class="wb-icon" aria-label="新建任务" @click="openQuick()"><Plus class="size-4" /></button>
           </template>
           <button
-            v-if="!isNodeArchived"
+            v-if="!readOnly && !isNodeArchived"
             type="button"
             class="wb-button"
-            :disabled="archiveBusy"
+            :disabled="archiveBusy || readOnly"
             @click="handleArchiveCurrentNode"
           >
             <Archive class="size-3.5" /> 归档板块
@@ -436,7 +440,7 @@ const activeFilterCount = computed(() => {
         <button
           type="button"
           class="wb-button wb-primary"
-          :disabled="archiveBusy"
+          :disabled="archiveBusy || readOnly"
           @click="handleUnarchiveCurrentNode"
         >
           <ArchiveRestore class="size-3.5" /> 取消归档
@@ -453,7 +457,7 @@ const activeFilterCount = computed(() => {
           </div>
         </div>
         <div v-else class="node-tasks-pane">
-          <QuickTaskForm v-if="creatingTask && !selectedGroup" :key="quickNodeId ?? filteredNode ?? nodeId" :workspace-id="workspaceId"
+          <QuickTaskForm v-if="!readOnly && creatingTask && !selectedGroup" :key="quickNodeId ?? filteredNode ?? nodeId" :workspace-id="workspaceId"
             :target-node-id="quickNodeId ?? filteredNode ?? nodeId" :status-id="quickStatus"
             @created="onTaskCreated" @cancel="creatingTask = false" />
           <!-- Task Content -->
@@ -499,11 +503,11 @@ const activeFilterCount = computed(() => {
                   <span class="font-medium text-[var(--text-primary)]">{{ group.label }}</span>
                   <span class="ml-1 font-mono text-xs tabular-nums text-[var(--text-muted)]">{{ group.count }}</span>
                 </button>
-                  <button v-if="group.statusId && !isNodeArchived" type="button" class="wb-icon mr-2" :aria-label="'新建' + group.label + '任务'"
+                  <button v-if="!readOnly && group.statusId && !isNodeArchived" type="button" class="wb-icon mr-2" :aria-label="'新建' + group.label + '任务'"
                     @click="openQuick(group.key, group.statusId)"><Plus class="size-3.5" /></button>
                 </div>
                 <div v-if="!collapsedGroups[group.key]">
-                  <QuickTaskForm v-if="creatingTask && selectedGroup === group.key" :workspace-id="workspaceId"
+                  <QuickTaskForm v-if="!readOnly && creatingTask && selectedGroup === group.key" :workspace-id="workspaceId"
                     :target-node-id="filteredNode ?? nodeId" :status-id="quickStatus"
                     @created="onTaskCreated" @cancel="creatingTask = false" />
                   <TaskRow
@@ -517,6 +521,7 @@ const activeFilterCount = computed(() => {
                     :node-label="task.nodeId ? nodeNameMap.get(task.nodeId) : null"
                     :show-priority="true"
                     @select="handleSelectTask"
+                    :read-only="readOnly"
                     @toggle-done="handleToggleDone"
                     @open-node="(id) => router.push({ name: 'node', params: { nodeId: id } })"
                   />

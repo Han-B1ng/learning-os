@@ -4,6 +4,7 @@ import com.learningos.workspace.dto.CreateWorkspaceRequest;
 import com.learningos.workspace.dto.UpdateWorkspaceRequest;
 import com.learningos.workspace.service.WorkspaceService;
 import com.learningos.workspace.vo.WorkspaceResponse;
+import com.learningos.workspace.vo.WorkspaceMemberResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -20,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-@Tag(name = "Workspaces", description = "Personal workspace management")
+@Tag(name = "Workspaces", description = "Personal and team workspace management")
 @RestController
 @RequestMapping("/api/v1/workspaces")
 public class WorkspaceController {
@@ -38,10 +39,15 @@ public class WorkspaceController {
         return workspaceService.createWorkspace(request);
     }
 
-    @Operation(summary = "List active workspaces owned by the current user")
+    @Operation(summary = "List active workspaces available to the current user")
     @GetMapping
     public List<WorkspaceResponse> listWorkspaces() {
         return workspaceService.listWorkspaces();
+    }
+
+    @GetMapping("/{workspaceId}/members")
+    public List<WorkspaceMemberResponse> listWorkspaceMembers(@PathVariable UUID workspaceId) {
+        return workspaceService.listWorkspaceMembers(workspaceId);
     }
 
     @Operation(summary = "Rename or update icon of a workspace with optimistic locking")

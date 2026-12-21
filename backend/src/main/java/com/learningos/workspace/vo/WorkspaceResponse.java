@@ -13,6 +13,6 @@ public record WorkspaceResponse(
         String issuePrefix,
         Long version,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt, UUID teamId, String teamName, UUID groupId, String groupName, String myRole
 ) {
 }

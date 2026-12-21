@@ -44,7 +44,7 @@ public class InboxService implements TaskInboxQueryApi {
     @Transactional
     public InboxTaskResponse captureToInbox(UUID workspaceId, CreateInboxTaskRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         UUID statusId = workflowStatusApi.resolveInboxStatusId(workspaceId);
         WorkspaceAccessApi.AllocatedTaskNumber allocated = workspaceAccessApi.allocateNextTaskNumber(workspaceId);
@@ -83,7 +83,7 @@ public class InboxService implements TaskInboxQueryApi {
 
     public List<InboxTaskResponse> listInbox(UUID workspaceId, boolean includeSnoozed, String priority) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceRead(workspaceId, user.id());
         String normalizedPriority = priority != null && !priority.isBlank()
                 ? TaskService.normalizePriority(priority)
                 : null;

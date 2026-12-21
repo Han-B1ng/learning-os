@@ -126,7 +126,8 @@ public final class McpToolRegistry {
                                     "workspaceId", uuidProp("Authorized workspace UUID"),
                                     "nodeId", uuidProp("Optional knowledge node UUID filter"),
                                     "includeSubtree", Map.of("type", "boolean", "description", "When nodeId is provided, include tasks in all descendant knowledge nodes (default false)"),
-                                    "statusId", uuidProp("Optional workflow status UUID filter"),
+                                    "statusId", uuidProp("Workflow status UUID"),
+                                    "assigneeUserId", uuidProp("Assignee UUID"),
                                     "priority", Map.of("type", "string", "description", "Optional priority filter (urgent, high, medium, low, none)"),
                                     "query", Map.of("type", "string"),
                                     "compact", Map.of("type", "boolean"),
@@ -171,6 +172,7 @@ public final class McpToolRegistry {
                                     "workspaceId", uuidProp("Authorized workspace UUID"),
                                     "nodeId", uuidProp("Knowledge node UUID (optional if parentTaskId is provided)"),
                                     "parentTaskId", uuidProp("Optional top-level parent task UUID"),
+                                    "assigneeUserId", uuidProp("Assignee UUID"),
                                     "title", Map.of("type", "string", "description", "Task title"),
                                     "description", Map.of("type", "string", "description", "Optional description"),
                                     "statusId", uuidProp("Optional workflow status UUID"),
@@ -199,7 +201,9 @@ public final class McpToolRegistry {
                                     "startDate", Map.of("type", "string", "format", "date", "description", "Updated planned start date (YYYY-MM-DD)"),
                                     "dueDate", Map.of("type", "string", "format", "date", "description", "Updated due date (YYYY-MM-DD)"),
                                     "snoozedUntil", Map.of("type", "string", "format", "date-time", "description", "Updated snooze-until UTC timestamp (ISO-8601)"),
-                                    "clearSnooze", Map.of("type", "boolean", "description", "Set true to clear snoozedUntil"),
+                                    "clearSnooze", Map.of("type", "boolean", "description", "Clear snooze"),
+                                    "assigneeUserId", uuidProp("Assignee UUID"),
+                                    "clearAssignee", Map.of("type", "boolean"),
                                     "sort", Map.of("type", "integer", "description", "Updated sort order")
                             ),
                             List.of("workspaceId", "taskId")

@@ -63,7 +63,7 @@ public class AiConnectionService {
 
         List<String> normalizedPermissions = validateAndNormalizePermissions(request.permissions());
         for (UUID workspaceId : request.workspaceIds()) {
-            workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+            workspaceAccessApi.requireWorkspaceRead(workspaceId, user.id());
         }
 
         String plainTextToken = generatePlainTextToken();

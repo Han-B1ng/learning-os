@@ -85,10 +85,15 @@ public class TaskService implements TaskQueryApi {
     @Transactional
     public TaskResponse createTask(UUID workspaceId, CreateTaskRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
+        if (request.assigneeUserId() != null) {
+            workspaceAccessApi.requireWorkspaceAssignee(workspaceId, user.id(), request.assigneeUserId());
+        }
         String priority = normalizePriority(request.priority());
         validateDateRange(request.startDate(), request.dueDate());
+
+        WorkspaceAccessApi.AllocatedTaskNumber allocated = workspaceAccessApi.allocateNextTaskNumber(workspaceId);
 
         UUID resolvedNodeId = request.nodeId();
         UUID parentTaskId = request.parentTaskId();
@@ -122,10 +127,9 @@ public class TaskService implements TaskQueryApi {
                     : workflowStatusApi.resolveInboxStatusId(workspaceId);
         }
 
-        WorkspaceAccessApi.AllocatedTaskNumber allocated = workspaceAccessApi.allocateNextTaskNumber(workspaceId);
-
         TaskEntity entity = new TaskEntity();
         entity.setWorkspaceId(workspaceId);
+        entity.setAssigneeUserId(request.assigneeUserId());
         entity.setTaskNumber(allocated.taskNumber());
         entity.setNodeId(resolvedNodeId);
         entity.setParentTaskId(parentTaskId);
@@ -158,7 +162,7 @@ public class TaskService implements TaskQueryApi {
     @Transactional
     public TaskDetailResponse createTaskFromTemplate(UUID workspaceId, CreateTaskFromTemplateRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         TaskTemplateView template = taskTemplateApi.requireTemplateInWorkspace(workspaceId, request.templateId());
         List<String> presetSubtasks = template.subtaskTitles() != null ? template.subtaskTitles() : List.of();
@@ -232,7 +236,7 @@ public class TaskService implements TaskQueryApi {
 
     @Override
     public List<TaskResponse> listDefaultActiveTasks(UUID workspaceId) {
-        return listTasks(workspaceId, null, false, null, null, false, false);
+        return listTasks(workspaceId, null, false, null, null, false, false, null);
     }
 
     public List<TaskResponse> listTasks(
@@ -242,14 +246,15 @@ public class TaskService implements TaskQueryApi {
             UUID statusId,
             String priority,
             boolean includeInbox,
-            boolean includeSnoozed
+            boolean includeSnoozed,
+            UUID assigneeUserId
     ) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceRead(workspaceId, user.id());
         String normalizedPriority = priority != null && !priority.isBlank() ? normalizePriority(priority) : null;
 
         return taskMapper.findActiveTaskViews(
-                        workspaceId, nodeId, includeSubtree, statusId, normalizedPriority, includeInbox, includeSnoozed)
+                        workspaceId, nodeId, includeSubtree, statusId, normalizedPriority, includeInbox, includeSnoozed, assigneeUserId)
                 .stream()
                 .map(this::toResponse)
                 .toList();
@@ -257,7 +262,7 @@ public class TaskService implements TaskQueryApi {
 
     public TaskDetailResponse getTaskDetail(UUID workspaceId, UUID taskId) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceRead(workspaceId, user.id());
 
         TaskViewRow task = taskMapper.findTaskViewById(taskId, workspaceId);
         if (task == null || task.getDeletedAt() != null) {
@@ -298,6 +303,8 @@ public class TaskService implements TaskQueryApi {
                 task.getDeletedAt(),
                 task.getVersion(),
                 task.getCreatedAt(),
+                task.getAssigneeUserId(),
+                task.getAssigneeDisplayName(),
                 task.getUpdatedAt(),
                 subtasks,
                 linkedNodes,
@@ -309,7 +316,7 @@ public class TaskService implements TaskQueryApi {
     @Transactional
     public ActivityLogResponse addComment(UUID workspaceId, UUID taskId, String body) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         String trimmedBody = CreateCommentRequest.normalizeBody(body);
         TaskViewRow task = taskMapper.findActiveTaskViewForShare(taskId, workspaceId);
@@ -334,8 +341,14 @@ public class TaskService implements TaskQueryApi {
 
     private TaskResponse updateTask(UUID workspaceId, UUID taskId, UpdateTaskRequest request, String content) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
+        if (request.assigneeUserId() != null) {
+            if (Boolean.TRUE.equals(request.clearAssignee())) {
+                throw new IllegalArgumentException("Specify assigneeUserId or clearAssignee");
+            }
+            workspaceAccessApi.requireWorkspaceAssignee(workspaceId, user.id(), request.assigneeUserId());
+        }
         TaskEntity existing = taskMapper.findActiveByIdAndWorkspaceForUpdate(taskId, workspaceId);
         if (existing == null) {
             throw new ResourceNotFoundException("Task not found");
@@ -370,9 +383,11 @@ public class TaskService implements TaskQueryApi {
                 : (request.snoozedUntil() != null ? request.snoozedUntil() : existing.getSnoozedUntil());
         int sort = request.sort() != null ? request.sort() : existing.getSort();
 
+        UUID assignee = Boolean.TRUE.equals(request.clearAssignee()) ? null
+                : (request.assigneeUserId() != null ? request.assigneeUserId() : existing.getAssigneeUserId());
         int updatedRows = taskMapper.updateTaskFieldsAtomic(
                 taskId, workspaceId, title, description, statusId, priority,
-                startDate, dueDate, snoozedUntil, sort, existing.getVersion(), Instant.now()
+                startDate, dueDate, snoozedUntil, assignee, sort, existing.getVersion(), Instant.now()
         );
         if (updatedRows == 0) {
             throw new ConflictException("Task version conflict; please reload and retry");
@@ -393,7 +408,7 @@ public class TaskService implements TaskQueryApi {
     @Transactional
     public TaskResponse organizeTask(UUID workspaceId, UUID taskId, OrganizeTaskRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         UUID targetParentTaskId = request.parentTaskId();
         if (targetParentTaskId != null && targetParentTaskId.equals(taskId)) {
@@ -501,7 +516,7 @@ public class TaskService implements TaskQueryApi {
     @Transactional
     public boolean addDependencyIfAbsent(UUID workspaceId, UUID blockedTaskId, AddTaskDependencyRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         UUID blockerTaskId = request.blockerTaskId();
         if (blockerTaskId.equals(blockedTaskId)) {
@@ -539,7 +554,7 @@ public class TaskService implements TaskQueryApi {
     @Transactional
     public void removeDependency(UUID workspaceId, UUID blockedTaskId, UUID blockerTaskId) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         int deleted = taskDependencyMapper.deleteDependency(workspaceId, blockerTaskId, blockedTaskId);
         if (deleted == 0) {
@@ -558,7 +573,7 @@ public class TaskService implements TaskQueryApi {
     @Transactional
     public TaskResponse archiveTask(UUID workspaceId, UUID taskId, TaskVersionRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         TaskEntity existing = taskMapper.findActiveByIdAndWorkspaceForUpdate(taskId, workspaceId);
         if (existing == null) {
@@ -582,7 +597,7 @@ public class TaskService implements TaskQueryApi {
     @Transactional
     public TaskResponse unarchiveTask(UUID workspaceId, UUID taskId, TaskVersionRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         TaskEntity existing = taskMapper.findActiveByIdAndWorkspaceForUpdate(taskId, workspaceId);
         if (existing == null) {
@@ -606,7 +621,7 @@ public class TaskService implements TaskQueryApi {
     @Transactional
     public TaskResponse trashTask(UUID workspaceId, UUID taskId, TaskVersionRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         TaskEntity existing = taskMapper.findActiveByIdAndWorkspaceForUpdate(taskId, workspaceId);
         if (existing == null) {
@@ -637,7 +652,7 @@ public class TaskService implements TaskQueryApi {
     @Transactional
     public TaskResponse restoreTask(UUID workspaceId, UUID taskId, RestoreTaskRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         TaskEntity trashed = taskMapper.findTrashedByIdAndWorkspaceForUpdate(taskId, workspaceId);
         if (trashed == null) {
@@ -709,7 +724,7 @@ public class TaskService implements TaskQueryApi {
     @Transactional
     public void permanentlyDeleteTask(UUID workspaceId, UUID taskId) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceAdmin(workspaceId, user.id());
 
         TaskEntity existing = taskMapper.findAnyByIdAndWorkspaceForUpdate(taskId, workspaceId);
         if (existing == null) {
@@ -745,7 +760,7 @@ public class TaskService implements TaskQueryApi {
     @Transactional
     public boolean addLinkedNodeIfAbsent(UUID workspaceId, UUID taskId, LinkTaskNodeRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         TaskEntity task = taskMapper.findActiveByIdAndWorkspace(taskId, workspaceId);
         if (task == null) {
@@ -772,7 +787,7 @@ public class TaskService implements TaskQueryApi {
     @Transactional
     public void removeLinkedNode(UUID workspaceId, UUID taskId, UUID nodeId) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         TaskEntity task = taskMapper.findActiveByIdAndWorkspace(taskId, workspaceId);
         if (task == null) {
@@ -827,6 +842,8 @@ public class TaskService implements TaskQueryApi {
                 row.getDeletedAt(),
                 row.getVersion(),
                 row.getCreatedAt(),
+                row.getAssigneeUserId(),
+                row.getAssigneeDisplayName(),
                 row.getUpdatedAt()
         );
     }

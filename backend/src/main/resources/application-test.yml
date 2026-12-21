@@ -1,3 +1,8 @@
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 4
+
 learningos:
   dev-identity:
     enabled: true

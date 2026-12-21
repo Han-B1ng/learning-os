@@ -59,7 +59,7 @@ public class KnowledgeLinkService {
     @Transactional
     public KnowledgeLinkResponse createLinkIfAbsent(UUID workspaceId, CreateKnowledgeLinkRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         if (request.sourceNodeId().equals(request.targetNodeId())) {
             throw new ConflictException("Knowledge node cannot link to itself");
@@ -95,7 +95,7 @@ public class KnowledgeLinkService {
 
     public List<KnowledgeLinkResponse> listNodeLinks(UUID workspaceId, UUID nodeId) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceRead(workspaceId, user.id());
         if (knowledgeNodeMapper.findActiveByIdAndWorkspace(nodeId, workspaceId) == null) {
             throw new ResourceNotFoundException("Knowledge node not found in workspace");
         }
@@ -107,7 +107,7 @@ public class KnowledgeLinkService {
     @Transactional
     public void deleteLink(UUID workspaceId, UUID linkId) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         KnowledgeLinkEntity existing = knowledgeLinkMapper.findByIdAndWorkspace(linkId, workspaceId);
         if (existing == null) {

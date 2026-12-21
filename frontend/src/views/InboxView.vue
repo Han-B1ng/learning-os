@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useWorkspaceRole } from '@/composables/useWorkspaceRole'
 import ChoiceMenu from '@/components/ChoiceMenu.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { BookOpen, ChevronRight, Clock, Inbox, Plus, X } from 'lucide-vue-next'
@@ -16,6 +17,7 @@ import { flattenKnowledgeTree } from '@/modules/tree/treeUtils'
 import { useWorkbenchStore } from '@/stores/workbench'
 
 const store = useWorkbenchStore()
+const { readonly: readOnly } = useWorkspaceRole()
 const workspaceId = computed(() => store.activeWorkspaceId)
 const snoozed = ref(false)
 const clock = ref(Date.now())
@@ -178,7 +180,7 @@ function displayDate(value: string) {
     </header>
     <div class="inbox-body">
       <div class="inbox-list">
-        <form class="inbox-capture" @submit.prevent="submitCapture">
+        <form v-if="!readOnly" class="inbox-capture" @submit.prevent="submitCapture">
           <Plus class="size-4 shrink-0 text-[var(--text-secondary)]" />
           <input v-model="draft" class="min-w-0 flex-1" required maxlength="300" aria-label="快速捕获标题" placeholder="记录一个学习想法或待整理任务…" />
           <button type="submit" class="wb-button" :disabled="!draft.trim() || capture.isPending.value">Enter 捕获</button>
@@ -208,7 +210,7 @@ function displayDate(value: string) {
                 {{ snoozed && task.snoozedUntil ? timeFormat.format(new Date(task.snoozedUntil)) : displayDate(task.createdAt) }}
               </time>
             </button>
-            <button type="button" class="wb-button shrink-0" :aria-label="`暂缓${task.title}`" :disabled="busy" @click="openAction('snooze', task.id)">
+            <button type="button" v-if="!readOnly" class="wb-button shrink-0" :aria-label="`暂缓${task.title}`" :disabled="busy" @click="openAction('snooze', task.id)">
               <Clock class="size-4" /> 暂缓 <kbd>H</kbd>
             </button>
             <ChevronRight class="mr-3 size-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
@@ -224,12 +226,12 @@ function displayDate(value: string) {
         <h2 class="my-3 max-w-[280px] break-words text-[22px] leading-8 font-semibold">{{ selected.title }}</h2>
         <div class="flex flex-wrap items-center gap-2">
           <span class="wb-badge">待整理</span>
-          <button type="button" class="wb-button" :disabled="busy" @click="openAction('priority')">
+          <button type="button" class="wb-button" :disabled="busy || readOnly" @click="openAction('priority')">
             {{ priorities.find((priority) => priority.value === selected?.priority)?.label }} <kbd>P</kbd>
           </button>
         </div>
 
-        <form class="inbox-detail-section grid gap-3" @submit.prevent="submitOrganize">
+        <form v-if="!readOnly" class="inbox-detail-section grid gap-3" @submit.prevent="submitOrganize">
           <h3 class="font-semibold">归入知识板块</h3>
           <div class="flex items-center gap-2">
             <BookOpen class="size-4 shrink-0 text-[var(--text-muted)]" />

@@ -33,7 +33,7 @@ public class WorkflowStatusApplicationService {
     }
 
     public List<WorkflowStatusResponse> listStatusesForCurrentUser(UUID workspaceId, boolean includeAllScopes) {
-        requireOwnedWorkspace(workspaceId);
+        workspaceAccessApi.requireWorkspaceRead(workspaceId, currentUserProvider.requireCurrentUser().id());
         return workflowStatusService.listByWorkspaceId(workspaceId, includeAllScopes).stream()
                 .map(s -> new WorkflowStatusResponse(
                         s.id(), s.scopeNodeId(), s.name(), s.color(), s.category(), s.sort(), s.isDefault()))
@@ -41,7 +41,7 @@ public class WorkflowStatusApplicationService {
     }
 
     public EffectiveWorkflowResponse getEffectiveWorkflowForCurrentUser(UUID workspaceId, UUID nodeId) {
-        requireOwnedWorkspace(workspaceId);
+        workspaceAccessApi.requireWorkspaceRead(workspaceId, currentUserProvider.requireCurrentUser().id());
         return workflowStatusService.resolveEffectiveWorkflow(workspaceId, nodeId);
     }
 
@@ -51,7 +51,7 @@ public class WorkflowStatusApplicationService {
             UUID nodeId,
             CreateNodeWorkflowOverrideRequest request
     ) {
-        requireOwnedWorkspace(workspaceId);
+        requireWorkspaceAdmin(workspaceId);
         return workflowStatusService.createNodeWorkflowOverride(workspaceId, nodeId, request);
     }
 
@@ -61,7 +61,7 @@ public class WorkflowStatusApplicationService {
             UUID statusId,
             UpdateWorkflowStatusRequest request
     ) {
-        requireOwnedWorkspace(workspaceId);
+        requireWorkspaceAdmin(workspaceId);
         return workflowStatusService.updateWorkflowStatus(workspaceId, statusId, request);
     }
 
@@ -70,19 +70,19 @@ public class WorkflowStatusApplicationService {
             UUID nodeId,
             WorkflowMigrationPreviewRequest request
     ) {
-        requireOwnedWorkspace(workspaceId);
+        workspaceAccessApi.requireWorkspaceRead(workspaceId, currentUserProvider.requireCurrentUser().id());
         UUID targetNodeId = request != null ? request.targetNodeId() : null;
         return workflowStatusService.previewWorkflowMigration(workspaceId, nodeId, targetNodeId);
     }
 
     @Transactional
     public EffectiveWorkflowResponse deleteNodeWorkflowOverrideForCurrentUser(UUID workspaceId, UUID nodeId) {
-        requireOwnedWorkspace(workspaceId);
+        requireWorkspaceAdmin(workspaceId);
         return workflowStatusService.deleteNodeWorkflowOverride(workspaceId, nodeId);
     }
 
-    private void requireOwnedWorkspace(UUID workspaceId) {
+    private void requireWorkspaceAdmin(UUID workspaceId) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceAdmin(workspaceId, user.id());
     }
 }

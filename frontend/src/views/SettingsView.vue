@@ -27,6 +27,8 @@ import OwnerLockButton from '@/modules/auth/OwnerLockButton.vue'
 import NotionSettingsCard from '@/modules/integration/NotionSettingsCard.vue'
 import { themeOptions } from '@/modules/workbench/navigation'
 import CreateWorkspaceModal from '@/modules/workspace/CreateWorkspaceModal.vue'
+import TeamCollaborationSection from '@/modules/workspace/TeamCollaborationSection.vue'
+import WorkspaceExportCard from '@/modules/workspace/WorkspaceExportCard.vue'
 import WorkflowSettings from '@/modules/workspace/WorkflowSettings.vue'
 import { getLastWorkbenchPath } from '@/router'
 import { useOwnerSessionStore } from '@/stores/ownerSession'
@@ -91,6 +93,7 @@ const sectionGroups = computed<SettingsSectionGroup[]>(() => {
     label: '学习空间',
     items: [
       { id: 'workspace', label: '空间与外部集成', icon: Building2, to: '/settings/workspace' },
+      { id: 'teams', label: '团队与空间分组', icon: Users, to: '/settings/teams' },
       { id: 'workflow', label: '工作流与任务模板', icon: Workflow, to: '/settings/workflow' },
       { id: 'ai-connections', label: 'AI 连接与 MCP', icon: Zap, to: '/settings/ai-connections' },
     ],
@@ -318,6 +321,7 @@ async function saveWorkspace() {
           </section>
         </template>
 
+        <TeamCollaborationSection v-else-if="section.id === 'teams'" />
         <AccountSecuritySection v-else-if="section.id === 'account'" />
         <AdminConsoleSection v-else-if="section.id === 'admin' && session.isAdmin" />
 
@@ -349,6 +353,7 @@ async function saveWorkspace() {
             </div>
             <p v-else class="los-muted">尚未创建学习空间</p>
           </section>
+          <WorkspaceExportCard v-if="workspace" :key="`export-${workspace.id}`" :workspace="workspace" />
           <NotionSettingsCard v-if="workspace" :key="workspace.id" :workspace-id="workspace.id" />
         </template>
 

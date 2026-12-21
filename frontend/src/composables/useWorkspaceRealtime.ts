@@ -46,6 +46,8 @@ const ALL_CORE_RESOURCES = [
 
 export function resourcesForEntityType(entityType: string): readonly string[] {
   switch (entityType) {
+    case 'workspace_membership':
+      return ['members', 'tasks', 'task-detail']
     case 'task':
       return ['tasks', 'task-detail', 'inbox', 'graph', 'local-graph', 'activities', 'backlinks', 'trash', 'planning']
     case 'knowledge_node':
@@ -156,6 +158,10 @@ export function useWorkspaceRealtime(
         const payload = JSON.parse(String(event.data)) as Partial<WorkspaceChangedEventMessage>
         const targetWs = payload.workspaceId ?? wsId
         if (targetWs !== wsId) return
+        if (payload.entityType === 'workspace_membership' || payload.entityType === 'workspace') {
+          void queryClient.invalidateQueries({ queryKey: ['workspaces'], exact: true })
+          void queryClient.invalidateQueries({ queryKey: ['teams'] })
+        }
         invalidateResources(wsId, resourcesForEntityType(payload.entityType ?? ''))
         if (payload.source === 'mcp') {
           showMcpSyncBadge()
@@ -172,6 +178,7 @@ export function useWorkspaceRealtime(
       source.close()
       activeSource = null
       needsResyncOnReconnect = true
+      void queryClient.invalidateQueries({ queryKey: ['workspaces'], exact: true })
 
       if (disposed) return
       const delay = BACKOFF_DELAYS_MS[Math.min(reconnectAttempt, BACKOFF_DELAYS_MS.length - 1)]

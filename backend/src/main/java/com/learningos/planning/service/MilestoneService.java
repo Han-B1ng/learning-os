@@ -52,7 +52,7 @@ public class MilestoneService {
 
     public List<LearningMilestoneResponse> listMilestones(UUID workspaceId) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceRead(workspaceId, user.id());
 
         List<LearningMilestoneEntity> milestones = milestoneMapper.findByWorkspaceOrdered(workspaceId);
         if (milestones.isEmpty()) {
@@ -80,7 +80,7 @@ public class MilestoneService {
     @Transactional
     public LearningMilestoneResponse createMilestone(UUID workspaceId, CreateMilestoneRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         LearningMilestoneEntity entity = new LearningMilestoneEntity();
         entity.setWorkspaceId(workspaceId);
@@ -111,7 +111,7 @@ public class MilestoneService {
             UpdateMilestoneRequest request
     ) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         LearningMilestoneEntity entity = requireMilestone(workspaceId, milestoneId);
         if (request.version() != null && !request.version().equals(entity.getVersion())) {
@@ -167,7 +167,7 @@ public class MilestoneService {
     @Transactional
     public void deleteMilestone(UUID workspaceId, UUID milestoneId) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         LearningMilestoneEntity entity = requireMilestone(workspaceId, milestoneId);
         milestoneMapper.deleteById(entity.getId());
@@ -185,7 +185,7 @@ public class MilestoneService {
     @Transactional
     public LearningMilestoneResponse attachTasks(UUID workspaceId, UUID milestoneId, AttachTasksRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         LearningMilestoneEntity milestone = requireMilestone(workspaceId, milestoneId);
         Set<UUID> uniqueTaskIds = new LinkedHashSet<>(request.taskIds());
@@ -217,7 +217,7 @@ public class MilestoneService {
     @Transactional
     public void detachTask(UUID workspaceId, UUID milestoneId, UUID taskId) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         LearningMilestoneEntity milestone = requireMilestone(workspaceId, milestoneId);
         milestoneMapper.deleteMilestoneTask(workspaceId, milestone.getId(), taskId);

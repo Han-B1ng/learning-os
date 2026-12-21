@@ -76,7 +76,7 @@ public class ReviewRecordService {
             UUID workspaceId, UUID nodeId, UUID taskId, LocalDate dueBefore, Integer limit
     ) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceRead(workspaceId, user.id());
 
         List<ReviewRecordEntity> entities = reviewRecordMapper.findFiltered(
                 workspaceId, nodeId, taskId, dueBefore, limit
@@ -111,7 +111,7 @@ public class ReviewRecordService {
     @Transactional
     public ReviewRecordResponse createReview(UUID workspaceId, CreateReviewRecordRequest request) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         boolean hasNode = request.nodeId() != null;
         boolean hasTask = request.taskId() != null;
@@ -133,6 +133,8 @@ public class ReviewRecordService {
 
         ReviewRecordEntity entity = new ReviewRecordEntity();
         entity.setWorkspaceId(workspaceId);
+        entity.setReviewerUserId(user.id());
+        entity.setReviewerDisplayName(user.displayName());
         entity.setNodeId(request.nodeId());
         entity.setTaskId(request.taskId());
         entity.setOutcome(outcome);
@@ -168,7 +170,7 @@ public class ReviewRecordService {
     @Transactional
     public void deleteReview(UUID workspaceId, UUID reviewId) {
         CurrentUser user = currentUserProvider.requireCurrentUser();
-        workspaceAccessApi.requireOwnedWorkspace(workspaceId, user.id());
+        workspaceAccessApi.requireWorkspaceWrite(workspaceId, user.id());
 
         ReviewRecordEntity entity = reviewRecordMapper.findByIdAndWorkspace(reviewId, workspaceId);
         if (entity == null) {
@@ -205,6 +207,8 @@ public class ReviewRecordService {
                 entity.getNextReviewDate(),
                 entity.getReviewedAt(),
                 entity.getCreatedAt(),
+                entity.getReviewerUserId(),
+                entity.getReviewerDisplayName(),
                 entity.getUpdatedAt()
         );
     }
