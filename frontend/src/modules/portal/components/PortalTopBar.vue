@@ -14,7 +14,7 @@ const props = withDefaults(
     navLinks?: Array<{ label: string; to?: string; href?: string; active?: boolean }>
   }>(),
   {
-    subtitle: 'LEARNING OS · V3.2',
+    subtitle: 'LEARNING OS · V3.3',
     scrolledSubtitle: 'KNOWLEDGE & EXECUTION',
     navLinks: () => [
       { label: '概览', to: '/welcome' },

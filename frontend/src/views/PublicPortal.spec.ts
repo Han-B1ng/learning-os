@@ -6,13 +6,16 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { apiClient } from '@/api/client'
 import { clearPublicOpenApiCache } from '@/api/openapi'
+import { queryKeys } from '@/api/queries'
 import App from '@/App.vue'
 import { resolveSafeRedirect } from '@/router'
 import { clearBootstrapSnapshot } from '@/stores/bootstrapSnapshot'
 import { useOwnerSessionStore } from '@/stores/ownerSession'
 import AuthView from './AuthView.vue'
+import DashboardView from './DashboardView.vue'
 import DocsView from './DocsView.vue'
 import WelcomeView from './WelcomeView.vue'
+import { useWorkbenchStore } from '@/stores/workbench'
 
 const originalAdapter = apiClient.defaults.adapter
 
@@ -96,22 +99,170 @@ describe('Public Landing Page, Invite Auth, and /docs Developer Portal', () => {
     }
   })
 
-  it('renders WelcomeView with interactive 3-column preview stages and docs/auth links', async () => {
+  it('renders WelcomeView with 1:1 interactive workbench showcase stages and MCP client tabs', async () => {
     const { host, cleanup } = await mountAt('/welcome')
     try {
       expect(host.textContent).toContain('Learning OS')
+      expect(host.textContent).toContain('V3.3')
       expect(host.textContent).toContain('凭邀请码注册')
       expect(host.textContent).toContain('开发者文档')
 
-      const mcpTab = Array.from(host.querySelectorAll('button[role="tab"]')).find((btn) =>
-        btn.textContent?.includes('AI MCP 联动'),
+      const findTab = (label: string) =>
+        Array.from(host.querySelectorAll('button[role="tab"]')).find((btn) =>
+          btn.textContent?.includes(label),
+        ) as HTMLButtonElement | undefined
+
+      // Stage 02 (default): clicking SVG graph node updates right inspector
+      const lsmNode = host.querySelector('[aria-label="选中图谱节点 LSM-Tree 存储引擎"]') as SVGGElement | null
+      expect(lsmNode).not.toBeNull()
+      lsmNode?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await nextTick()
+      expect(host.textContent).toContain('Leveled Compaction')
+
+      // Stage 01: QuickCapture adds item live, triage removes item
+      findTab('全局捕获')?.click()
+      await nextTick()
+      const capInput = host.querySelector('input[aria-label="快速捕获演示输入框"]') as HTMLInputElement | null
+      expect(capInput).not.toBeNull()
+      capInput!.value = '验证 Paxos 多数派交集性质'
+      capInput!.dispatchEvent(new Event('input'))
+      capInput!.closest('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      await nextTick()
+      expect(host.textContent).toContain('INB-15')
+      expect(host.textContent).toContain('验证 Paxos 多数派交集性质')
+
+      // Stage 03: Clicking task completion circle updates cycle progress percentage live
+      findTab('周期里程碑')?.click()
+      await nextTick()
+      expect(host.textContent).toContain('75%')
+      const toggleBtn = host.querySelector('button[aria-label="切换任务 SYS-14 完成状态"]') as HTMLButtonElement | null
+      expect(toggleBtn).not.toBeNull()
+      toggleBtn?.click()
+      await nextTick()
+      expect(host.textContent).toContain('88%')
+
+      // Stage 04: Switching Feynman mastery updates next review schedule
+      findTab('费曼复述')?.click()
+      await nextTick()
+      const fuzzyBtn = Array.from(host.querySelectorAll('.pws-mastery-btn')).find((b) =>
+        b.textContent?.includes('Fuzzy'),
       ) as HTMLButtonElement | undefined
-      expect(mcpTab).toBeTruthy()
-      mcpTab?.click()
+      expect(fuzzyBtn).toBeTruthy()
+      fuzzyBtn?.click()
+      await nextTick()
+      expect(host.textContent).toContain('2026-12-24')
+
+      // Stage 05: Simulating AI MCP write triggers live SSE sync toast
+      findTab('AI MCP 联动')?.click()
       await nextTick()
       expect(host.textContent).toContain('AI Agent 原生协作')
+      const simBtn = Array.from(host.querySelectorAll('button')).find((b) =>
+        b.textContent?.includes('模拟 AI 写入'),
+      ) as HTMLButtonElement | undefined
+      expect(simBtn).toBeTruthy()
+      simBtn?.click()
+      await nextTick()
+      expect(host.textContent).toContain('AI 已同步更新 · SSE')
+
+      // Chapter 02 MCP config switcher
+      findTab('Cursor & Windsurf')?.click()
+      await nextTick()
+      expect(host.textContent).toContain('"mcpServers"')
     } finally {
       cleanup()
+    }
+  })
+
+  it('renders DashboardView immediately from cached tasks/tree without blocking on pending graph query', async () => {
+    apiClient.defaults.adapter = () => new Promise(() => {})
+
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const wb = useWorkbenchStore()
+    wb.setActiveWorkspaceId('ws-demo')
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    queryClient.setQueryData(queryKeys.tree('ws-demo'), [
+      {
+        id: 'node-1',
+        workspaceId: 'ws-demo',
+        parentId: null,
+        name: '分布式系统',
+        icon: null,
+        sortOrder: 0,
+        version: 1,
+        createdAt: '2026-12-01T00:00:00Z',
+        updatedAt: '2026-12-15T00:00:00Z',
+        children: [],
+      },
+    ])
+    queryClient.setQueryData([...queryKeys.statuses('ws-demo'), 'all'], [
+      { id: 'st-done', workspaceId: 'ws-demo', name: '已完成', category: 'done', color: 'green', sortOrder: 1 },
+      { id: 'st-prog', workspaceId: 'ws-demo', name: '进行中', category: 'in_progress', color: 'blue', sortOrder: 2 },
+    ])
+    queryClient.setQueryData(queryKeys.tasks('ws-demo', { includeInbox: false }), [
+      {
+        id: 't-1',
+        workspaceId: 'ws-demo',
+        nodeId: 'node-1',
+        parentTaskId: null,
+        statusId: 'st-done',
+        identifier: 'SYS-1',
+        title: '完成 Raft 心跳机制',
+        priority: 'high',
+        dueDate: null,
+        archivedAt: null,
+        blockedByTaskIds: [],
+        version: 1,
+        createdAt: '2026-12-10T00:00:00Z',
+        updatedAt: '2026-12-15T00:00:00Z',
+      },
+      {
+        id: 't-2',
+        workspaceId: 'ws-demo',
+        nodeId: 'node-1',
+        parentTaskId: null,
+        statusId: 'st-prog',
+        identifier: 'SYS-2',
+        title: '推导 Figure 8 安全性',
+        priority: 'high',
+        dueDate: null,
+        archivedAt: null,
+        blockedByTaskIds: [],
+        version: 1,
+        createdAt: '2026-12-11T00:00:00Z',
+        updatedAt: '2026-12-16T00:00:00Z',
+      },
+    ])
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', name: 'dashboard', component: DashboardView },
+        { path: '/planning', name: 'planning', component: { template: '<div />' } },
+        { path: '/nodes/:nodeId', name: 'node', component: { template: '<div />' } },
+      ],
+    })
+    await router.push('/')
+    await router.isReady()
+
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(DashboardView)
+    app.use(pinia)
+    app.use(VueQueryPlugin, { queryClient })
+    app.use(router)
+    app.mount(host)
+    await nextTick()
+
+    try {
+      expect(host.textContent).not.toContain('正在加载仪表盘')
+      expect(host.textContent).toContain('总体推进')
+      expect(host.textContent).toContain('分布式系统')
+      expect(host.textContent).toContain('推导 Figure 8 安全性')
+    } finally {
+      app.unmount()
+      host.remove()
     }
   })
 

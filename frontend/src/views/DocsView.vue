@@ -521,7 +521,7 @@ npm --prefix desktop run tauri build`
         <article v-if="activeSection === 'overview'" class="docs-article">
           <header class="docs-header">
             <span class="portal-micro">01 / ARCHITECTURE &amp; QUICK START</span>
-            <h1>Learning OS V3.2 架构总览</h1>
+            <h1>Learning OS V3.3 架构总览</h1>
             <p>
               Learning OS 是面向个人长期学习与 AI Agent 协作的知识任务操作系统。系统采用
               <strong>Spring Boot 3.4 模块化单体</strong> + <strong>PostgreSQL 16 (Flyway V001..V008)</strong> +
@@ -532,7 +532,7 @@ npm --prefix desktop run tauri build`
           <div class="portal-panel docs-callout">
             <Info class="size-4 shrink-0 text-[var(--p-status-info)]" aria-hidden="true" />
             <div>
-              <strong>V3.2 极速架构升级</strong>
+              <strong>V3.3 全站工业金属与极速架构升级</strong>
               <p>
                 后端 <code>GET /api/v1/bootstrap</code> 采用受控并发查库（单次 RTT 并行聚合树、收件箱、视图、状态、默认任务与周期），前端配合本地轻量快照实现 0ms 首帧直出与悬停数据预取。
               </p>
@@ -1513,9 +1513,29 @@ npm --prefix desktop run tauri build`
 @media (max-width: 860px) {
   .docs-layout {
     grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
   }
   .docs-sidebar {
     position: static;
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 6px;
+    scrollbar-width: thin;
+  }
+  .docs-nav-group {
+    flex: 0 0 auto;
+    margin: 0;
+  }
+  .docs-nav-heading {
+    display: none;
+  }
+  .docs-nav-item {
+    white-space: nowrap;
+    padding: 6px 10px;
+    border: 1px solid var(--p-line);
+    background: var(--p-surface);
   }
   .docs-grid-2,
   .docs-pager {

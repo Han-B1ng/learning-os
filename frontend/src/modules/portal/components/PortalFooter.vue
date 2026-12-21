@@ -17,7 +17,7 @@ const links = [
       <RouterLink class="portal-footer-wordmark" to="/welcome" aria-label="返回产品介绍">
         los<span>.</span>
       </RouterLink>
-      <span>Learning OS V3.2</span>
+      <span>Learning OS V3.3</span>
       <nav class="portal-footer-nav" aria-label="页脚导航">
         <template v-for="link in links" :key="link.to">
           <span class="portal-footer-divider" aria-hidden="true">/</span>

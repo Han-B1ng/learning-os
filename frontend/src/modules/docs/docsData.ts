@@ -20,7 +20,7 @@ export const DOCS_NAV_ITEMS: DocsNavItem[] = [
     group: '核心概念',
     title: '架构总览 & 快速开始',
     shortLabel: '架构总览',
-    description: 'Learning OS V3.2 模块化单体、领域模型、多租户隔离与并发 1-RTT 启动架构。',
+    description: 'Learning OS V3.3 模块化单体、领域模型、多租户隔离与并发 1-RTT 启动架构。',
     keywords: ['architecture', 'overview', 'modulith', 'flyway', 'bootstrap', '架构', '领域模型', '快速开始'],
   },
   {
