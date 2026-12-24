@@ -13,6 +13,7 @@ import com.learningos.planning.service.ReviewRecordService;
 import com.learningos.planning.vo.CycleRolloverResponse;
 import com.learningos.planning.vo.LearningCycleResponse;
 import com.learningos.planning.vo.LearningMilestoneResponse;
+import com.learningos.planning.vo.PlanningReviewSummaryResponse;
 import com.learningos.planning.vo.ReviewRecordResponse;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -166,6 +167,11 @@ public class PlanningController {
     }
 
     // ---- Reviews ----
+
+    @GetMapping("/planning/review-summary")
+    public PlanningReviewSummaryResponse getReviewSummary(@PathVariable UUID workspaceId) {
+        return reviewRecordService.getReviewSummary(workspaceId);
+    }
 
     @GetMapping("/reviews")
     public List<ReviewRecordResponse> listReviews(

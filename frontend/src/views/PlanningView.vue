@@ -39,6 +39,7 @@ import {
   useDetachCycleTaskMutation,
   useDetachMilestoneTaskMutation,
   useMilestonesQuery,
+  useReviewSummaryQuery,
   useReviewsQuery,
   useRolloverCycleMutation,
   useUpdateCycleMutation,
@@ -90,6 +91,8 @@ const today = todayIsoDate()
 
 const cyclesQuery = useCyclesQuery(workspaceId)
 const milestonesQuery = useMilestonesQuery(workspaceId)
+const reviewSummaryQuery = useReviewSummaryQuery(workspaceId)
+const reviewSummary = computed(() => reviewSummaryQuery.data.value ?? null)
 const tasksQuery = useTasksQuery(workspaceId, { includeInbox: false })
 const statusesQuery = useAllWorkflowStatusesQuery(workspaceId)
 const treeQuery = useKnowledgeTreeQuery(workspaceId)
@@ -512,6 +515,10 @@ async function confirmDelete() {
   }
 }
 
+function masteryPct(count: number, total: number): number {
+  return total > 0 ? Math.round((count / total) * 100) : 0
+}
+
 function progressPercent(done: number, total: number): number {
   return total > 0 ? Math.round((done / total) * 100) : 0
 }
@@ -558,6 +565,102 @@ function reviewOutcomeClass(outcome: ReviewOutcome): string {
           </button>
         </div>
       </header>
+
+      <!-- V3.7 Learning Review & Mastery Digest -->
+      <section
+        v-if="reviewSummary"
+        class="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+        aria-label="学习复盘与掌握度概览"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5">
+          <div class="flex items-center gap-2">
+            <BookOpenCheck class="size-4 text-[var(--accent)]" />
+            <h2 class="text-[13px] font-semibold text-[var(--text-primary)]">学习复盘与掌握度概览</h2>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 font-mono text-[11px] text-[var(--text-muted)]">
+            <span>近 7 天复盘 <strong class="text-[var(--text-primary)]">{{ reviewSummary.reviewedLast7Days }}</strong> 次</span>
+            <span>·</span>
+            <span>近 30 天 <strong class="text-[var(--text-primary)]">{{ reviewSummary.reviewedLast30Days }}</strong> 次</span>
+            <span
+              v-if="reviewSummary.overdueCount + reviewSummary.dueTodayCount > 0"
+              class="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-amber-600 dark:text-amber-400"
+            >
+              待温习 {{ reviewSummary.overdueCount + reviewSummary.dueTodayCount }}（逾期 {{ reviewSummary.overdueCount }}）
+            </span>
+          </div>
+        </div>
+
+        <div class="mt-3 grid gap-4 md:grid-cols-2">
+          <!-- Mastery Stacked Bar -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="font-medium text-[var(--text-secondary)]">知识掌握度分布（按最新复盘去重）</span>
+              <span class="font-mono text-[var(--text-muted)]">共 {{ reviewSummary.masteryBreakdown.totalCount }} 项</span>
+            </div>
+            <div class="flex h-2.5 overflow-hidden rounded-full bg-[var(--bg-surface-subtle)]">
+              <div
+                v-if="reviewSummary.masteryBreakdown.solidCount > 0"
+                class="bg-emerald-500 transition-all"
+                :style="{ width: masteryPct(reviewSummary.masteryBreakdown.solidCount, reviewSummary.masteryBreakdown.totalCount) + '%' }"
+                :title="`稳固 Solid: ${reviewSummary.masteryBreakdown.solidCount}`"
+              />
+              <div
+                v-if="reviewSummary.masteryBreakdown.fuzzyCount > 0"
+                class="bg-amber-500 transition-all"
+                :style="{ width: masteryPct(reviewSummary.masteryBreakdown.fuzzyCount, reviewSummary.masteryBreakdown.totalCount) + '%' }"
+                :title="`模糊 Fuzzy: ${reviewSummary.masteryBreakdown.fuzzyCount}`"
+              />
+              <div
+                v-if="reviewSummary.masteryBreakdown.revisitCount > 0"
+                class="bg-rose-500 transition-all"
+                :style="{ width: masteryPct(reviewSummary.masteryBreakdown.revisitCount, reviewSummary.masteryBreakdown.totalCount) + '%' }"
+                :title="`需重学 Revisit: ${reviewSummary.masteryBreakdown.revisitCount}`"
+              />
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-[11px] text-[var(--text-secondary)]">
+              <span class="inline-flex items-center gap-1.5">
+                <i class="inline-block size-2 rounded-full bg-emerald-500" />
+                Solid <strong class="font-mono">{{ reviewSummary.masteryBreakdown.solidCount }}</strong>
+                <span class="font-mono text-[var(--text-muted)]">({{ masteryPct(reviewSummary.masteryBreakdown.solidCount, reviewSummary.masteryBreakdown.totalCount) }}%)</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <i class="inline-block size-2 rounded-full bg-amber-500" />
+                Fuzzy <strong class="font-mono">{{ reviewSummary.masteryBreakdown.fuzzyCount }}</strong>
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <i class="inline-block size-2 rounded-full bg-rose-500" />
+                Revisit <strong class="font-mono">{{ reviewSummary.masteryBreakdown.revisitCount }}</strong>
+              </span>
+            </div>
+          </div>
+
+          <!-- Cycle & Milestone Digest -->
+          <div class="space-y-2 border-t border-[var(--border-subtle)] pt-3 md:border-l md:border-t-0 md:pl-4 md:pt-0">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <span class="font-medium text-[var(--text-secondary)]">周期与里程碑沉淀</span>
+              <div class="flex items-center gap-2 font-mono text-[var(--text-muted)]">
+                <span>周期 {{ reviewSummary.cycleDigest.completedCycles }}/{{ reviewSummary.cycleDigest.totalCycles }} 已完成</span>
+                <span>·</span>
+                <span>里程碑 {{ reviewSummary.cycleDigest.completedMilestones }}/{{ reviewSummary.cycleDigest.totalMilestones }} 已达成</span>
+              </div>
+            </div>
+            <div v-if="reviewSummary.cycleDigest.recentCompletedCycles.length" class="flex flex-wrap gap-1.5">
+              <span
+                v-for="rc in reviewSummary.cycleDigest.recentCompletedCycles"
+                :key="rc.id"
+                class="inline-flex items-center gap-1 rounded border border-emerald-500/25 bg-emerald-500/8 px-2 py-0.5 text-[11px] text-emerald-700 dark:text-emerald-300"
+              >
+                <CheckCircle2 class="size-3 shrink-0" />
+                <span>{{ rc.name }}</span>
+                <span class="font-mono text-[10px] opacity-75">{{ rc.endDate }}</span>
+              </span>
+            </div>
+            <p v-else class="text-[11px] text-[var(--text-muted)]">
+              当前活跃周期 {{ reviewSummary.cycleDigest.activeCycles }} 个，尚无已结清的历史周期。
+            </p>
+          </div>
+        </div>
+      </section>
 
       <!-- Tabs -->
       <nav class="flex flex-wrap gap-1 border-b border-[var(--border-subtle)] pb-2" aria-label="规划视图切换">

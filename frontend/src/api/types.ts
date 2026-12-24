@@ -934,3 +934,53 @@ export interface UpdateWorkspaceGroupRequest {
   name?: string
   sort?: number
 }
+
+export interface MasteryBreakdown {
+  solidCount: number
+  fuzzyCount: number
+  revisitCount: number
+  totalCount: number
+}
+
+export interface DueReviewItem {
+  latestReviewId: UUID
+  targetType: 'task' | 'node' | string
+  taskId: UUID | null
+  taskTitle: string | null
+  taskIssueKey: string | null
+  nodeId: UUID | null
+  nodeName: string | null
+  lastOutcome: ReviewOutcome
+  lastNote: string | null
+  nextReviewDate: ISODate
+  overdue: boolean
+  solidStreak: number
+  recommendedNextDays: number
+  reviewedAt: ISODateTime | null
+}
+
+export interface RecentCompletedCycle {
+  id: UUID
+  name: string
+  startDate: ISODate
+  endDate: ISODate
+}
+
+export interface CycleDigest {
+  totalCycles: number
+  completedCycles: number
+  activeCycles: number
+  totalMilestones: number
+  completedMilestones: number
+  recentCompletedCycles: RecentCompletedCycle[]
+}
+
+export interface PlanningReviewSummaryResponse {
+  dueTodayCount: number
+  overdueCount: number
+  reviewedLast7Days: number
+  reviewedLast30Days: number
+  masteryBreakdown: MasteryBreakdown
+  dueQueue: DueReviewItem[]
+  cycleDigest: CycleDigest
+}

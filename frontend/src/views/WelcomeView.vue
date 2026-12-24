@@ -7,9 +7,11 @@ import {
   Check,
   Copy,
   Cpu,
+  Download,
   FolderTree,
   Inbox,
   KeyRound,
+  Monitor,
   Network,
   ShieldCheck,
   Terminal,
@@ -42,10 +44,13 @@ const currentOrigin = computed(() =>
 const topbarLinks = [
   { label: '交互舞台', href: '#stage' },
   { label: '核心能力', href: '#capabilities' },
+  { label: '桌面端下载', href: '#desktop-download' },
   { label: 'AI & MCP', href: '#ai-mcp' },
   { label: '安全架构', href: '#security' },
   { label: '开发者文档', to: '/docs' },
 ]
+
+const DESKTOP_RELEASE_URL = 'https://github.com/Han-B1ng/learning-os/releases/latest'
 
 const securityHighlights = [
   {
@@ -132,7 +137,7 @@ async function copyMcpConfig() {
     <div class="atmosphere" aria-hidden="true" />
 
     <PortalTopBar
-      subtitle="PERSONAL LEARNING OS · V3.3"
+      subtitle="PERSONAL LEARNING OS · V3.7"
       scrolled-subtitle="CAPTURE · GRAPH · CYCLES · MCP"
       :nav-links="topbarLinks"
     />
@@ -141,7 +146,7 @@ async function copyMcpConfig() {
       <!-- HERO & INTERACTIVE 1:1 WORKBENCH STAGE -->
       <section id="stage" class="portal-layout lp-hero">
         <div class="lp-hero-head">
-          <StatusBadge label="V3.3 · 全站工业金属统一 · 0ms 首帧直出 · 原生 MCP 实时同步" tone="ok" />
+          <StatusBadge label="V3.7 · 艾宾浩斯智能温习 · 团队协作 RBAC · 31 MCP 工具 · 双平台桌面端" tone="ok" />
           <h1 class="lp-hero-title">
             把每一次灵光乍现，<br />
             沉淀为<span class="portal-mark">清晰可控的知识体系</span>
@@ -282,7 +287,7 @@ async function copyMcpConfig() {
 
         <div class="lp-mcp-grid">
           <div class="portal-panel lp-mcp-copy">
-            <span class="portal-micro">STREAMABLE HTTP · 25 SCOPED TOOLS</span>
+            <span class="portal-micro">STREAMABLE HTTP · 31 SCOPED TOOLS + SKILL.MD</span>
             <h3>最小权限令牌 + SSE 毫秒级同步</h3>
             <p>
               在工作台 <code>/settings/ai-connections</code> 签发绑定工作区与最小权限的
@@ -322,6 +327,59 @@ async function copyMcpConfig() {
               </button>
             </div>
             <pre class="lp-code-pre"><code>{{ mcpSnippet }}</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- CHAPTER 02.5: DESKTOP CLIENT DOWNLOAD -->
+      <section id="desktop-download" class="portal-layout portal-chapter">
+        <ChapterHeading index="02.5" label="TAURI V2 · MACOS & WINDOWS" title="轻量桌面客户端，随时全局秒级捕获">
+          <a
+            :href="DESKTOP_RELEASE_URL"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="portal-btn-ghost"
+          >
+            GitHub Releases 最新版 →
+          </a>
+        </ChapterHeading>
+
+        <div class="portal-panel lp-desktop-panel">
+          <div class="lp-desktop-copy">
+            <span class="portal-micro">NATIVE SHELL · ZERO LOCAL DB · REALTIME SSE</span>
+            <h3>系统托盘常驻 + 全局悬浮 Quick Capture</h3>
+            <p>
+              基于 Tauri v2 构建的极轻量原生壳：在任意代码编辑器、PDF 或浏览器页面按下
+              <code>⌘/Ctrl + Shift + Space</code> 即可呼出悬浮输入框秒级入箱，并在工作台内通过
+              <code>⌘K</code> 全局全文检索知识节点、任务、费曼复盘与外部资源。
+            </p>
+            <div class="lp-desktop-shortcuts" aria-label="桌面端核心快捷键">
+              <span class="lp-shortcut-pill">
+                <kbd>⌘/Ctrl</kbd><kbd>⇧</kbd><kbd>Space</kbd> 全局 Quick Capture
+              </span>
+              <span class="lp-shortcut-pill">
+                <kbd>⌘/Ctrl</kbd><kbd>K</kbd> 全局全文搜索
+              </span>
+            </div>
+          </div>
+          <div class="lp-desktop-actions">
+            <a
+              :href="DESKTOP_RELEASE_URL"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="portal-btn-primary portal-btn-lg"
+            >
+              <Download class="size-4" /> 下载 macOS (.dmg)
+            </a>
+            <a
+              :href="DESKTOP_RELEASE_URL"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="portal-btn-secondary portal-btn-lg"
+            >
+              <Monitor class="size-4" /> 下载 Windows (.msi / .exe)
+            </a>
+            <span class="portal-micro">GITHUB RELEASES · DUAL-PLATFORM INSTALLERS</span>
           </div>
         </div>
       </section>
@@ -466,6 +524,76 @@ async function copyMcpConfig() {
   font-size: 13px;
   line-height: 1.65;
   color: var(--p-muted);
+}
+
+.lp-desktop-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.9fr);
+  gap: 24px;
+  align-items: center;
+  padding: 26px 28px;
+}
+
+.lp-desktop-copy h3 {
+  margin-top: 8px;
+  font-size: 20px;
+  font-weight: 620;
+  color: var(--p-text);
+}
+
+.lp-desktop-copy p {
+  margin-top: 10px;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--p-muted);
+}
+
+.lp-desktop-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.lp-shortcut-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--p-line-strong);
+  background: var(--p-surface);
+  font-size: 12px;
+  color: var(--p-text);
+}
+
+.lp-shortcut-pill kbd {
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--p-line);
+  background: var(--p-bg);
+  font-family: var(--p-mono);
+  font-size: 10.5px;
+  color: var(--p-muted);
+}
+
+.lp-desktop-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.lp-desktop-actions > span {
+  text-align: center;
+  margin-top: 4px;
+}
+
+@media (max-width: 820px) {
+  .lp-desktop-panel {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 20px;
+  }
 }
 
 .lp-bento-card code {

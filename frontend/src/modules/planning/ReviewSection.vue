@@ -24,8 +24,9 @@ const noteInput = ref<HTMLTextAreaElement | null>(null)
 const outcome = ref<ReviewOutcome>('solid')
 const note = ref('')
 const nextReviewDate = ref('')
-const quickPreset = ref<number | 'custom' | 'none'>('none')
+const quickPreset = ref<number | 'custom' | 'auto'>('auto')
 const pendingDelete = ref<ReviewRecordResponse | null>(null)
+const SMART_INTERVAL_DAYS = [1, 3, 7, 14, 30] as const
 
 const queryParams = computed(() => ({
   nodeId: props.nodeId,
@@ -41,6 +42,22 @@ const createReview = useCreateReviewMutation()
 const deleteReview = useDeleteReviewMutation()
 
 const reviews = computed(() => reviewsQuery.data.value ?? [])
+const priorSolidStreak = computed(() => {
+  let streak = 0
+  for (const item of reviews.value) {
+    if (item.outcome === 'solid') streak += 1
+    else break
+  }
+  return streak
+})
+const recommendedDays = computed(() => {
+  if (outcome.value === 'revisit') return 1
+  if (outcome.value === 'fuzzy') return 3
+  if (priorSolidStreak.value <= 0) return 7
+  if (priorSolidStreak.value === 1) return 14
+  return 30
+})
+const recommendedIsoDate = computed(() => addDaysIsoDate(todayIsoDate(), recommendedDays.value))
 const dateFormatter = new Intl.DateTimeFormat('zh-CN', {
   month: 'short',
   day: 'numeric',
@@ -55,7 +72,7 @@ function openComposer() {
 
 function selectQuickDays(days: number | null) {
   if (days === null) {
-    quickPreset.value = 'none'
+    quickPreset.value = 'auto'
     nextReviewDate.value = ''
     return
   }
@@ -65,7 +82,7 @@ function selectQuickDays(days: number | null) {
 
 function handleCustomDateInput(value: string) {
   nextReviewDate.value = value
-  quickPreset.value = value ? 'custom' : 'none'
+  quickPreset.value = value ? 'custom' : 'auto'
 }
 
 function onFormKeydown(event: KeyboardEvent) {
@@ -79,7 +96,7 @@ async function submitReview() {
   if (!props.workspaceId || createReview.isPending.value) return
   if (!props.nodeId && !props.taskId) return
   try {
-    await createReview.mutateAsync({
+    const created = await createReview.mutateAsync({
       workspaceId: props.workspaceId,
       payload: {
         nodeId: props.nodeId ?? null,
@@ -91,11 +108,12 @@ async function submitReview() {
     })
     note.value = ''
     nextReviewDate.value = ''
-    quickPreset.value = 'none'
+    quickPreset.value = 'auto'
     outcome.value = 'solid'
     composerOpen.value = false
     expanded.value = true
-    store.pushToast('已记录一次复习与费曼复盘', 'success')
+    const scheduleHint = created.nextReviewDate ? ` · 下次温习 ${created.nextReviewDate}` : ''
+    store.pushToast(`已记录费曼复盘${scheduleHint}`, 'success')
   } catch (err) {
     store.pushToast(normalizeApiError(err).message, 'error')
   }
@@ -234,24 +252,40 @@ function outcomeBadgeClass(val: ReviewOutcome): string {
         </label>
 
         <div class="space-y-1.5">
-          <span class="inline-flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)]">
-            <CalendarClock class="size-3.5" /> 下次温习日期
-          </span>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)]">
+              <CalendarClock class="size-3.5" /> 下次温习排期
+            </span>
+            <span class="font-mono text-[11px] text-[var(--text-muted)]">
+              <template v-if="quickPreset === 'auto'">
+                留空将自动按艾宾浩斯排至 {{ recommendedIsoDate }} (+{{ recommendedDays }}天)
+              </template>
+              <template v-else-if="nextReviewDate">
+                已锁定：{{ nextReviewDate }}
+              </template>
+            </span>
+          </div>
           <div class="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               class="rounded-full border px-2.5 py-1 text-xs transition-colors"
-              :class="quickPreset === 'none' ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-medium' : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)]'"
+              :class="quickPreset === 'auto'
+                ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-medium'
+                : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)]'"
               @click="selectQuickDays(null)"
             >
-              不设
+              智能自动 (+{{ recommendedDays }}天)
             </button>
             <button
-              v-for="days in [3, 7, 14, 30]"
+              v-for="days in SMART_INTERVAL_DAYS"
               :key="days"
               type="button"
               class="rounded-full border px-2.5 py-1 text-xs transition-colors"
-              :class="quickPreset === days ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-medium' : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)]'"
+              :class="quickPreset === days
+                ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-medium'
+                : days === recommendedDays && quickPreset === 'auto'
+                  ? 'border-[var(--accent)]/40 text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]'
+                  : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)]'"
               @click="selectQuickDays(days)"
             >
               +{{ days }}天

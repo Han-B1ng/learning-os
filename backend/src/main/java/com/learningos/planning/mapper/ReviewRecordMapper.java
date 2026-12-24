@@ -60,4 +60,33 @@ public interface ReviewRecordMapper extends BaseMapper<ReviewRecordEntity> {
             @Param("reviewId") UUID reviewId,
             @Param("workspaceId") UUID workspaceId
     );
+
+    @Select("""
+            <script>
+            SELECT outcome
+            FROM review_records
+            WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              <if test="nodeId != null">
+                AND node_id = #{nodeId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              </if>
+              <if test="taskId != null">
+                AND task_id = #{taskId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+              </if>
+            ORDER BY reviewed_at DESC, created_at DESC, id DESC
+            LIMIT 10
+            </script>
+            """)
+    List<String> findRecentOutcomesForTarget(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("nodeId") UUID nodeId,
+            @Param("taskId") UUID taskId
+    );
+
+    @Select("""
+            SELECT id, workspace_id, node_id, task_id, reviewer_user_id, outcome, note, next_review_date, reviewed_at, created_at, updated_at
+            FROM review_records
+            WHERE workspace_id = #{workspaceId, typeHandler=com.learningos.common.mybatis.UuidTypeHandler}
+            ORDER BY reviewed_at DESC, created_at DESC, id DESC
+            """)
+    List<ReviewRecordEntity> findAllByWorkspaceOrdered(@Param("workspaceId") UUID workspaceId);
 }
