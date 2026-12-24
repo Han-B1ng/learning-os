@@ -35,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
-        "learningos.owner-auth.user-id=01900000-0000-7000-8000-000000000095",
+        "learningos.owner-auth.user-id=01900000-0000-7000-8000-000000000096",
         "learningos.owner-auth.email=import-owner@learningos.local",
         "learningos.owner-auth.display-name=Import Owner"
 })
