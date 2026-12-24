@@ -198,7 +198,7 @@ async function copyMcpConfig() {
     />
 
     <main class="lp-main">
-      <!-- ACT 1: CINEMATIC HERO + HORIZON-BLENDED 1:1 INTERACTIVE WORKBENCH -->
+      <!-- HERO + CNC METAL BASE WORKBENCH -->
       <section id="stage" class="portal-layout lp-hero">
         <div class="lp-hero-head">
           <a href="#capabilities" class="lp-release-pill">
@@ -215,12 +215,12 @@ async function copyMcpConfig() {
 
           <h1 class="lp-hero-title">
             <template v-if="isEn">
-              Turn fleeting insights<br />
-              into a living knowledge system
+              Turn fleeting insights into<br />
+              <span class="portal-mark">structured, lasting knowledge</span>
             </template>
             <template v-else>
               把每一次灵光乍现，<br />
-              沉淀为清晰可控的知识体系
+              沉淀为<span class="portal-mark">清晰可控的知识体系</span>
             </template>
           </h1>
 
@@ -250,105 +250,127 @@ async function copyMcpConfig() {
           </div>
         </div>
 
-        <!-- Horizon Spotlight Blend for the 1:1 Workbench Showcase -->
-        <div class="lp-horizon-stage">
-          <div class="lp-horizon-halo" aria-hidden="true" />
-          <div class="lp-horizon-specular" aria-hidden="true" />
-          <div class="lp-horizon-body">
-            <PortalWorkbenchShowcase />
+        <!-- CNC Beveled Metal Tray around 1:1 Interactive Workbench -->
+        <div class="lp-tray-stage">
+          <div class="lp-tray-halo" aria-hidden="true" />
+          <div class="lp-tray-shell">
+            <div class="lp-tray-bevel" aria-hidden="true" />
+            <div class="lp-tray-body">
+              <PortalWorkbenchShowcase />
+            </div>
           </div>
-          <div class="lp-horizon-fade" aria-hidden="true" />
+          <div class="lp-tray-fade" aria-hidden="true" />
         </div>
       </section>
 
-      <!-- UNIFIED 1PX HAIRLINE ARCHITECTURAL FRAME FOR ACTS 2–5 -->
-      <div class="portal-arch-frame">
-        <!-- ACT 2: THE NEW LEARNING OS (SEAMLESS 2×3 OPTICAL 3D GRID) -->
-        <section id="capabilities" class="portal-arch-band lp-arch-section" data-reveal>
+      <!-- 01 / CAPABILITIES (2×3 MACHINED METAL 3D OPTICAL BAYS) -->
+      <section id="capabilities" class="portal-chapter lp-chapter" data-reveal>
+        <div class="section-bar">
+          <div class="portal-layout section-bar-inner">
+            <span class="section-index">01 /</span>
+            <span class="section-bar-title">CAPABILITIES</span>
+          </div>
+        </div>
+        <div class="portal-layout">
           <PortalFeatureBento3D :is-unlocked="isUnlocked" />
-        </section>
+        </div>
+      </section>
 
-        <!-- ACT 3: ONE-LINE MCP SETUP TERMINAL STAGE -->
-        <section id="ai-mcp" class="portal-arch-band lp-arch-section" data-reveal>
-          <div class="lp-mcp-split">
-            <div class="lp-mcp-copy">
-              <span class="portal-micro">ONE-LINE MCP SETUP</span>
-              <h2 class="lp-section-title">
-                {{ isEn ? 'Connect in one line' : '一行命令，直连原生 MCP 端点' }}
-              </h2>
-              <p class="lp-section-lead">
-                <template v-if="isEn">
-                  Mint a scoped <code>los_mcp_*</code> token in <code>/settings/ai-connections</code> and paste below.
-                </template>
-                <template v-else>
-                  在 <code>/settings/ai-connections</code> 签发 <code>los_mcp_*</code> 令牌，粘贴下方配置即可接入。
-                </template>
-              </p>
+      <!-- 02 / AI NATIVE MCP -->
+      <section id="ai-mcp" class="portal-chapter lp-chapter" data-reveal>
+        <div class="section-bar">
+          <div class="portal-layout section-bar-inner">
+            <span class="section-index">02 /</span>
+            <span class="section-bar-title">AI NATIVE MCP</span>
+          </div>
+        </div>
 
-              <dl class="lp-mcp-metrics">
-                <div v-for="metric in mcpMetrics" :key="metric.unit" class="lp-metric-cell">
-                  <dt class="lp-metric-value">{{ metric.value }}</dt>
-                  <dd class="lp-metric-unit">{{ metric.unit }}</dd>
-                  <dd class="lp-metric-desc">{{ metric.desc }}</dd>
-                </div>
-              </dl>
+        <div class="portal-layout lp-mcp-split">
+          <div class="lp-mcp-copy">
+            <h2 class="lp-section-title">
+              {{ isEn ? 'Connect in one line' : '一行命令，直连原生 MCP 端点' }}
+            </h2>
+            <p class="lp-section-lead">
+              <template v-if="isEn">
+                Mint a scoped <code>los_mcp_*</code> token in <code>/settings/ai-connections</code> and paste below.
+              </template>
+              <template v-else>
+                在 <code>/settings/ai-connections</code> 签发 <code>los_mcp_*</code> 令牌，粘贴下方配置即可接入。
+              </template>
+            </p>
 
-              <div class="lp-mcp-actions">
-                <RouterLink to="/docs/mcp" class="portal-btn-primary">
-                  <Terminal class="size-4" /> {{ isEn ? 'MCP Guide' : 'MCP 接入文档' }}
-                </RouterLink>
-                <RouterLink to="/docs/api" class="portal-btn-secondary">
-                  {{ isEn ? 'OpenAPI Reference' : 'OpenAPI 字典' }}
-                </RouterLink>
+            <dl class="lp-mcp-metrics">
+              <div v-for="metric in mcpMetrics" :key="metric.unit" class="lp-metric-cell">
+                <dt class="lp-metric-value portal-mark">{{ metric.value }}</dt>
+                <dd class="lp-metric-unit">{{ metric.unit }}</dd>
+                <dd class="lp-metric-desc">{{ metric.desc }}</dd>
               </div>
-            </div>
+            </dl>
 
-            <div class="lp-mcp-terminal-wrap">
-              <div class="lp-terminal">
-                <div class="lp-terminal-bar">
-                  <div class="lp-terminal-lights" aria-hidden="true">
-                    <span /><span /><span />
-                  </div>
-                  <div
-                    class="lp-code-tabs"
-                    role="tablist"
-                    :aria-label="isEn ? 'MCP client configuration tabs' : 'MCP 客户端配置切换'"
-                  >
-                    <button
-                      v-for="tab in mcpClientTabs"
-                      :key="tab.id"
-                      type="button"
-                      role="tab"
-                      class="lp-code-tab"
-                      :class="{ 'is-active': activeMcpTab === tab.id }"
-                      :aria-selected="activeMcpTab === tab.id"
-                      @click="activeMcpTab = tab.id"
-                    >
-                      {{ tab.label }}
-                    </button>
-                  </div>
-                </div>
-
-                <div class="lp-terminal-meta">
-                  <span class="portal-micro">{{ activeMcpMeta }}</span>
-                  <button type="button" class="lp-copy-btn" @click="copyMcpConfig">
-                    <Check v-if="copiedMcp" class="size-3.5" />
-                    <Copy v-else class="size-3.5" />
-                    <span>{{ copiedMcp ? (isEn ? 'Copied' : '已复制') : (isEn ? 'Copy' : '复制配置') }}</span>
-                  </button>
-                </div>
-
-                <pre class="lp-code-pre"><code>{{ mcpSnippet }}</code></pre>
-              </div>
+            <div class="lp-mcp-actions">
+              <RouterLink to="/docs/mcp" class="portal-btn-primary">
+                <Terminal class="size-4" /> {{ isEn ? 'MCP Guide' : 'MCP 接入文档' }}
+              </RouterLink>
+              <RouterLink to="/docs/api" class="portal-btn-secondary">
+                {{ isEn ? 'OpenAPI Reference' : 'OpenAPI 字典' }}
+              </RouterLink>
             </div>
           </div>
-        </section>
 
-        <!-- ACT 4: COMPACT DESKTOP UTILITY STRIP + ZERO-TRUST BASELINE -->
-        <div class="portal-arch-band lp-arch-matrix" data-reveal>
-          <!-- Razor-thin 1-line Desktop Utility Strip -->
-          <section id="desktop-download" class="lp-desktop-strip">
-            <div class="lp-desktop-strip-meta">
+          <div class="lp-mcp-terminal-wrap">
+            <div class="lp-terminal">
+              <div class="lp-terminal-bar">
+                <div class="lp-terminal-lights" aria-hidden="true">
+                  <span /><span /><span />
+                </div>
+                <div
+                  class="lp-code-tabs"
+                  role="tablist"
+                  :aria-label="isEn ? 'MCP client configuration tabs' : 'MCP 客户端配置切换'"
+                >
+                  <button
+                    v-for="tab in mcpClientTabs"
+                    :key="tab.id"
+                    type="button"
+                    role="tab"
+                    class="lp-code-tab"
+                    :class="{ 'is-active': activeMcpTab === tab.id }"
+                    :aria-selected="activeMcpTab === tab.id"
+                    @click="activeMcpTab = tab.id"
+                  >
+                    {{ tab.label }}
+                  </button>
+                </div>
+              </div>
+
+              <div class="lp-terminal-meta">
+                <span class="portal-micro">{{ activeMcpMeta }}</span>
+                <button type="button" class="lp-copy-btn" @click="copyMcpConfig">
+                  <Check v-if="copiedMcp" class="size-3.5" />
+                  <Copy v-else class="size-3.5" />
+                  <span>{{ copiedMcp ? (isEn ? 'Copied' : '已复制') : (isEn ? 'Copy' : '复制配置') }}</span>
+                </button>
+              </div>
+
+              <pre class="lp-code-pre"><code>{{ mcpSnippet }}</code></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 03 / DESKTOP & SECURITY -->
+      <section class="portal-chapter lp-chapter" data-reveal>
+        <div class="section-bar">
+          <div class="portal-layout section-bar-inner">
+            <span class="section-index">03 /</span>
+            <span class="section-bar-title">DESKTOP &amp; SECURITY</span>
+          </div>
+        </div>
+
+        <div class="portal-layout">
+          <!-- 1-Line Machined Metal Desktop Utility Bar -->
+          <div id="desktop-download" class="lp-desktop-bar">
+            <div class="lp-desktop-bar-meta">
               <span class="lp-desktop-badge">Tauri v2 Native App</span>
               <span class="lp-desktop-note">
                 {{ isEn ? 'Native desktop installers' : '轻量原生桌面客户端' }}
@@ -373,17 +395,14 @@ async function copyMcpConfig() {
                 <Monitor class="size-3.5" /> Windows (.msi / .exe)
               </a>
             </div>
-          </section>
+          </div>
 
-          <!-- 4-Column Hairline-Divided Zero-Trust Engineering Baseline -->
-          <section id="security" class="lp-sec-band">
+          <!-- Zero-Trust Engineering Baseline (4 CNC Machined Metal Cards) -->
+          <div id="security" class="lp-sec-band">
             <div class="lp-sec-head">
-              <div>
-                <span class="portal-micro">ZERO-TRUST ENGINEERING BASELINE</span>
-                <h2 class="lp-sec-heading">
-                  {{ isEn ? 'Zero-trust engineering baseline' : '面向多用户与自托管的工程安全基线' }}
-                </h2>
-              </div>
+              <h2 class="lp-sec-heading">
+                {{ isEn ? 'Zero-trust engineering baseline' : '面向多用户与自托管的工程安全基线' }}
+              </h2>
               <span class="portal-micro">SPRING BOOT 3.4 · POSTGRESQL 16</span>
             </div>
 
@@ -391,7 +410,7 @@ async function copyMcpConfig() {
               <article
                 v-for="item in securityBaseline"
                 :key="item.index"
-                class="lp-sec-cell"
+                class="lp-sec-card"
                 @pointermove="moveSpotlight"
               >
                 <div class="lp-sec-meta">
@@ -402,11 +421,13 @@ async function copyMcpConfig() {
                 <p>{{ item.detail }}</p>
               </article>
             </div>
-          </section>
+          </div>
         </div>
+      </section>
 
-        <!-- ACT 5: MINIMALIST EDITORIAL CLOSING CTA -->
-        <section class="portal-arch-band lp-closing-band" data-reveal>
+      <!-- CLOSING MACHINED METAL HERO PLAQUE -->
+      <section class="portal-layout lp-closing-wrap" data-reveal>
+        <div class="lp-closing-plaque">
           <div class="lp-finale-glow" aria-hidden="true" />
           <div class="lp-finale-inner">
             <span class="portal-micro">INVITE ONLY · READY IN SECONDS</span>
@@ -422,8 +443,8 @@ async function copyMcpConfig() {
               </RouterLink>
             </div>
           </div>
-        </section>
-      </div>
+        </div>
+      </section>
     </main>
 
     <PortalFooter />
@@ -436,18 +457,19 @@ async function copyMcpConfig() {
 }
 
 /* ============================================================================
-   ACT 1: CINEMATIC HERO & HORIZON-BLENDED WORKBENCH STAGE
+   HERO & CNC BEVELED METAL WORKBENCH TRAY
    ============================================================================ */
 .lp-hero {
-  padding-block: clamp(36px, 5.5vw, 68px) 32px;
+  padding-block: clamp(36px, 5.5vw, 68px) 48px;
 }
 
 .lp-hero-head {
-  max-width: 740px;
+  max-width: 760px;
   margin-inline: auto;
   text-align: center;
 }
 
+/* Machined Metal Nameplate Pill */
 .lp-release-pill {
   display: inline-flex;
   align-items: center;
@@ -455,20 +477,20 @@ async function copyMcpConfig() {
   padding: 6px 14px;
   border-radius: 999px;
   border: 1px solid var(--p-line-strong);
-  background: var(--p-glass);
+  background: var(--p-brushed), var(--p-material);
   color: var(--p-muted);
   font-size: 12px;
   font-weight: 500;
   letter-spacing: -0.005em;
   text-decoration: none;
-  box-shadow: var(--p-inset);
-  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+  box-shadow: var(--p-inset), 0 8px 20px var(--p-shadow);
+  transition: border-color 0.2s ease, transform 0.2s ease, color 0.2s ease;
 }
 
 .lp-release-pill:hover {
   border-color: var(--p-faint);
-  background: var(--p-glass-hover);
   color: var(--p-text);
+  transform: translateY(-1px);
 }
 
 .lp-release-dot {
@@ -493,13 +515,10 @@ async function copyMcpConfig() {
 .lp-hero-title {
   margin: 22px 0 0;
   font-size: clamp(34px, 4.9vw, 56px);
-  line-height: 1.12;
+  line-height: 1.14;
   font-weight: 680;
-  letter-spacing: -0.035em;
-  background: var(--p-metal);
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
+  letter-spacing: -0.032em;
+  color: var(--p-text);
 }
 
 .lp-hero-desc {
@@ -518,17 +537,16 @@ async function copyMcpConfig() {
   margin-top: 28px;
 }
 
-/* Horizon Spotlight Blend around PortalWorkbenchShowcase */
-.lp-horizon-stage {
+/* CNC Beveled Metal Tray around PortalWorkbenchShowcase */
+.lp-tray-stage {
   position: relative;
   margin-top: 44px;
-  padding-top: 18px;
 }
 
-.lp-horizon-halo {
+.lp-tray-halo {
   position: absolute;
   left: 50%;
-  top: -36px;
+  top: -40px;
   transform: translateX(-50%);
   width: min(880px, 92%);
   height: 180px;
@@ -541,28 +559,41 @@ async function copyMcpConfig() {
   );
 }
 
-.lp-horizon-specular {
+.lp-tray-shell {
   position: relative;
   z-index: 2;
-  width: min(760px, 84%);
+  padding: 10px;
+  border-radius: 18px;
+  border: 1px solid var(--p-line-strong);
+  background: var(--p-brushed), var(--p-material);
+  box-shadow: var(--p-inset), 0 26px 64px var(--p-shadow);
+  overflow: hidden;
+}
+
+.lp-tray-bevel {
+  position: absolute;
+  inset: 0 18% auto;
   height: 1px;
-  margin: 0 auto 22px;
+  z-index: 3;
+  pointer-events: none;
   background: linear-gradient(
     90deg,
-    transparent 0%,
-    var(--p-line) 18%,
-    var(--p-line-strong) 50%,
-    var(--p-line) 82%,
-    transparent 100%
+    transparent,
+    var(--p-rim-light) 30%,
+    color-mix(in srgb, var(--p-text) 32%, transparent) 50%,
+    var(--p-rim-light) 70%,
+    transparent
   );
 }
 
-.lp-horizon-body {
+.lp-tray-body {
   position: relative;
   z-index: 2;
+  border-radius: 12px;
+  overflow: hidden;
 }
 
-.lp-horizon-fade {
+.lp-tray-fade {
   position: relative;
   z-index: 3;
   height: 44px;
@@ -577,46 +608,41 @@ async function copyMcpConfig() {
 }
 
 /* ============================================================================
-   BELOW-THE-FOLD CONTENT-VISIBILITY BUDGET
+   BELOW-THE-FOLD CHAPTERS & CONTENT-VISIBILITY BUDGET
    ============================================================================ */
-.lp-arch-section {
+.lp-chapter {
   scroll-margin-top: 84px;
   content-visibility: auto;
-  contain-intrinsic-size: auto 680px;
-}
-
-.lp-arch-matrix {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 420px;
+  contain-intrinsic-size: auto 620px;
 }
 
 /* ============================================================================
-   ACT 3: ONE-LINE MCP SETUP 2-COLUMN HAIRLINE SPLIT
+   02 / AI NATIVE MCP — MACHINED METRICS & BRUSHED METAL TERMINAL
    ============================================================================ */
 .lp-mcp-split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-  align-items: stretch;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  gap: 28px;
+  align-items: center;
 }
 
 .lp-mcp-copy {
-  padding: 40px 32px;
   display: flex;
   flex-direction: column;
   justify-content: center;
 }
 
 .lp-section-title {
-  margin: 10px 0 0;
-  font-size: clamp(21px, 2.4vw, 27px);
-  font-weight: 620;
+  margin: 0;
+  font-size: clamp(22px, 2.5vw, 28px);
+  font-weight: 600;
   letter-spacing: -0.025em;
-  line-height: 1.25;
+  line-height: 1.24;
   color: var(--p-text);
 }
 
 .lp-section-lead {
-  margin: 12px 0 0;
+  margin: 10px 0 0;
   font-size: 13.5px;
   line-height: 1.72;
   color: var(--p-muted);
@@ -625,7 +651,7 @@ async function copyMcpConfig() {
 .lp-section-lead code {
   padding: 1px 6px;
   border-radius: 5px;
-  border: 1px solid var(--p-line);
+  border: 1px solid var(--p-line-strong);
   background: var(--p-surface);
   font-family: var(--p-mono);
   font-size: 12px;
@@ -635,31 +661,29 @@ async function copyMcpConfig() {
 .lp-mcp-metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin: 26px 0 0;
-  border-top: 1px solid var(--p-line);
-  border-bottom: 1px solid var(--p-line);
+  gap: 12px;
+  margin: 24px 0 0;
 }
 
 .lp-metric-cell {
-  padding: 16px 12px 16px 0;
-}
-
-.lp-metric-cell + .lp-metric-cell {
-  padding-left: 14px;
-  border-left: 1px solid var(--p-line);
+  padding: 14px 14px 15px;
+  border-radius: 14px;
+  border: 1px solid var(--p-line-strong);
+  background: var(--p-brushed), var(--p-material);
+  box-shadow: var(--p-inset), 0 10px 24px var(--p-shadow);
 }
 
 .lp-metric-value {
   font-family: var(--p-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 20px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  color: var(--p-text);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
 }
 
 .lp-metric-unit {
-  margin: 3px 0 0;
+  margin: 5px 0 0;
   font-family: var(--p-mono);
   font-size: 10.5px;
   font-weight: 600;
@@ -678,24 +702,23 @@ async function copyMcpConfig() {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: 26px;
+  margin-top: 24px;
 }
 
-/* Right Column: Refined macOS Terminal Stage */
+/* Right Column: Brushed Metal-Framed macOS Terminal */
 .lp-mcp-terminal-wrap {
-  border-left: 1px solid var(--p-line);
-  padding: 28px;
-  display: flex;
-  align-items: center;
-  background: color-mix(in srgb, var(--p-surface) 45%, var(--p-bg));
+  padding: 10px;
+  border-radius: 18px;
+  border: 1px solid var(--p-line-strong);
+  background: var(--p-brushed), var(--p-material);
+  box-shadow: var(--p-inset), 0 20px 48px var(--p-shadow);
 }
 
 .lp-terminal {
   width: 100%;
   border-radius: 12px;
-  border: 1px solid var(--p-line-strong);
+  border: 1px solid var(--p-line);
   background: var(--p-surface);
-  box-shadow: var(--p-inset), 0 18px 42px var(--p-shadow);
   overflow: hidden;
 }
 
@@ -705,7 +728,7 @@ async function copyMcpConfig() {
   gap: 12px;
   padding: 10px 14px;
   border-bottom: 1px solid var(--p-line);
-  background: color-mix(in srgb, var(--p-bg) 72%, var(--p-surface));
+  background: color-mix(in srgb, var(--p-bg) 70%, var(--p-surface));
 }
 
 .lp-terminal-lights {
@@ -770,17 +793,18 @@ async function copyMcpConfig() {
   padding: 4px 10px;
   border-radius: 6px;
   border: 1px solid var(--p-line-strong);
-  background: var(--p-surface);
+  background: var(--p-surface-elevated);
   color: var(--p-text);
   font-size: 11.5px;
   font-weight: 550;
   cursor: pointer;
+  box-shadow: var(--p-inset);
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .lp-copy-btn:hover {
   border-color: var(--p-faint);
-  background: var(--p-surface-elevated);
+  background: var(--p-glass-hover);
 }
 
 .lp-code-pre {
@@ -796,21 +820,23 @@ async function copyMcpConfig() {
 }
 
 /* ============================================================================
-   ACT 4: RAZOR-THIN DESKTOP UTILITY STRIP + 4-COL SECURITY BASELINE
+   03 / DESKTOP UTILITY BAR + 4 CNC MACHINED METAL SECURITY CARDS
    ============================================================================ */
-.lp-desktop-strip {
+.lp-desktop-bar {
   scroll-margin-top: 84px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 14px 20px;
-  padding: 16px 32px;
-  border-bottom: 1px solid var(--p-line);
-  background: color-mix(in srgb, var(--p-surface) 38%, var(--p-bg));
+  padding: 16px 22px;
+  border-radius: 16px;
+  border: 1px solid var(--p-line-strong);
+  background: var(--p-brushed), var(--p-material);
+  box-shadow: var(--p-inset), 0 12px 28px var(--p-shadow);
 }
 
-.lp-desktop-strip-meta {
+.lp-desktop-bar-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -845,9 +871,9 @@ async function copyMcpConfig() {
   font-size: 12px;
 }
 
-/* Security Baseline 4-Column Hairline Grid */
 .lp-sec-band {
   scroll-margin-top: 84px;
+  margin-top: 32px;
 }
 
 .lp-sec-head {
@@ -855,14 +881,13 @@ async function copyMcpConfig() {
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 16px;
-  padding: 28px 32px 22px;
-  border-bottom: 1px solid var(--p-line);
+  gap: 12px 20px;
+  margin-bottom: 20px;
 }
 
 .lp-sec-heading {
-  margin: 6px 0 0;
-  font-size: clamp(18px, 2vw, 22px);
+  margin: 0;
+  font-size: clamp(20px, 2.2vw, 24px);
   font-weight: 600;
   letter-spacing: -0.02em;
   color: var(--p-text);
@@ -871,29 +896,34 @@ async function copyMcpConfig() {
 .lp-sec-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
 }
 
-.lp-sec-cell {
+.lp-sec-card {
   position: relative;
   isolation: isolate;
-  padding: 26px 24px 30px;
+  padding: 22px 20px 24px;
+  border-radius: 16px;
+  border: 1px solid var(--p-line-strong);
+  background: var(--p-brushed), var(--p-material);
+  box-shadow: var(--p-inset), 0 14px 32px var(--p-shadow);
   overflow: hidden;
-  transition: background-color 0.25s ease;
+  transition:
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.25s ease,
+    box-shadow 0.3s ease;
 }
 
-.lp-sec-cell + .lp-sec-cell {
-  border-left: 1px solid var(--p-line);
-}
-
-.lp-sec-cell::before {
+.lp-sec-card::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
+  border-radius: inherit;
   pointer-events: none;
   background: radial-gradient(
     240px circle at var(--spot-x, 50%) var(--spot-y, 0%),
-    color-mix(in srgb, var(--p-text) 5%, transparent),
+    var(--p-rim-light),
     transparent 68%
   );
   opacity: 0;
@@ -901,7 +931,12 @@ async function copyMcpConfig() {
 }
 
 @media (hover: hover) {
-  .lp-sec-cell:hover::before {
+  .lp-sec-card:hover {
+    transform: translateY(-3px);
+    border-color: color-mix(in srgb, var(--p-line-strong) 70%, var(--p-text));
+    box-shadow: var(--p-inset), 0 18px 38px var(--p-shadow);
+  }
+  .lp-sec-card:hover::before {
     opacity: 1;
   }
 }
@@ -932,7 +967,7 @@ async function copyMcpConfig() {
   flex: none;
 }
 
-.lp-sec-cell h3 {
+.lp-sec-card h3 {
   margin: 0;
   font-size: 14.5px;
   font-weight: 600;
@@ -940,7 +975,7 @@ async function copyMcpConfig() {
   color: var(--p-text);
 }
 
-.lp-sec-cell p {
+.lp-sec-card p {
   margin: 8px 0 0;
   font-size: 12.5px;
   line-height: 1.65;
@@ -948,15 +983,23 @@ async function copyMcpConfig() {
 }
 
 /* ============================================================================
-   ACT 5: MINIMALIST EDITORIAL CLOSING CTA
+   CLOSING MACHINED METAL HERO PLAQUE
    ============================================================================ */
-.lp-closing-band {
-  position: relative;
-  overflow: hidden;
-  padding: clamp(56px, 8vw, 92px) 32px;
-  text-align: center;
+.lp-closing-wrap {
+  padding-bottom: 72px;
   content-visibility: auto;
   contain-intrinsic-size: auto 280px;
+}
+
+.lp-closing-plaque {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(48px, 6.5vw, 76px) 32px;
+  border-radius: 20px;
+  border: 1px solid var(--p-line-strong);
+  background: var(--p-brushed), var(--p-material);
+  box-shadow: var(--p-inset), 0 22px 54px var(--p-shadow);
+  text-align: center;
 }
 
 .lp-finale-glow {
@@ -969,7 +1012,7 @@ async function copyMcpConfig() {
   pointer-events: none;
   background: radial-gradient(
     ellipse 64% 56% at 50% 45%,
-    color-mix(in srgb, var(--p-text) 7%, transparent),
+    color-mix(in srgb, var(--p-text) 8%, transparent),
     transparent 74%
   );
 }
@@ -1002,66 +1045,34 @@ async function copyMcpConfig() {
 @media (max-width: 980px) {
   .lp-mcp-split {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .lp-mcp-terminal-wrap {
-    border-left: 0;
-    border-top: 1px solid var(--p-line);
-    padding: 24px 20px;
-  }
-
-  .lp-mcp-copy {
-    padding: 32px 24px;
+    gap: 24px;
   }
 
   .lp-sec-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-
-  .lp-sec-cell:nth-child(3) {
-    border-left: 0;
-  }
-
-  .lp-sec-cell:nth-child(n + 3) {
-    border-top: 1px solid var(--p-line);
-  }
 }
 
 @media (max-width: 640px) {
+  .lp-tray-shell {
+    padding: 6px;
+    border-radius: 14px;
+  }
+
   .lp-mcp-metrics {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .lp-metric-cell,
-  .lp-metric-cell + .lp-metric-cell {
-    padding: 12px 0;
-    border-left: 0;
-  }
-
-  .lp-metric-cell + .lp-metric-cell {
-    border-top: 1px solid var(--p-line);
-  }
-
-  .lp-desktop-strip,
-  .lp-sec-head {
-    padding: 18px;
+  .lp-desktop-bar {
+    padding: 16px 18px;
   }
 
   .lp-sec-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .lp-sec-cell + .lp-sec-cell {
-    border-left: 0;
-    border-top: 1px solid var(--p-line);
-  }
-
-  .lp-sec-cell {
-    padding: 22px 18px;
-  }
-
-  .lp-closing-band {
-    padding: 48px 18px;
+  .lp-closing-plaque {
+    padding: 44px 20px;
   }
 }
 </style>

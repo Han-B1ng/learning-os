@@ -479,26 +479,27 @@ function onCardPointerMove(event: PointerEvent) {
 
 <style scoped>
 /* ============================================================================
-   The new Learning OS — Optical Macro-Lens 2×3 3D Isometric Showcase Grid
-   Zero Hard-Box Seams · Native Ceramic Light Mode · 3-Layer Optical DoF
+   The new Learning OS — dk-connect Machined Metal × 3D Optical Display Bays
+   CNC Titanium / Brushed Aluminum Plates · Recessed Optical Cutouts · 60fps
    ============================================================================ */
 
 .b3d-root {
-  /* Dark mode: exact #08090a obsidian canvas match for invisible stage melt */
-  --b3d-stage-bg: #08090a;
-  --b3d-panel-bg: #101217;
-  --b3d-panel-elevated: #161922;
-  --b3d-panel-border: rgba(255, 255, 255, 0.11);
-  --b3d-panel-inner-border: rgba(255, 255, 255, 0.07);
+  /* Dark mode: recessed obsidian bay floor (#0b0c0e) inside titanium plate */
+  --b3d-stage-bg: #0b0c0e;
+  --b3d-bay-rim: inset 0 1px 4px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --b3d-panel-bg: #12141a;
+  --b3d-panel-elevated: #171a22;
+  --b3d-panel-border: rgba(255, 255, 255, 0.12);
+  --b3d-panel-inner-border: rgba(255, 255, 255, 0.075);
   --b3d-panel-subtle-bg: rgba(255, 255, 255, 0.035);
   --b3d-rim: inset 0 1px 0 rgba(255, 255, 255, 0.15);
   --b3d-pane-shadow: 0 18px 36px rgba(0, 0, 0, 0.58);
   --b3d-float-shadow: 0 22px 48px rgba(0, 0, 0, 0.78), 0 4px 12px rgba(0, 0, 0, 0.55);
 
-  --b3d-ink: #eceef2;
+  --b3d-ink: #f0f0f2;
   --b3d-ink-strong: #f8fafc;
-  --b3d-ink-dim: #8b909d;
-  --b3d-ink-faint: #5b606e;
+  --b3d-ink-dim: #96979e;
+  --b3d-ink-faint: #64666e;
 
   --b3d-accent-indigo: #6366f1;
   --b3d-accent-blue: #60a5fa;
@@ -529,26 +530,28 @@ function onCardPointerMove(event: PointerEvent) {
   --b3d-yaml-ink: #e0e7ff;
   --b3d-yaml-glow: 0 0 16px rgba(99, 102, 241, 0.24);
 
-  --b3d-sheen: rgba(255, 255, 255, 0.045);
+  --b3d-sheen: rgba(255, 255, 255, 0.11);
+  --b3d-sheen-edge: rgba(255, 255, 255, 0.04);
   --b3d-ease: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Native Ceramic-Silver Light Mode (zero dark charcoal boxes on light paper) */
+/* Warm Stone Brushed Aluminum Light Mode — anodized #e5e6eb bay + pure white floating cards */
 :global(.portal-shell[data-portal-theme='light']) .b3d-root {
-  --b3d-stage-bg: #f6f6f4;
-  --b3d-panel-bg: #f0f1f4;
+  --b3d-stage-bg: #e5e6eb;
+  --b3d-bay-rim: inset 0 1px 3px rgba(22, 23, 27, 0.12), inset 0 0 0 1px rgba(22, 23, 27, 0.07);
+  --b3d-panel-bg: #f6f7f9;
   --b3d-panel-elevated: #ffffff;
-  --b3d-panel-border: rgba(15, 23, 42, 0.08);
-  --b3d-panel-inner-border: rgba(15, 23, 42, 0.07);
-  --b3d-panel-subtle-bg: rgba(15, 23, 42, 0.03);
+  --b3d-panel-border: rgba(22, 23, 27, 0.09);
+  --b3d-panel-inner-border: rgba(22, 23, 27, 0.07);
+  --b3d-panel-subtle-bg: rgba(22, 23, 27, 0.035);
   --b3d-rim: inset 0 1px 0 rgba(255, 255, 255, 0.96);
-  --b3d-pane-shadow: 0 12px 28px rgba(15, 23, 42, 0.06), 0 1px 4px rgba(15, 23, 42, 0.04);
-  --b3d-float-shadow: 0 16px 36px rgba(15, 23, 42, 0.08), 0 2px 8px rgba(15, 23, 42, 0.04);
+  --b3d-pane-shadow: 0 12px 28px rgba(38, 41, 53, 0.08), 0 1px 4px rgba(38, 41, 53, 0.05);
+  --b3d-float-shadow: 0 18px 36px rgba(38, 41, 53, 0.11), 0 3px 8px rgba(38, 41, 53, 0.05);
 
-  --b3d-ink: #14161b;
-  --b3d-ink-strong: #0d0f14;
-  --b3d-ink-dim: #5c6370;
-  --b3d-ink-faint: #848b99;
+  --b3d-ink: #232429;
+  --b3d-ink-strong: #15171b;
+  --b3d-ink-dim: #666970;
+  --b3d-ink-faint: #747780;
 
   --b3d-accent-indigo: #4f46e5;
   --b3d-accent-blue: #2563eb;
@@ -579,21 +582,21 @@ function onCardPointerMove(event: PointerEvent) {
   --b3d-yaml-ink: #3730a3;
   --b3d-yaml-glow: 0 2px 10px rgba(79, 70, 229, 0.1);
 
-  --b3d-sheen: rgba(15, 23, 42, 0.035);
+  --b3d-sheen: rgba(255, 255, 255, 0.62);
+  --b3d-sheen-edge: rgba(255, 255, 255, 0.18);
 }
 
 /* EDITORIAL HEADER */
 .b3d-header {
-  padding: 36px 28px 26px;
-  border-bottom: 1px solid var(--p-line);
+  padding: 0 0 26px;
 }
 
 .b3d-title {
   margin: 0;
   font-size: clamp(22px, 2.6vw, 28px);
-  font-weight: 620;
-  letter-spacing: -0.028em;
-  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.22;
   color: var(--p-text);
 }
 
@@ -617,14 +620,16 @@ function onCardPointerMove(event: PointerEvent) {
   text-decoration-color: var(--p-text);
 }
 
-/* ASYMMETRIC ARCHITECTURAL GRID */
+/* ASYMMETRIC 2×3 MACHINED METAL GRID */
 .b3d-grid {
   display: flex;
   flex-direction: column;
+  gap: 16px;
 }
 
 .b3d-row {
   display: grid;
+  gap: 16px;
 }
 
 .b3d-row-top {
@@ -633,87 +638,107 @@ function onCardPointerMove(event: PointerEvent) {
 
 .b3d-row-bottom {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
-  border-top: 1px solid var(--p-line);
 }
 
+/* Physical Machined Metal Card Shell */
 .b3d-card {
   position: relative;
   isolation: isolate;
   display: flex;
   flex-direction: column;
-  padding: 20px 22px 26px;
+  padding: 14px 14px 20px;
   min-width: 0;
   overflow: hidden;
+  border-radius: 18px;
+  background: var(--p-brushed), var(--p-material);
+  border: 1px solid var(--p-line-strong);
+  box-shadow: var(--p-inset), 0 14px 32px var(--p-shadow);
+  transition:
+    transform 0.35s var(--b3d-ease),
+    border-color 0.3s ease,
+    box-shadow 0.35s var(--b3d-ease);
 }
 
-/* Pointer-tracked specular sheen across the card surface */
+/* Pointer-tracked diagonal metallic sheen across brushed titanium / aluminum */
 .b3d-card::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background: radial-gradient(
-    360px circle at var(--mx, 50%) var(--my, 30%),
-    var(--b3d-sheen),
-    transparent 65%
-  );
+  border-radius: inherit;
+  background:
+    radial-gradient(
+      340px circle at var(--mx, 50%) var(--my, 28%),
+      var(--b3d-sheen),
+      var(--b3d-sheen-edge) 38%,
+      transparent 70%
+    ),
+    linear-gradient(
+      128deg,
+      transparent 28%,
+      var(--b3d-sheen-edge) 48%,
+      transparent 68%
+    );
   opacity: 0;
   transition: opacity 0.35s ease;
 }
 
 @media (hover: hover) {
+  .b3d-card:hover {
+    transform: translateY(-3px);
+    border-color: color-mix(in srgb, var(--p-line-strong) 70%, var(--p-text));
+    box-shadow: var(--p-inset), 0 20px 42px var(--p-shadow);
+  }
   .b3d-card:hover::before {
     opacity: 1;
   }
 }
 
-.b3d-row > .b3d-card + .b3d-card {
-  border-left: 1px solid var(--p-line);
-}
-
-/* SEAMLESS OPTICAL STAGE (ZERO HARD-BOX BORDER) */
+/* RECESSED CNC OPTICAL DISPLAY BAY */
 .b3d-stage {
   position: relative;
-  height: 240px;
+  z-index: 2;
+  height: 236px;
   overflow: hidden;
   background: var(--b3d-stage-bg);
-  border: none;
-  border-radius: 0;
-  box-shadow: none;
+  border-radius: 12px;
+  box-shadow: var(--b3d-bay-rim);
   user-select: none;
   isolation: isolate;
 }
 
-/* Multi-stop feathered radial + 4-edge gradient melt into canvas */
+/* Multi-stop feathered 4-edge vignette melt into the recessed CNC bay floor */
 .b3d-vignette {
   position: absolute;
   inset: 0;
   z-index: 6;
   pointer-events: none;
+  border-radius: inherit;
+  box-shadow: var(--b3d-bay-rim);
   background:
     linear-gradient(
       180deg,
       var(--b3d-stage-bg) 0%,
-      color-mix(in srgb, var(--b3d-stage-bg) 65%, transparent) 10%,
+      color-mix(in srgb, var(--b3d-stage-bg) 62%, transparent) 10%,
       transparent 24%,
-      transparent 68%,
+      transparent 70%,
       color-mix(in srgb, var(--b3d-stage-bg) 72%, transparent) 88%,
       var(--b3d-stage-bg) 100%
     ),
     linear-gradient(
       90deg,
       var(--b3d-stage-bg) 0%,
-      color-mix(in srgb, var(--b3d-stage-bg) 55%, transparent) 9%,
+      color-mix(in srgb, var(--b3d-stage-bg) 52%, transparent) 9%,
       transparent 22%,
       transparent 78%,
-      color-mix(in srgb, var(--b3d-stage-bg) 55%, transparent) 91%,
+      color-mix(in srgb, var(--b3d-stage-bg) 52%, transparent) 91%,
       var(--b3d-stage-bg) 100%
     ),
     radial-gradient(
-      ellipse 80% 74% at 50% 48%,
+      ellipse 82% 76% at 50% 48%,
       transparent 44%,
-      color-mix(in srgb, var(--b3d-stage-bg) 58%, transparent) 78%,
+      color-mix(in srgb, var(--b3d-stage-bg) 56%, transparent) 78%,
       var(--b3d-stage-bg) 100%
     );
 }
@@ -1533,7 +1558,7 @@ function onCardPointerMove(event: PointerEvent) {
   z-index: 2;
   display: flex;
   flex-direction: column;
-  padding-top: 16px;
+  padding: 16px 6px 0;
 }
 
 .b3d-card-title {
@@ -1566,7 +1591,7 @@ function onCardPointerMove(event: PointerEvent) {
   padding: 0 12px;
   border-radius: 999px;
   border: 1px solid var(--p-line-strong);
-  background: var(--p-surface);
+  background: var(--p-surface-elevated);
   color: var(--p-text);
   font-size: 12px;
   font-weight: 550;
@@ -1577,7 +1602,7 @@ function onCardPointerMove(event: PointerEvent) {
 
 @media (hover: hover) {
   .b3d-pill-btn:hover {
-    background: var(--p-surface-elevated);
+    background: var(--p-glass-hover);
     border-color: var(--p-faint);
   }
 }
@@ -1602,7 +1627,7 @@ function onCardPointerMove(event: PointerEvent) {
    ============================================================================ */
 @media (max-width: 960px) {
   .b3d-header {
-    padding: 28px 20px 22px;
+    padding: 0 0 22px;
   }
 
   .b3d-row-top,
@@ -1613,33 +1638,11 @@ function onCardPointerMove(event: PointerEvent) {
   .b3d-card-wide {
     grid-column: span 2;
   }
-
-  .b3d-row > .b3d-card {
-    padding: 18px 20px 24px;
-    border-left: 0;
-  }
-
-  .b3d-row-top > .b3d-card:first-child {
-    border-bottom: 1px solid var(--p-line);
-  }
-
-  .b3d-row-top > .b3d-card:nth-child(3) {
-    border-left: 1px solid var(--p-line);
-  }
-
-  .b3d-row-bottom > .b3d-card:nth-child(1) {
-    border-bottom: 1px solid var(--p-line);
-  }
-
-  .b3d-row-bottom > .b3d-card:nth-child(2) {
-    border-left: 1px solid var(--p-line);
-    border-bottom: 1px solid var(--p-line);
-  }
 }
 
 @media (max-width: 640px) {
   .b3d-header {
-    padding: 24px 16px 18px;
+    padding: 0 0 18px;
   }
 
   .b3d-row-top,
@@ -1651,16 +1654,8 @@ function onCardPointerMove(event: PointerEvent) {
     grid-column: span 1;
   }
 
-  .b3d-row > .b3d-card,
-  .b3d-row-top > .b3d-card:nth-child(n),
-  .b3d-row-bottom > .b3d-card:nth-child(n) {
-    padding: 18px 16px 22px;
-    border-left: 0;
-    border-bottom: 1px solid var(--p-line);
-  }
-
-  .b3d-row-bottom > .b3d-card:last-child {
-    border-bottom: 0;
+  .b3d-card {
+    padding: 12px 12px 18px;
   }
 
   .b3d-stage {

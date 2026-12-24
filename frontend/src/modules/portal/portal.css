@@ -1,31 +1,39 @@
-/* Han_B1ng Family Industrial Metal Design System (Aligned with Global Design Tokens in main.css) */
+/* Han_B1ng dk-connect Physical Machined Metal Design System */
 .portal-shell,
 .portal-shell[data-portal-theme='dark'] {
   color-scheme: dark;
-  --p-bg: #08090a;
-  --p-surface: #101216;
-  --p-surface-elevated: #16181e;
-  --p-card-top: var(--card-top-dark, #26282e);
-  --p-card-bottom: var(--card-bottom-dark, #121318);
+  --p-bg: #0b0c0e;
+  --p-surface: #121316;
+  --p-surface-elevated: #17191e;
+  --p-card-top: #292b31;
+  --p-card-bottom: #14151a;
 
-  --p-text: var(--text-primary-dark, #f2f3f5);
-  --p-muted: #8f94a0;
-  --p-faint: #626672;
+  --p-text: #f0f0f2;
+  --p-muted: #96979e;
+  --p-faint: #64666e;
 
-  --p-line: rgba(255, 255, 255, 0.085);
-  --p-line-strong: rgba(255, 255, 255, 0.16);
-  --p-crosshair: rgba(255, 255, 255, 0.24);
-  --p-glass: rgba(255, 255, 255, 0.025);
-  --p-glass-hover: rgba(255, 255, 255, 0.055);
-  --p-rim-light: rgba(255, 255, 255, 0.14);
-  --p-shadow: rgba(0, 0, 0, 0.62);
-  --p-halo: rgba(255, 255, 255, 0.055);
+  --p-line: #ffffff14;
+  --p-line-strong: #ffffff28;
+  --p-glass: rgba(255, 255, 255, 0.03);
+  --p-glass-hover: rgba(255, 255, 255, 0.065);
+  --p-rim-light: #ffffff24;
+  --p-shadow: #00000080;
+  --p-halo: #ffffff0a;
 
-  --p-button: #ededf0;
-  --p-button-text: #0b0c0e;
+  --p-button: #e8e8eb;
+  --p-button-text: #191a1d;
   --p-button-hover: #ffffff;
 
-  --p-metal: linear-gradient(180deg, #ffffff 35%, rgba(255, 255, 255, 0.62) 100%);
+  --p-metal: linear-gradient(
+    135deg,
+    #fafafa 3%,
+    #b2b4bc 28%,
+    #f0f0f2 40%,
+    #6f727d 54%,
+    #d3d5db 70%,
+    #fafafa 83%,
+    #858995
+  );
 
   --p-status-ok: var(--status-green-dark, #34d399);
   --p-status-warn: var(--status-yellow-dark, #fbbf24);
@@ -36,30 +44,37 @@
 
 .portal-shell[data-portal-theme='light'] {
   color-scheme: light;
-  --p-bg: #f6f6f4;
-  --p-surface: #ffffff;
+  --p-bg: #f3f2ef;
+  --p-surface: #faf9f7;
   --p-surface-elevated: #ffffff;
-  --p-card-top: #f7f7f5;
-  --p-card-bottom: #ecece9;
+  --p-card-top: #f2f3f5;
+  --p-card-bottom: #dcdde2;
 
-  --p-text: #14161b;
-  --p-muted: #5c6370;
-  --p-faint: #7d8390;
+  --p-text: #232429;
+  --p-muted: #666970;
+  --p-faint: #747780;
 
-  --p-line: #e6e7eb;
-  --p-line-strong: #d3d6de;
-  --p-crosshair: #b6bac5;
+  --p-line: #16171b15;
+  --p-line-strong: #16171b2b;
   --p-glass: rgba(255, 255, 255, 0.56);
-  --p-glass-hover: rgba(255, 255, 255, 0.92);
-  --p-rim-light: rgba(255, 255, 255, 0.9);
-  --p-shadow: rgba(15, 23, 42, 0.09);
-  --p-halo: rgba(255, 255, 255, 0.95);
+  --p-glass-hover: rgba(255, 255, 255, 0.9);
+  --p-rim-light: #ffffffcc;
+  --p-shadow: #26293526;
+  --p-halo: #ffffff;
 
-  --p-button: #14161b;
+  --p-button: #24262b;
   --p-button-text: #fafafa;
-  --p-button-hover: #000000;
+  --p-button-hover: #111215;
 
-  --p-metal: linear-gradient(180deg, #14161b 30%, #4b5160 100%);
+  --p-metal: linear-gradient(
+    135deg,
+    #1b1d22 4%,
+    #595e6b 28%,
+    #262930 42%,
+    #7d8392 58%,
+    #2c2f38 74%,
+    #15171b 92%
+  );
 
   --p-status-ok: var(--status-green-light, #059669);
   --p-status-warn: var(--status-yellow-light, #b45309);
@@ -69,7 +84,7 @@
 }
 
 .portal-shell {
-  --p-material: linear-gradient(155deg, var(--p-card-top), var(--p-card-bottom) 78%);
+  --p-material: linear-gradient(140deg, var(--p-card-top), var(--p-card-bottom) 80%);
   --p-soft-text: color-mix(in srgb, var(--p-muted) 84%, var(--p-text));
   --p-inset: inset 0 1px 0 var(--p-rim-light);
   --p-brushed: repeating-linear-gradient(0deg, transparent 0 1px, #ffffff05 1px 2px, #00000006 2px 3px);
@@ -659,44 +674,6 @@
   color: var(--p-faint);
 }
 
-/* ARCHITECTURAL 1PX HAIRLINE GRID & REGISTRATION CROSSHAIRS */
-.portal-arch-frame {
-  position: relative;
-  width: min(1180px, calc(100% - 96px));
-  margin-inline: auto;
-  border-inline: 1px solid var(--p-line);
-}
-
-.portal-arch-band {
-  position: relative;
-  border-top: 1px solid var(--p-line);
-}
-
-/* Delicate Vercel/Linear-style `+` corner registration marks */
-.portal-arch-band::before,
-.portal-arch-band::after {
-  content: '+';
-  position: absolute;
-  top: -8px;
-  z-index: 4;
-  font-family: var(--p-mono);
-  font-size: 12px;
-  line-height: 1;
-  color: var(--p-crosshair);
-  pointer-events: none;
-  user-select: none;
-  background: var(--p-bg);
-  padding: 0 1px;
-}
-
-.portal-arch-band::before {
-  left: -5px;
-}
-
-.portal-arch-band::after {
-  right: -5px;
-}
-
 /* ZERO-JANK SCROLL REVEAL */
 .portal-shell [data-reveal] {
   opacity: 0;
@@ -716,8 +693,7 @@
   .portal-shell {
     --p-topbar-gutter: 28px;
   }
-  .portal-layout,
-  .portal-arch-frame {
+  .portal-layout {
     width: calc(100% - 56px);
   }
 }
@@ -728,13 +704,8 @@
     --p-topbar-compact: 60px;
     --p-topbar-gutter: 18px;
   }
-  .portal-layout,
-  .portal-arch-frame {
+  .portal-layout {
     width: calc(100% - 36px);
-  }
-  .portal-arch-band::before,
-  .portal-arch-band::after {
-    display: none;
   }
   .portal-topbar {
     grid-template-columns: minmax(0, 1fr) auto;
