@@ -1,6 +1,6 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
-export function useScrollHeader(sectionSelector = '.portal-chapter .section-bar') {
+export function useScrollHeader(sectionSelector = '.portal-chapter .section-bar, .portal-arch-frame') {
   const scrolled = ref(false)
   const inSections = ref(false)
   const progress = ref(0)

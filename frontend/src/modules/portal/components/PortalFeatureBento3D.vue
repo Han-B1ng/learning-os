@@ -25,6 +25,15 @@ const checklistItems = [
   { label: 'B+Tree Latch Crabbing', checked: false },
   { label: '自动排期 +14d', checked: false },
 ] as const
+
+function onCardPointerMove(event: PointerEvent) {
+  if (event.pointerType === 'touch') return
+  const card = event.currentTarget as HTMLElement | null
+  if (!card) return
+  const rect = card.getBoundingClientRect()
+  card.style.setProperty('--mx', `${event.clientX - rect.left}px`)
+  card.style.setProperty('--my', `${event.clientY - rect.top}px`)
+}
 </script>
 
 <template>
@@ -43,7 +52,11 @@ const checklistItems = [
       <!-- ROW 1: 2fr / 1fr / 1fr -->
       <div class="b3d-row b3d-row-top">
         <!-- 1. Knowledge Workbench (2fr) -->
-        <article class="b3d-card b3d-card-wide" data-card="workbench">
+        <article
+          class="b3d-card b3d-card-wide"
+          data-card="workbench"
+          @pointermove="onCardPointerMove"
+        >
           <div class="b3d-stage" aria-hidden="true">
             <div class="b3d-scene b3d-scene-workbench">
               <div class="wb-shell">
@@ -67,7 +80,7 @@ const checklistItems = [
                       <span class="wb-node-dot wb-dot-muted" />
                       <span>网络协议 TCP</span>
                     </li>
-                    <li class="wb-item wb-item-focus">
+                    <li class="wb-item wb-item-focus b3d-float">
                       <span class="wb-focus-badge">§</span>
                       <span class="wb-focus-text">Raft 共识协议 · Fix Figure 8</span>
                       <span class="wb-focus-status">
@@ -82,7 +95,7 @@ const checklistItems = [
                   </ul>
                 </div>
 
-                <div class="wb-pane-right">
+                <div class="wb-pane-right b3d-dof-bg">
                   <div class="wb-feed-meta">Synced 2m ago · SSE live</div>
                   <div class="wb-feed-line wb-feed-strong">已更新 Raft §5.4 领导人完备性反证法推导</div>
                   <div class="wb-feed-line">Linked 3 sub-nodes · Mastery: Solid</div>
@@ -105,10 +118,10 @@ const checklistItems = [
         </article>
 
         <!-- 2. MCP & Official Skill (1fr) -->
-        <article class="b3d-card" data-card="mcp">
+        <article class="b3d-card" data-card="mcp" @pointermove="onCardPointerMove">
           <div class="b3d-stage" aria-hidden="true">
             <div class="b3d-scene b3d-scene-mcp">
-              <div class="mcp-bg-panel">
+              <div class="mcp-bg-panel b3d-dof-bg">
                 <div class="mcp-bg-row">
                   <span class="mcp-bg-chip">▷ MCP</span>
                   <span class="mcp-bg-muted">workspace/main</span>
@@ -164,10 +177,10 @@ const checklistItems = [
         </article>
 
         <!-- 3. Feynman Review (1fr) -->
-        <article class="b3d-card" data-card="feynman">
+        <article class="b3d-card" data-card="feynman" @pointermove="onCardPointerMove">
           <div class="b3d-stage" aria-hidden="true">
             <div class="b3d-scene b3d-scene-feynman">
-              <div class="feyn-bg-doc">
+              <div class="feyn-bg-doc b3d-dof-bg">
                 <p>If a log entry is committed in a given term, then that entry will be present in the logs of the leaders for all higher-numbered terms.</p>
                 <p>Wait — why can't a leader commit an entry from a previous term directly by counting replicas?</p>
                 <p>Figure 8 counterexample demonstrates safety violation unless current-term entry is replicated.</p>
@@ -215,10 +228,10 @@ const checklistItems = [
       <!-- ROW 2: 1fr / 1fr / 2fr -->
       <div class="b3d-row b3d-row-bottom">
         <!-- 4. Quick Capture & ⌘K (1fr) -->
-        <article class="b3d-card" data-card="capture">
+        <article class="b3d-card" data-card="capture" @pointermove="onCardPointerMove">
           <div class="b3d-stage" aria-hidden="true">
             <div class="b3d-scene b3d-scene-capture">
-              <div class="cap-inbox">
+              <div class="cap-inbox b3d-dof-bg">
                 <div class="cap-row">
                   <span class="cap-dot cap-dot-ok" />
                   <span class="cap-id">INB-14</span>
@@ -271,10 +284,10 @@ const checklistItems = [
         </article>
 
         <!-- 5. Cycles & Digest (1fr) -->
-        <article class="b3d-card" data-card="cycles">
+        <article class="b3d-card" data-card="cycles" @pointermove="onCardPointerMove">
           <div class="b3d-stage" aria-hidden="true">
             <div class="b3d-scene b3d-scene-cycles">
-              <div class="cyc-bg-bar">
+              <div class="cyc-bg-bar b3d-dof-bg">
                 <span class="cyc-bg-pill">Cycle 14 · Active</span>
                 <span class="cyc-bg-pill">Auto Digest</span>
               </div>
@@ -311,11 +324,15 @@ const checklistItems = [
         </article>
 
         <!-- 6. Teams & Markdown Vault (2fr) -->
-        <article class="b3d-card b3d-card-wide" data-card="teams">
+        <article
+          class="b3d-card b3d-card-wide"
+          data-card="teams"
+          @pointermove="onCardPointerMove"
+        >
           <div class="b3d-stage" aria-hidden="true">
             <div class="b3d-scene b3d-scene-teams">
               <div class="team-doc">
-                <p class="team-intro">
+                <p class="team-intro b3d-dof-bg">
                   Shared knowledge nodes stay bi-directionally synced with local Obsidian vaults and team roles.
                 </p>
 
@@ -373,46 +390,112 @@ const checklistItems = [
 
 <style scoped>
 /* ============================================================================
-   The new Learning OS — 2×3 Asymmetric 3D Isometric Showcase Grid
-   95% Obsidian Monochrome + 5% Razor-Sharp Semantic Glow
+   The new Learning OS — Optical Macro-Lens 2×3 3D Isometric Showcase Grid
+   Zero Hard-Box Seams · Native Ceramic Light Mode · 3-Layer Optical DoF
    ============================================================================ */
 
 .b3d-root {
-  /* Dark theme stage tokens (default obsidian floor) */
-  --b3d-stage-bg: #07080a;
-  --b3d-stage-border: rgba(255, 255, 255, 0.06);
-  --b3d-stage-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  --b3d-panel-bg: #111318;
-  --b3d-panel-elevated: #171a22;
+  /* Dark mode: exact #08090a obsidian canvas match for invisible stage melt */
+  --b3d-stage-bg: #08090a;
+  --b3d-panel-bg: #101217;
+  --b3d-panel-elevated: #161922;
   --b3d-panel-border: rgba(255, 255, 255, 0.11);
-  --b3d-rim: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  --b3d-float-shadow: 0 20px 44px rgba(0, 0, 0, 0.78), 0 4px 12px rgba(0, 0, 0, 0.55);
+  --b3d-panel-inner-border: rgba(255, 255, 255, 0.07);
+  --b3d-panel-subtle-bg: rgba(255, 255, 255, 0.035);
+  --b3d-rim: inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  --b3d-pane-shadow: 0 18px 36px rgba(0, 0, 0, 0.58);
+  --b3d-float-shadow: 0 22px 48px rgba(0, 0, 0, 0.78), 0 4px 12px rgba(0, 0, 0, 0.55);
+
   --b3d-ink: #eceef2;
+  --b3d-ink-strong: #f8fafc;
   --b3d-ink-dim: #8b909d;
   --b3d-ink-faint: #5b606e;
+
   --b3d-accent-indigo: #6366f1;
   --b3d-accent-blue: #60a5fa;
   --b3d-accent-cyan: #38bdf8;
   --b3d-accent-emerald: #34d399;
   --b3d-accent-danger: #f87171;
   --b3d-accent-warn: #fbbf24;
+
+  --b3d-focus-bg: linear-gradient(90deg, rgba(99, 102, 241, 0.22), rgba(99, 102, 241, 0.06));
+  --b3d-focus-border: rgba(129, 140, 248, 0.45);
+  --b3d-focus-glow: 0 0 22px rgba(99, 102, 241, 0.26);
+  --b3d-focus-badge-bg: rgba(99, 102, 241, 0.34);
+  --b3d-focus-badge-ink: #c7d2fe;
+
+  --b3d-del-bg: rgba(248, 113, 113, 0.12);
+  --b3d-del-ink: #fca5a5;
+  --b3d-add-bg: rgba(52, 211, 153, 0.14);
+  --b3d-add-ink: #a7f3d0;
+
+  --b3d-kbd-bg: rgba(96, 165, 250, 0.14);
+  --b3d-kbd-border: rgba(96, 165, 250, 0.34);
+  --b3d-kbd-ink: #bfdbfe;
+
+  --b3d-team-row-bg: rgba(56, 189, 248, 0.08);
+  --b3d-team-sel-bg: rgba(56, 189, 248, 0.16);
+  --b3d-yaml-bg: rgba(99, 102, 241, 0.22);
+  --b3d-yaml-border: rgba(129, 140, 248, 0.38);
+  --b3d-yaml-ink: #e0e7ff;
+  --b3d-yaml-glow: 0 0 16px rgba(99, 102, 241, 0.24);
+
+  --b3d-sheen: rgba(255, 255, 255, 0.045);
   --b3d-ease: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* Native Ceramic-Silver Light Mode (zero dark charcoal boxes on light paper) */
 :global(.portal-shell[data-portal-theme='light']) .b3d-root {
-  /* Refined warm-stone slate recessed stage in light mode */
-  --b3d-stage-bg: #16181e;
-  --b3d-stage-border: rgba(22, 23, 27, 0.16);
-  --b3d-stage-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 24px rgba(24, 26, 32, 0.1);
-  --b3d-panel-bg: #1d2028;
-  --b3d-panel-elevated: #232732;
-  --b3d-panel-border: rgba(255, 255, 255, 0.13);
-  --b3d-float-shadow: 0 18px 38px rgba(8, 10, 14, 0.62), 0 4px 12px rgba(8, 10, 14, 0.4);
+  --b3d-stage-bg: #f6f6f4;
+  --b3d-panel-bg: #f0f1f4;
+  --b3d-panel-elevated: #ffffff;
+  --b3d-panel-border: rgba(15, 23, 42, 0.08);
+  --b3d-panel-inner-border: rgba(15, 23, 42, 0.07);
+  --b3d-panel-subtle-bg: rgba(15, 23, 42, 0.03);
+  --b3d-rim: inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  --b3d-pane-shadow: 0 12px 28px rgba(15, 23, 42, 0.06), 0 1px 4px rgba(15, 23, 42, 0.04);
+  --b3d-float-shadow: 0 16px 36px rgba(15, 23, 42, 0.08), 0 2px 8px rgba(15, 23, 42, 0.04);
+
+  --b3d-ink: #14161b;
+  --b3d-ink-strong: #0d0f14;
+  --b3d-ink-dim: #5c6370;
+  --b3d-ink-faint: #848b99;
+
+  --b3d-accent-indigo: #4f46e5;
+  --b3d-accent-blue: #2563eb;
+  --b3d-accent-cyan: #0284c7;
+  --b3d-accent-emerald: #059669;
+  --b3d-accent-danger: #dc2626;
+  --b3d-accent-warn: #d97706;
+
+  --b3d-focus-bg: linear-gradient(90deg, rgba(79, 70, 229, 0.1), rgba(79, 70, 229, 0.03));
+  --b3d-focus-border: rgba(79, 70, 229, 0.28);
+  --b3d-focus-glow: 0 4px 16px rgba(79, 70, 229, 0.12);
+  --b3d-focus-badge-bg: rgba(79, 70, 229, 0.14);
+  --b3d-focus-badge-ink: #4338ca;
+
+  --b3d-del-bg: rgba(220, 38, 38, 0.08);
+  --b3d-del-ink: #b91c1c;
+  --b3d-add-bg: rgba(5, 150, 105, 0.09);
+  --b3d-add-ink: #047857;
+
+  --b3d-kbd-bg: rgba(37, 99, 235, 0.08);
+  --b3d-kbd-border: rgba(37, 99, 235, 0.22);
+  --b3d-kbd-ink: #1d4ed8;
+
+  --b3d-team-row-bg: rgba(2, 132, 199, 0.06);
+  --b3d-team-sel-bg: rgba(2, 132, 199, 0.12);
+  --b3d-yaml-bg: rgba(79, 70, 229, 0.08);
+  --b3d-yaml-border: rgba(79, 70, 229, 0.24);
+  --b3d-yaml-ink: #3730a3;
+  --b3d-yaml-glow: 0 2px 10px rgba(79, 70, 229, 0.1);
+
+  --b3d-sheen: rgba(15, 23, 42, 0.035);
 }
 
 /* EDITORIAL HEADER */
 .b3d-header {
-  padding-bottom: 22px;
+  padding: 36px 28px 26px;
   border-bottom: 1px solid var(--p-line);
 }
 
@@ -420,13 +503,13 @@ const checklistItems = [
   margin: 0;
   font-size: clamp(22px, 2.6vw, 28px);
   font-weight: 620;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.028em;
   line-height: 1.2;
   color: var(--p-text);
 }
 
 .b3d-lead {
-  margin: 7px 0 0;
+  margin: 8px 0 0;
   font-size: 13.5px;
   line-height: 1.6;
   color: var(--p-muted);
@@ -465,50 +548,94 @@ const checklistItems = [
 }
 
 .b3d-card {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
-  padding: 18px 18px 24px;
+  padding: 20px 22px 26px;
   min-width: 0;
+  overflow: hidden;
 }
 
-.b3d-row > .b3d-card:first-child {
-  padding-left: 0;
+/* Pointer-tracked specular sheen across the card surface */
+.b3d-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(
+    360px circle at var(--mx, 50%) var(--my, 30%),
+    var(--b3d-sheen),
+    transparent 65%
+  );
+  opacity: 0;
+  transition: opacity 0.35s ease;
 }
 
-.b3d-row > .b3d-card:last-child {
-  padding-right: 0;
+@media (hover: hover) {
+  .b3d-card:hover::before {
+    opacity: 1;
+  }
 }
 
 .b3d-row > .b3d-card + .b3d-card {
   border-left: 1px solid var(--p-line);
 }
 
-/* RECESSED 3D STAGE */
+/* SEAMLESS OPTICAL STAGE (ZERO HARD-BOX BORDER) */
 .b3d-stage {
   position: relative;
-  height: 236px;
-  border-radius: 10px;
+  height: 240px;
   overflow: hidden;
   background: var(--b3d-stage-bg);
-  border: 1px solid var(--b3d-stage-border);
-  box-shadow: var(--b3d-stage-shadow);
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
   user-select: none;
   isolation: isolate;
 }
 
-/* Seamless 4-edge radial & directional vignette melt */
+/* Multi-stop feathered radial + 4-edge gradient melt into canvas */
 .b3d-vignette {
   position: absolute;
   inset: 0;
   z-index: 6;
   pointer-events: none;
   background:
-    linear-gradient(180deg, var(--b3d-stage-bg) 0%, transparent 18%, transparent 74%, var(--b3d-stage-bg) 100%),
-    linear-gradient(90deg, var(--b3d-stage-bg) 0%, transparent 14%, transparent 82%, var(--b3d-stage-bg) 100%),
-    radial-gradient(ellipse 84% 78% at 50% 48%, transparent 52%, var(--b3d-stage-bg) 100%);
+    linear-gradient(
+      180deg,
+      var(--b3d-stage-bg) 0%,
+      color-mix(in srgb, var(--b3d-stage-bg) 65%, transparent) 10%,
+      transparent 24%,
+      transparent 68%,
+      color-mix(in srgb, var(--b3d-stage-bg) 72%, transparent) 88%,
+      var(--b3d-stage-bg) 100%
+    ),
+    linear-gradient(
+      90deg,
+      var(--b3d-stage-bg) 0%,
+      color-mix(in srgb, var(--b3d-stage-bg) 55%, transparent) 9%,
+      transparent 22%,
+      transparent 78%,
+      color-mix(in srgb, var(--b3d-stage-bg) 55%, transparent) 91%,
+      var(--b3d-stage-bg) 100%
+    ),
+    radial-gradient(
+      ellipse 80% 74% at 50% 48%,
+      transparent 44%,
+      color-mix(in srgb, var(--b3d-stage-bg) 58%, transparent) 78%,
+      var(--b3d-stage-bg) 100%
+    );
 }
 
-/* SHARED 3D SCENE & FLOAT MOTION */
+/* 3-LAYER OPTICAL DEPTH OF FIELD (DoF) & FLOAT PARALLAX */
+.b3d-dof-bg {
+  opacity: 0.48;
+  filter: blur(0.6px);
+  transition: opacity 0.45s var(--b3d-ease), filter 0.45s var(--b3d-ease);
+}
+
 .b3d-scene {
   position: absolute;
   inset: -14px;
@@ -517,14 +644,24 @@ const checklistItems = [
   justify-content: center;
   transform-style: preserve-3d;
   will-change: transform;
-  transition: transform 0.55s var(--b3d-ease);
+  transition: transform 0.6s var(--b3d-ease);
 }
 
 .b3d-float {
+  --fx: 0px;
+  --fy: 0px;
+  --fz: 16px;
   background: var(--b3d-panel-elevated);
   border: 1px solid var(--b3d-panel-border);
   box-shadow: var(--b3d-rim), var(--b3d-float-shadow);
-  transition: transform 0.55s var(--b3d-ease), border-color 0.4s ease;
+  transform: translate3d(var(--fx), var(--fy), var(--fz));
+  transition: transform 0.6s var(--b3d-ease), border-color 0.4s ease, box-shadow 0.45s ease;
+}
+
+@media (hover: hover) {
+  .b3d-card:hover .b3d-float {
+    transform: translate3d(var(--fx), calc(var(--fy) - 4px), calc(var(--fz) + 16px));
+  }
 }
 
 /* ============================================================================
@@ -547,14 +684,16 @@ const checklistItems = [
   width: 500px;
   color: var(--b3d-ink);
   font-size: 11px;
+  transform-style: preserve-3d;
 }
 
 .wb-pane-left {
   background: var(--b3d-panel-bg);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--b3d-panel-border);
   border-radius: 10px;
   padding: 12px;
-  box-shadow: var(--b3d-rim), 0 18px 36px rgba(0, 0, 0, 0.55);
+  box-shadow: var(--b3d-rim), var(--b3d-pane-shadow);
+  transform-style: preserve-3d;
 }
 
 .wb-topbar {
@@ -563,14 +702,14 @@ const checklistItems = [
   gap: 7px;
   padding-bottom: 10px;
   margin-bottom: 8px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--b3d-panel-inner-border);
 }
 
 .wb-dot-logo {
   width: 8px;
   height: 8px;
   border-radius: 3px;
-  background: linear-gradient(135deg, #e4e6ec, #6b707e);
+  background: linear-gradient(135deg, var(--b3d-ink), var(--b3d-ink-faint));
 }
 
 .wb-title {
@@ -593,6 +732,7 @@ const checklistItems = [
   display: flex;
   flex-direction: column;
   gap: 5px;
+  transform-style: preserve-3d;
 }
 
 .wb-item {
@@ -617,7 +757,7 @@ const checklistItems = [
 }
 
 .wb-dot-blue { background: var(--b3d-accent-blue); }
-.wb-dot-muted { background: #5a6070; }
+.wb-dot-muted { background: var(--b3d-ink-faint); }
 .wb-dot-warn { background: var(--b3d-accent-warn); }
 
 .wb-tag {
@@ -628,11 +768,14 @@ const checklistItems = [
 }
 
 .wb-item-focus {
+  --fx: 0px;
+  --fy: 0px;
+  --fz: 10px;
   position: relative;
-  background: linear-gradient(90deg, rgba(99, 102, 241, 0.22), rgba(99, 102, 241, 0.06));
-  border: 1px solid rgba(129, 140, 248, 0.45);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 22px rgba(99, 102, 241, 0.28);
-  color: #f8fafc;
+  background: var(--b3d-focus-bg);
+  border: 1px solid var(--b3d-focus-border);
+  box-shadow: var(--b3d-rim), var(--b3d-focus-glow);
+  color: var(--b3d-ink-strong);
   font-weight: 560;
 }
 
@@ -642,8 +785,8 @@ const checklistItems = [
   width: 16px;
   height: 16px;
   border-radius: 4px;
-  background: rgba(99, 102, 241, 0.35);
-  color: #c7d2fe;
+  background: var(--b3d-focus-badge-bg);
+  color: var(--b3d-focus-badge-ink);
   font-family: var(--p-mono);
   font-size: 10px;
 }
@@ -676,7 +819,6 @@ const checklistItems = [
   display: flex;
   flex-direction: column;
   gap: 8px;
-  opacity: 0.54;
 }
 
 .wb-feed-meta {
@@ -699,8 +841,8 @@ const checklistItems = [
 .wb-feed-code {
   padding: 5px 7px;
   border-radius: 5px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: var(--b3d-panel-subtle-bg);
+  border: 1px solid var(--b3d-panel-inner-border);
   font-family: var(--p-mono);
   font-size: 9.5px;
   color: var(--b3d-accent-blue);
@@ -717,9 +859,6 @@ const checklistItems = [
   .b3d-card[data-card='mcp']:hover .b3d-scene-mcp {
     transform: perspective(1000px) rotateX(18deg) rotateY(10deg) rotateZ(-9deg) scale(1.06);
   }
-  .b3d-card[data-card='mcp']:hover .mcp-popover {
-    transform: translate3d(20px, -2px, 28px);
-  }
 }
 
 .mcp-bg-panel {
@@ -727,8 +866,7 @@ const checklistItems = [
   padding: 12px;
   border-radius: 9px;
   background: var(--b3d-panel-bg);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  opacity: 0.45;
+  border: 1px solid var(--b3d-panel-inner-border);
   transform: translate(-34px, 6px);
   display: flex;
   flex-direction: column;
@@ -747,7 +885,7 @@ const checklistItems = [
 .mcp-bg-chip {
   padding: 2px 6px;
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--b3d-panel-subtle-bg);
   color: var(--b3d-ink);
   font-family: var(--p-mono);
   font-size: 9.5px;
@@ -758,11 +896,13 @@ const checklistItems = [
 }
 
 .mcp-popover {
+  --fx: 20px;
+  --fy: 2px;
+  --fz: 20px;
   position: absolute;
   width: 178px;
   padding: 8px;
   border-radius: 10px;
-  transform: translate3d(20px, 2px, 20px);
   color: var(--b3d-ink);
   font-size: 11px;
 }
@@ -784,9 +924,9 @@ const checklistItems = [
 }
 
 .mcp-pop-active {
-  background: linear-gradient(90deg, rgba(99, 102, 241, 0.24), rgba(255, 255, 255, 0.06));
-  border: 1px solid rgba(129, 140, 248, 0.35);
-  color: #ffffff;
+  background: var(--b3d-focus-bg);
+  border: 1px solid var(--b3d-focus-border);
+  color: var(--b3d-ink-strong);
   font-weight: 560;
 }
 
@@ -805,19 +945,19 @@ const checklistItems = [
   width: 5px;
   height: 5px;
   border-radius: 999px;
-  background: #5c6270;
+  background: var(--b3d-ink-faint);
 }
 
 .mcp-pop-divider {
   height: 1px;
   margin: 5px 4px;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--b3d-panel-inner-border);
 }
 
 .mcp-pop-foot {
   margin-top: 6px;
   padding: 5px 7px 2px;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  border-top: 1px solid var(--b3d-panel-inner-border);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -845,14 +985,10 @@ const checklistItems = [
   .b3d-card[data-card='feynman']:hover .b3d-scene-feynman {
     transform: perspective(1000px) rotateX(18deg) rotateY(10deg) rotateZ(-9deg) scale(1.06);
   }
-  .b3d-card[data-card='feynman']:hover .feyn-code-card {
-    transform: translate3d(14px, -4px, 28px);
-  }
 }
 
 .feyn-bg-doc {
   width: 240px;
-  opacity: 0.42;
   color: var(--b3d-ink-dim);
   font-size: 10px;
   line-height: 1.55;
@@ -867,11 +1003,13 @@ const checklistItems = [
 }
 
 .feyn-code-card {
+  --fx: 14px;
+  --fy: 2px;
+  --fz: 20px;
   position: absolute;
   width: 222px;
   border-radius: 10px;
   overflow: hidden;
-  transform: translate3d(14px, 2px, 20px);
 }
 
 .feyn-code-head {
@@ -880,8 +1018,8 @@ const checklistItems = [
   justify-content: space-between;
   gap: 6px;
   padding: 7px 9px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
+  border-bottom: 1px solid var(--b3d-panel-inner-border);
+  background: var(--b3d-panel-subtle-bg);
 }
 
 .feyn-file {
@@ -894,13 +1032,12 @@ const checklistItems = [
 .feyn-badge {
   padding: 2px 6px;
   border-radius: 999px;
-  background: rgba(52, 211, 153, 0.14);
-  border: 1px solid rgba(52, 211, 153, 0.36);
+  background: var(--b3d-add-bg);
+  border: 1px solid color-mix(in srgb, var(--b3d-accent-emerald) 38%, transparent);
   color: var(--b3d-accent-emerald);
   font-family: var(--p-mono);
   font-size: 9px;
   font-weight: 600;
-  box-shadow: 0 0 12px rgba(52, 211, 153, 0.22);
   white-space: nowrap;
 }
 
@@ -928,14 +1065,14 @@ const checklistItems = [
 }
 
 .feyn-line-del {
-  background: rgba(248, 113, 113, 0.12);
-  color: #fca5a5;
+  background: var(--b3d-del-bg);
+  color: var(--b3d-del-ink);
 }
 
 .feyn-line-add {
-  background: rgba(52, 211, 153, 0.14);
+  background: var(--b3d-add-bg);
   box-shadow: inset 2px 0 0 var(--b3d-accent-emerald);
-  color: #a7f3d0;
+  color: var(--b3d-add-ink);
 }
 
 /* ============================================================================
@@ -949,9 +1086,6 @@ const checklistItems = [
   .b3d-card[data-card='capture']:hover .b3d-scene-capture {
     transform: perspective(1000px) rotateX(18deg) rotateY(11deg) rotateZ(-10deg) scale(1.06);
   }
-  .b3d-card[data-card='capture']:hover .cap-quote-card {
-    transform: translate3d(26px, -6px, 28px);
-  }
 }
 
 .cap-inbox {
@@ -959,7 +1093,6 @@ const checklistItems = [
   display: flex;
   flex-direction: column;
   gap: 8px;
-  opacity: 0.48;
   transform: translate(-52px, 16px);
   font-family: var(--p-mono);
   font-size: 10px;
@@ -972,8 +1105,8 @@ const checklistItems = [
   gap: 7px;
   padding: 5px 8px;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  background: var(--b3d-panel-bg);
+  border: 1px solid var(--b3d-panel-inner-border);
 }
 
 .cap-dot {
@@ -985,7 +1118,7 @@ const checklistItems = [
 .cap-dot-ok { background: var(--b3d-accent-emerald); }
 .cap-dot-warn { background: var(--b3d-accent-warn); }
 .cap-dot-info { background: var(--b3d-accent-blue); }
-.cap-dot-muted { background: #5a6070; }
+.cap-dot-muted { background: var(--b3d-ink-faint); }
 
 .cap-id {
   color: var(--b3d-ink);
@@ -998,11 +1131,13 @@ const checklistItems = [
 }
 
 .cap-quote-card {
+  --fx: 26px;
+  --fy: -2px;
+  --fz: 20px;
   position: absolute;
   width: 196px;
   padding: 11px 12px;
   border-radius: 10px;
-  transform: translate3d(26px, -2px, 20px);
 }
 
 .cap-quote-text {
@@ -1015,7 +1150,7 @@ const checklistItems = [
 .cap-quote-foot {
   margin-top: 10px;
   padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid var(--b3d-panel-inner-border);
   display: flex;
   align-items: center;
 }
@@ -1023,11 +1158,11 @@ const checklistItems = [
 .cap-kbd-pill {
   padding: 2px 7px;
   border-radius: 5px;
-  background: rgba(96, 165, 250, 0.14);
-  border: 1px solid rgba(96, 165, 250, 0.34);
+  background: var(--b3d-kbd-bg);
+  border: 1px solid var(--b3d-kbd-border);
   font-family: var(--p-mono);
   font-size: 9px;
-  color: #bfdbfe;
+  color: var(--b3d-kbd-ink);
   white-space: nowrap;
 }
 
@@ -1042,9 +1177,6 @@ const checklistItems = [
   .b3d-card[data-card='cycles']:hover .b3d-scene-cycles {
     transform: perspective(1000px) rotateX(18deg) rotateY(11deg) rotateZ(-10deg) scale(1.06);
   }
-  .b3d-card[data-card='cycles']:hover .cyc-popover {
-    transform: translate3d(4px, 10px, 28px);
-  }
 }
 
 .cyc-bg-bar {
@@ -1052,7 +1184,6 @@ const checklistItems = [
   top: 28px;
   display: flex;
   gap: 8px;
-  opacity: 0.45;
   transform: translate(-12px, 0);
 }
 
@@ -1060,17 +1191,19 @@ const checklistItems = [
   padding: 4px 8px;
   border-radius: 6px;
   background: var(--b3d-panel-bg);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--b3d-panel-inner-border);
   font-family: var(--p-mono);
   font-size: 9.5px;
   color: var(--b3d-ink-dim);
 }
 
 .cyc-popover {
+  --fx: 4px;
+  --fy: 14px;
+  --fz: 20px;
   width: 214px;
   padding: 10px 11px;
   border-radius: 10px;
-  transform: translate3d(4px, 14px, 20px);
 }
 
 .cyc-pop-head {
@@ -1079,7 +1212,7 @@ const checklistItems = [
   justify-content: space-between;
   padding-bottom: 8px;
   margin-bottom: 7px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--b3d-panel-inner-border);
 }
 
 .cyc-pop-title {
@@ -1094,7 +1227,7 @@ const checklistItems = [
   height: 13px;
   border-radius: 999px;
   background: var(--b3d-accent-indigo);
-  box-shadow: 0 0 12px rgba(99, 102, 241, 0.55);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--b3d-accent-indigo) 45%, transparent);
 }
 
 .cyc-switch::after {
@@ -1135,8 +1268,8 @@ const checklistItems = [
   width: 14px;
   height: 14px;
   border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--b3d-panel-border);
+  background: var(--b3d-panel-subtle-bg);
   font-size: 9px;
   font-weight: 700;
   color: #ffffff;
@@ -1144,9 +1277,9 @@ const checklistItems = [
 }
 
 .cyc-item.is-checked .cyc-box {
-  border-color: rgba(129, 140, 248, 0.8);
+  border-color: var(--b3d-accent-indigo);
   background: linear-gradient(135deg, #6366f1, #4f46e5);
-  box-shadow: 0 0 10px rgba(99, 102, 241, 0.5);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--b3d-accent-indigo) 40%, transparent);
 }
 
 .cyc-label {
@@ -1166,9 +1299,6 @@ const checklistItems = [
   .b3d-card[data-card='teams']:hover .b3d-scene-teams {
     transform: perspective(1100px) rotateX(18deg) rotateY(9deg) rotateZ(-9deg) scale(1.07) translate(2px, 0px);
   }
-  .b3d-card[data-card='teams']:hover .team-yaml {
-    transform: translate3d(0, -3px, 24px);
-  }
 }
 
 .team-doc {
@@ -1177,13 +1307,13 @@ const checklistItems = [
   flex-direction: column;
   gap: 11px;
   color: var(--b3d-ink);
+  transform-style: preserve-3d;
 }
 
 .team-intro {
   margin: 0;
   font-size: 10.5px;
   color: var(--b3d-ink-dim);
-  opacity: 0.48;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1191,8 +1321,9 @@ const checklistItems = [
 
 .team-table {
   border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid var(--b3d-panel-border);
   background: var(--b3d-panel-bg);
+  box-shadow: var(--b3d-pane-shadow);
   overflow: visible;
   font-size: 10.5px;
 }
@@ -1203,7 +1334,7 @@ const checklistItems = [
   align-items: center;
   gap: 10px;
   padding: 7px 11px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: 1px solid var(--b3d-panel-inner-border);
   color: var(--b3d-ink-dim);
 }
 
@@ -1215,8 +1346,8 @@ const checklistItems = [
 }
 
 .team-row-active {
-  background: rgba(56, 189, 248, 0.08);
-  color: #f8fafc;
+  background: var(--b3d-team-row-bg);
+  color: var(--b3d-ink-strong);
 }
 
 .team-cell-selected {
@@ -1226,7 +1357,7 @@ const checklistItems = [
   padding: 2px 6px;
   margin-left: -6px;
   border-radius: 4px;
-  background: rgba(56, 189, 248, 0.16);
+  background: var(--b3d-team-sel-bg);
   box-shadow: inset 2px 0 0 var(--b3d-accent-cyan);
   font-weight: 560;
   width: fit-content;
@@ -1239,11 +1370,11 @@ const checklistItems = [
   padding: 1px 6px;
   border-radius: 999px;
   background: var(--b3d-accent-cyan);
-  color: #06131c;
+  color: #ffffff;
   font-family: var(--p-mono);
   font-size: 8.5px;
   font-weight: 700;
-  box-shadow: 0 4px 12px rgba(56, 189, 248, 0.45);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--b3d-accent-cyan) 40%, transparent);
   white-space: nowrap;
 }
 
@@ -1251,14 +1382,14 @@ const checklistItems = [
   font-style: normal;
   padding: 2px 7px;
   border-radius: 5px;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--b3d-panel-subtle-bg);
   font-family: var(--p-mono);
   font-size: 9.5px;
   color: var(--b3d-ink-dim);
 }
 
 .team-status-ok {
-  background: rgba(52, 211, 153, 0.14);
+  background: var(--b3d-add-bg);
   color: var(--b3d-accent-emerald);
 }
 
@@ -1269,6 +1400,9 @@ const checklistItems = [
 }
 
 .team-yaml {
+  --fx: 0px;
+  --fy: 0px;
+  --fz: 16px;
   padding: 8px 11px;
   border-radius: 9px;
   font-family: var(--p-mono);
@@ -1276,7 +1410,6 @@ const checklistItems = [
   display: flex;
   flex-direction: column;
   gap: 4px;
-  transform: translate3d(0, 0, 16px);
 }
 
 .team-yaml-highlight {
@@ -1286,17 +1419,17 @@ const checklistItems = [
   width: fit-content;
   padding: 2px 7px;
   border-radius: 5px;
-  background: rgba(99, 102, 241, 0.24);
-  border: 1px solid rgba(129, 140, 248, 0.4);
-  color: #e0e7ff;
-  box-shadow: 0 0 18px rgba(99, 102, 241, 0.28);
+  background: var(--b3d-yaml-bg);
+  border: 1px solid var(--b3d-yaml-border);
+  color: var(--b3d-yaml-ink);
+  box-shadow: var(--b3d-yaml-glow);
 }
 
 .team-yaml-caret {
   width: 2px;
   height: 11px;
   border-radius: 1px;
-  background: #a5b4fc;
+  background: var(--b3d-accent-indigo);
 }
 
 .team-yaml-sub {
@@ -1308,6 +1441,8 @@ const checklistItems = [
    MINIMAL EDITORIAL CARD FOOTER
    ============================================================================ */
 .b3d-footer {
+  position: relative;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   padding-top: 16px;
@@ -1378,6 +1513,10 @@ const checklistItems = [
    RESPONSIVE STACKING (< 960px & < 640px)
    ============================================================================ */
 @media (max-width: 960px) {
+  .b3d-header {
+    padding: 28px 20px 22px;
+  }
+
   .b3d-row-top,
   .b3d-row-bottom {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1388,41 +1527,33 @@ const checklistItems = [
   }
 
   .b3d-row > .b3d-card {
-    padding: 18px 14px 22px;
+    padding: 18px 20px 24px;
     border-left: 0;
   }
 
   .b3d-row-top > .b3d-card:first-child {
-    padding-inline: 0;
     border-bottom: 1px solid var(--p-line);
   }
 
-  .b3d-row-top > .b3d-card:nth-child(2) {
-    padding-left: 0;
-  }
-
   .b3d-row-top > .b3d-card:nth-child(3) {
-    padding-right: 0;
     border-left: 1px solid var(--p-line);
   }
 
   .b3d-row-bottom > .b3d-card:nth-child(1) {
-    padding-left: 0;
     border-bottom: 1px solid var(--p-line);
   }
 
   .b3d-row-bottom > .b3d-card:nth-child(2) {
-    padding-right: 0;
     border-left: 1px solid var(--p-line);
     border-bottom: 1px solid var(--p-line);
-  }
-
-  .b3d-row-bottom > .b3d-card:nth-child(3) {
-    padding-inline: 0;
   }
 }
 
 @media (max-width: 640px) {
+  .b3d-header {
+    padding: 24px 16px 18px;
+  }
+
   .b3d-row-top,
   .b3d-row-bottom {
     grid-template-columns: minmax(0, 1fr);
@@ -1435,7 +1566,7 @@ const checklistItems = [
   .b3d-row > .b3d-card,
   .b3d-row-top > .b3d-card:nth-child(n),
   .b3d-row-bottom > .b3d-card:nth-child(n) {
-    padding: 18px 0 22px;
+    padding: 18px 16px 22px;
     border-left: 0;
     border-bottom: 1px solid var(--p-line);
   }
@@ -1445,7 +1576,7 @@ const checklistItems = [
   }
 
   .b3d-stage {
-    height: 212px;
+    height: 214px;
   }
 }
 
@@ -1459,7 +1590,8 @@ const checklistItems = [
   .b3d-scene,
   .b3d-float,
   .b3d-pill-btn,
-  .b3d-link-muted {
+  .b3d-link-muted,
+  .b3d-card::before {
     transition: none !important;
   }
 }

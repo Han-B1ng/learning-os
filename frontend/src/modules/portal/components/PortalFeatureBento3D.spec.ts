@@ -67,6 +67,21 @@ describe('PortalFeatureBento3D', () => {
     expect(host.querySelectorAll('.b3d-card-wide')).toHaveLength(2)
     expect(host.querySelectorAll('.b3d-stage .b3d-scene')).toHaveLength(6)
     expect(host.querySelectorAll('.b3d-stage .b3d-vignette')).toHaveLength(6)
+    // Verify 3-layer optical DoF background layers and foreground floating focal elements
+    expect(host.querySelectorAll('.b3d-dof-bg')).toHaveLength(6)
+    expect(host.querySelectorAll('.b3d-float')).toHaveLength(6)
+  })
+
+  it('tracks pointer coordinates on card hover for optical sheen', async () => {
+    const host = await mountShowcase(false)
+    const card = host.querySelector<HTMLElement>('article.b3d-card[data-card="workbench"]')
+    expect(card).not.toBeNull()
+
+    card!.dispatchEvent(new MouseEvent('pointermove', { clientX: 120, clientY: 64, bubbles: true }))
+    await nextTick()
+
+    expect(card!.style.getPropertyValue('--mx')).toBe('120px')
+    expect(card!.style.getPropertyValue('--my')).toBe('64px')
   })
 
   it('routes guest CTAs to /register and preserves static docs & external release links', async () => {
