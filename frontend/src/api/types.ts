@@ -934,3 +934,24 @@ export interface UpdateWorkspaceGroupRequest {
   name?: string
   sort?: number
 }
+
+export interface WorkspaceImportItem {
+  folderPath: string
+  kind: 'node' | 'node_description' | 'task' | 'inbox_task'
+  name: string
+  path: string
+  reused: boolean
+}
+
+export interface WorkspaceImportResponse {
+  items: WorkspaceImportItem[]
+  linksCreated: number
+  linksToCreate: number
+  nodesCreated: number
+  nodesReused: number
+  nodesToCreate: number
+  preview: boolean
+  skippedFiles: string[]
+  tasksCreated: number
+  tasksToCreate: number
+}
