@@ -3,6 +3,7 @@ import type {
   CreateWorkspaceRequest,
   UUID,
   UpdateWorkspaceRequest,
+  WorkspaceImportResponse,
   WorkspaceResponse,
 } from './types'
 
@@ -31,4 +32,20 @@ export async function exportWorkspace(workspaceId: UUID) {
     timeout: 0,
   })
   return { blob: data, disposition: headers['content-disposition'] as string | undefined }
+}
+
+export async function importWorkspaceMarkdown(
+  workspaceId: UUID,
+  formData: FormData,
+  options?: { preview?: boolean },
+): Promise<WorkspaceImportResponse> {
+  const { data } = await apiClient.post<WorkspaceImportResponse>(
+    `/api/v1/workspaces/${workspaceId}/import/markdown`,
+    formData,
+    {
+      params: { preview: options?.preview ?? false },
+      timeout: 0,
+    },
+  )
+  return data
 }

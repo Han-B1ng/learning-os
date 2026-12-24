@@ -3237,6 +3237,92 @@
         },
         "type" : "object"
       },
+      "WorkspaceImportItem" : {
+        "description" : "Single planned or imported entity from a Markdown / Obsidian directory import",
+        "properties" : {
+          "folderPath" : {
+            "description" : "Parent folder path, or empty string for root",
+            "type" : "string"
+          },
+          "kind" : {
+            "description" : "Item kind",
+            "enum" : [ "node", "node_description", "task", "inbox_task" ],
+            "type" : "string"
+          },
+          "name" : {
+            "description" : "Node name or task title",
+            "type" : "string"
+          },
+          "path" : {
+            "description" : "Normalized relative path within the imported tree",
+            "type" : "string"
+          },
+          "reused" : {
+            "description" : "True when an existing knowledge node was matched and reused",
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
+      "WorkspaceImportResponse" : {
+        "description" : "Result of a Markdown / Obsidian directory tree import or dry-run preview",
+        "properties" : {
+          "items" : {
+            "description" : "Detailed list of planned or imported nodes and tasks",
+            "items" : {
+              "$ref" : "#/components/schemas/WorkspaceImportItem"
+            },
+            "type" : "array"
+          },
+          "linksCreated" : {
+            "description" : "Number of wikilinks actually wired (0 during preview)",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "linksToCreate" : {
+            "description" : "Number of wikilinks planned to be wired",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "nodesCreated" : {
+            "description" : "Number of knowledge nodes actually created (0 during preview)",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "nodesReused" : {
+            "description" : "Number of existing knowledge nodes matched and reused",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "nodesToCreate" : {
+            "description" : "Number of knowledge nodes planned to be created",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "preview" : {
+            "description" : "True when this response is a read-only dry-run preview",
+            "type" : "boolean"
+          },
+          "skippedFiles" : {
+            "description" : "Skipped non-Markdown or OS/hidden files",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "tasksCreated" : {
+            "description" : "Number of tasks actually created (0 during preview)",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "tasksToCreate" : {
+            "description" : "Number of tasks planned to be created",
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "WorkspaceMemberResponse" : {
         "properties" : {
           "createdAt" : {
@@ -4763,6 +4849,67 @@
         },
         "summary" : "Search workspace knowledge, task notes, reviews, and resources",
         "tags" : [ "Knowledge Graph" ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/import/markdown" : {
+      "post" : {
+        "operationId" : "importMarkdown",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "When true, runs a read-only dry-run preview without modifying the workspace",
+          "in" : "query",
+          "name" : "preview",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "properties" : {
+                  "file" : {
+                    "description" : "Optional .zip archive or single .md file",
+                    "format" : "binary",
+                    "type" : "string"
+                  },
+                  "files" : {
+                    "description" : "Optional list of .md files with relative paths",
+                    "items" : {
+                      "format" : "binary",
+                      "type" : "string"
+                    },
+                    "type" : "array"
+                  }
+                },
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WorkspaceImportResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Import a Markdown / Obsidian directory tree from a .zip archive or multiple .md files",
+        "tags" : [ "workspace-import-controller" ]
       }
     },
     "/api/v1/workspaces/{workspaceId}/inbox" : {
