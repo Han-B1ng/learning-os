@@ -92,14 +92,22 @@ function onCardPointerMove(event: PointerEvent) {
 
     <!-- Asymmetric 2-Row × 3-Column Architectural Grid -->
     <div class="b3d-grid">
-      <!-- ROW 1: 2fr / 1fr / 1fr -->
+      <!-- ROW 1: 1.18fr / 0.82fr -->
       <div class="b3d-row b3d-row-top">
-        <!-- 1. Knowledge Graph (2fr) -->
+        <!-- 1. Knowledge Graph (wide) -->
         <article
           class="b3d-card b3d-card-wide"
           data-card="workbench"
           @pointermove="onCardPointerMove"
         >
+          <div class="b3d-card-top">
+            <span class="b3d-index">01</span>
+            <h3 class="b3d-card-title">Knowledge Graph</h3>
+            <p class="b3d-card-sub">
+              {{ isEn ? 'Infinite hierarchy & local topology' : '无限层级知识树与局部拓扑' }}
+            </p>
+          </div>
+
           <div class="b3d-stage" aria-hidden="true">
             <div class="b3d-scene b3d-scene-workbench">
               <div class="wb-shell">
@@ -159,21 +167,29 @@ function onCardPointerMove(event: PointerEvent) {
           </div>
 
           <footer class="b3d-footer">
-            <h3 class="b3d-card-title">Knowledge Graph</h3>
-            <p class="b3d-card-sub">
-              {{ isEn ? 'Infinite hierarchy & local topology' : '无限层级知识树与局部拓扑' }}
-            </p>
             <div class="b3d-actions">
               <RouterLink :to="workbenchTo" class="b3d-pill-btn">
-                {{ isEn ? 'Open Graph' : '探索图谱' }}
+                {{ isEn ? 'Open Graph' : '探索图谱' }} <span aria-hidden="true">→</span>
               </RouterLink>
               <a href="#stage" class="b3d-link-muted">{{ isEn ? 'Learn more' : '了解更多' }}</a>
             </div>
           </footer>
         </article>
 
-        <!-- 2. Official Skill & Agent Memory (1fr) -->
+        <!-- 2. Official Skill & Agent Memory -->
         <article class="b3d-card" data-card="mcp" @pointermove="onCardPointerMove">
+          <div class="b3d-card-top">
+            <span class="b3d-index">02</span>
+            <h3 class="b3d-card-title">Official Skill &amp; Agent Memory</h3>
+            <p class="b3d-card-sub">
+              {{
+                isEn
+                  ? 'Structured read/write rules for Claude, Cursor & Codex'
+                  : '让 Claude、Cursor、Codex 按规则读写知识库'
+              }}
+            </p>
+          </div>
+
           <div class="b3d-stage" aria-hidden="true">
             <div class="b3d-scene b3d-scene-mcp">
               <div class="mcp-bg-panel b3d-dof-bg">
@@ -222,17 +238,9 @@ function onCardPointerMove(event: PointerEvent) {
           </div>
 
           <footer class="b3d-footer">
-            <h3 class="b3d-card-title">Official Skill &amp; Agent Memory</h3>
-            <p class="b3d-card-sub">
-              {{
-                isEn
-                  ? 'Structured read/write rules for Claude, Cursor & Codex'
-                  : '让 Claude、Cursor、Codex 按规则读写知识库'
-              }}
-            </p>
             <div class="b3d-actions">
               <RouterLink to="/docs/mcp" class="b3d-pill-btn">
-                {{ isEn ? 'View Skill' : '查看 Skill' }}
+                {{ isEn ? 'View Skill' : '查看 Skill' }} <span aria-hidden="true">→</span>
               </RouterLink>
               <RouterLink to="/docs/mcp" class="b3d-link-muted">
                 {{ isEn ? 'Learn more' : '了解更多' }}
@@ -240,9 +248,20 @@ function onCardPointerMove(event: PointerEvent) {
             </div>
           </footer>
         </article>
+      </div>
 
-        <!-- 3. Feynman Review (1fr) -->
+      <!-- ROW 2: 1fr / 1fr -->
+      <div class="b3d-row b3d-row-mid">
+        <!-- 3. Feynman Review -->
         <article class="b3d-card" data-card="feynman" @pointermove="onCardPointerMove">
+          <div class="b3d-card-top">
+            <span class="b3d-index">03</span>
+            <h3 class="b3d-card-title">Feynman Review</h3>
+            <p class="b3d-card-sub">
+              {{ isEn ? 'Feynman recall & spaced repetition' : '费曼复述与艾宾浩斯遗忘曲线' }}
+            </p>
+          </div>
+
           <div class="b3d-stage" aria-hidden="true">
             <div class="b3d-scene b3d-scene-feynman">
               <div class="feyn-bg-doc b3d-dof-bg">
@@ -280,13 +299,9 @@ function onCardPointerMove(event: PointerEvent) {
           </div>
 
           <footer class="b3d-footer">
-            <h3 class="b3d-card-title">Feynman Review</h3>
-            <p class="b3d-card-sub">
-              {{ isEn ? 'Feynman recall & spaced repetition' : '费曼复述与艾宾浩斯遗忘曲线' }}
-            </p>
             <div class="b3d-actions">
               <RouterLink :to="feynmanTo" class="b3d-pill-btn">
-                {{ isEn ? 'View Schedule' : '查看排期' }}
+                {{ isEn ? 'View Schedule' : '查看排期' }} <span aria-hidden="true">→</span>
               </RouterLink>
               <RouterLink to="/docs" class="b3d-link-muted">
                 {{ isEn ? 'Learn more' : '了解更多' }}
@@ -294,12 +309,17 @@ function onCardPointerMove(event: PointerEvent) {
             </div>
           </footer>
         </article>
-      </div>
 
-      <!-- ROW 2: 1fr / 1fr / 2fr -->
-      <div class="b3d-row b3d-row-bottom">
-        <!-- 4. Quick Capture & ⌘K (1fr) -->
+        <!-- 4. Quick Capture & ⌘K -->
         <article class="b3d-card" data-card="capture" @pointermove="onCardPointerMove">
+          <div class="b3d-card-top">
+            <span class="b3d-index">04</span>
+            <h3 class="b3d-card-title">Quick Capture &amp; ⌘K</h3>
+            <p class="b3d-card-sub">
+              {{ isEn ? 'Global ⌘⇧Space capture & instant ⌘K search' : '⌘⇧Space 全局秒记与 ⌘K 全文检索' }}
+            </p>
+          </div>
+
           <div class="b3d-stage" aria-hidden="true">
             <div class="b3d-scene b3d-scene-capture">
               <div class="cap-inbox b3d-dof-bg">
@@ -342,10 +362,6 @@ function onCardPointerMove(event: PointerEvent) {
           </div>
 
           <footer class="b3d-footer">
-            <h3 class="b3d-card-title">Quick Capture &amp; ⌘K</h3>
-            <p class="b3d-card-sub">
-              {{ isEn ? 'Global ⌘⇧Space capture & instant ⌘K search' : '⌘⇧Space 全局秒记与 ⌘K 全文检索' }}
-            </p>
             <div class="b3d-actions">
               <a
                 :href="desktopReleaseUrl"
@@ -353,7 +369,7 @@ function onCardPointerMove(event: PointerEvent) {
                 rel="noopener noreferrer"
                 class="b3d-pill-btn"
               >
-                {{ isEn ? 'Download App' : '下载桌面端' }}
+                {{ isEn ? 'Download App' : '下载桌面端' }} <span aria-hidden="true">→</span>
               </a>
               <RouterLink to="/docs/self-hosting" class="b3d-link-muted">
                 {{ isEn ? 'Learn more' : '了解更多' }}
@@ -361,9 +377,20 @@ function onCardPointerMove(event: PointerEvent) {
             </div>
           </footer>
         </article>
+      </div>
 
-        <!-- 5. Cycles & Digest (1fr) -->
+      <!-- ROW 3: 0.82fr / 1.18fr -->
+      <div class="b3d-row b3d-row-bottom">
+        <!-- 5. Cycles & Digest -->
         <article class="b3d-card" data-card="cycles" @pointermove="onCardPointerMove">
+          <div class="b3d-card-top">
+            <span class="b3d-index">05</span>
+            <h3 class="b3d-card-title">Cycles &amp; Digest</h3>
+            <p class="b3d-card-sub">
+              {{ isEn ? 'Focused learning cycles & daily digest' : '周期推进与自动温习队列' }}
+            </p>
+          </div>
+
           <div class="b3d-stage" aria-hidden="true">
             <div class="b3d-scene b3d-scene-cycles">
               <div class="cyc-bg-bar b3d-dof-bg">
@@ -393,25 +420,29 @@ function onCardPointerMove(event: PointerEvent) {
           </div>
 
           <footer class="b3d-footer">
-            <h3 class="b3d-card-title">Cycles &amp; Digest</h3>
-            <p class="b3d-card-sub">
-              {{ isEn ? 'Focused learning cycles & daily digest' : '周期推进与自动温习队列' }}
-            </p>
             <div class="b3d-actions">
               <RouterLink :to="planningTo" class="b3d-pill-btn">
-                {{ isEn ? 'Start Planning' : '开始规划' }}
+                {{ isEn ? 'Start Planning' : '开始规划' }} <span aria-hidden="true">→</span>
               </RouterLink>
               <a href="#stage" class="b3d-link-muted">{{ isEn ? 'Learn more' : '了解更多' }}</a>
             </div>
           </footer>
         </article>
 
-        <!-- 6. Teams & Markdown Vault (2fr) -->
+        <!-- 6. Teams & Markdown Vault (wide) -->
         <article
           class="b3d-card b3d-card-wide"
           data-card="teams"
           @pointermove="onCardPointerMove"
         >
+          <div class="b3d-card-top">
+            <span class="b3d-index">06</span>
+            <h3 class="b3d-card-title">Teams &amp; Markdown Vault</h3>
+            <p class="b3d-card-sub">
+              {{ isEn ? 'Team workspaces & Obsidian vault sync' : '团队协作与 Obsidian 双向同步' }}
+            </p>
+          </div>
+
           <div class="b3d-stage" aria-hidden="true">
             <div class="b3d-scene b3d-scene-teams">
               <div class="team-doc">
@@ -458,13 +489,9 @@ function onCardPointerMove(event: PointerEvent) {
           </div>
 
           <footer class="b3d-footer">
-            <h3 class="b3d-card-title">Teams &amp; Markdown Vault</h3>
-            <p class="b3d-card-sub">
-              {{ isEn ? 'Team workspaces & Obsidian vault sync' : '团队协作与 Obsidian 双向同步' }}
-            </p>
             <div class="b3d-actions">
               <RouterLink :to="teamSpaceTo" class="b3d-pill-btn">
-                {{ isEn ? 'Create Space' : '创建空间' }}
+                {{ isEn ? 'Create Space' : '创建空间' }} <span aria-hidden="true">→</span>
               </RouterLink>
               <RouterLink to="/docs/api" class="b3d-link-muted">
                 {{ isEn ? 'Import / Export' : '导入导出' }}
@@ -479,22 +506,21 @@ function onCardPointerMove(event: PointerEvent) {
 
 <style scoped>
 /* ============================================================================
-   The new Learning OS — dk-connect Machined Metal × 3D Optical Display Bays
-   CNC Titanium / Brushed Aluminum Plates · Recessed Optical Cutouts · 60fps
+   The new Learning OS — Editorial 2-Column Hairline Architectural Showcase
+   Zero Card Boxes · Frontal Precision Micro-UI · Seamless Canvas Melt · 60fps
    ============================================================================ */
 
 .b3d-root {
-  /* Dark mode: recessed obsidian bay floor (#0b0c0e) inside titanium plate */
+  /* Dark mode: melts directly into #0b0c0e obsidian canvas */
   --b3d-stage-bg: #0b0c0e;
-  --b3d-bay-rim: inset 0 1px 4px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
-  --b3d-panel-bg: #12141a;
-  --b3d-panel-elevated: #171a22;
-  --b3d-panel-border: rgba(255, 255, 255, 0.12);
-  --b3d-panel-inner-border: rgba(255, 255, 255, 0.075);
+  --b3d-panel-bg: #111318;
+  --b3d-panel-elevated: #161922;
+  --b3d-panel-border: rgba(255, 255, 255, 0.11);
+  --b3d-panel-inner-border: rgba(255, 255, 255, 0.07);
   --b3d-panel-subtle-bg: rgba(255, 255, 255, 0.035);
-  --b3d-rim: inset 0 1px 0 rgba(255, 255, 255, 0.15);
-  --b3d-pane-shadow: 0 18px 36px rgba(0, 0, 0, 0.58);
-  --b3d-float-shadow: 0 22px 48px rgba(0, 0, 0, 0.78), 0 4px 12px rgba(0, 0, 0, 0.55);
+  --b3d-rim: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --b3d-pane-shadow: 0 16px 34px rgba(0, 0, 0, 0.5);
+  --b3d-float-shadow: 0 20px 44px rgba(0, 0, 0, 0.68), 0 4px 12px rgba(0, 0, 0, 0.45);
 
   --b3d-ink: #f0f0f2;
   --b3d-ink-strong: #f8fafc;
@@ -508,10 +534,10 @@ function onCardPointerMove(event: PointerEvent) {
   --b3d-accent-danger: #f87171;
   --b3d-accent-warn: #fbbf24;
 
-  --b3d-focus-bg: linear-gradient(90deg, rgba(99, 102, 241, 0.22), rgba(99, 102, 241, 0.06));
-  --b3d-focus-border: rgba(129, 140, 248, 0.45);
-  --b3d-focus-glow: 0 0 22px rgba(99, 102, 241, 0.26);
-  --b3d-focus-badge-bg: rgba(99, 102, 241, 0.34);
+  --b3d-focus-bg: linear-gradient(90deg, rgba(99, 102, 241, 0.2), rgba(99, 102, 241, 0.05));
+  --b3d-focus-border: rgba(129, 140, 248, 0.42);
+  --b3d-focus-glow: 0 0 20px rgba(99, 102, 241, 0.22);
+  --b3d-focus-badge-bg: rgba(99, 102, 241, 0.3);
   --b3d-focus-badge-ink: #c7d2fe;
 
   --b3d-del-bg: rgba(248, 113, 113, 0.12);
@@ -525,28 +551,26 @@ function onCardPointerMove(event: PointerEvent) {
 
   --b3d-team-row-bg: rgba(56, 189, 248, 0.08);
   --b3d-team-sel-bg: rgba(56, 189, 248, 0.16);
-  --b3d-yaml-bg: rgba(99, 102, 241, 0.22);
-  --b3d-yaml-border: rgba(129, 140, 248, 0.38);
+  --b3d-yaml-bg: rgba(99, 102, 241, 0.2);
+  --b3d-yaml-border: rgba(129, 140, 248, 0.36);
   --b3d-yaml-ink: #e0e7ff;
-  --b3d-yaml-glow: 0 0 16px rgba(99, 102, 241, 0.24);
+  --b3d-yaml-glow: 0 0 14px rgba(99, 102, 241, 0.2);
 
-  --b3d-sheen: rgba(255, 255, 255, 0.11);
-  --b3d-sheen-edge: rgba(255, 255, 255, 0.04);
+  --b3d-sheen: rgba(255, 255, 255, 0.035);
   --b3d-ease: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Warm Stone Brushed Aluminum Light Mode — anodized #e5e6eb bay + pure white floating cards */
+/* Warm Stone Light Mode — melts directly into #f3f2ef canvas */
 :global(.portal-shell[data-portal-theme='light']) .b3d-root {
-  --b3d-stage-bg: #e5e6eb;
-  --b3d-bay-rim: inset 0 1px 3px rgba(22, 23, 27, 0.12), inset 0 0 0 1px rgba(22, 23, 27, 0.07);
-  --b3d-panel-bg: #f6f7f9;
+  --b3d-stage-bg: #f3f2ef;
+  --b3d-panel-bg: #f8f8f6;
   --b3d-panel-elevated: #ffffff;
   --b3d-panel-border: rgba(22, 23, 27, 0.09);
   --b3d-panel-inner-border: rgba(22, 23, 27, 0.07);
   --b3d-panel-subtle-bg: rgba(22, 23, 27, 0.035);
   --b3d-rim: inset 0 1px 0 rgba(255, 255, 255, 0.96);
-  --b3d-pane-shadow: 0 12px 28px rgba(38, 41, 53, 0.08), 0 1px 4px rgba(38, 41, 53, 0.05);
-  --b3d-float-shadow: 0 18px 36px rgba(38, 41, 53, 0.11), 0 3px 8px rgba(38, 41, 53, 0.05);
+  --b3d-pane-shadow: 0 12px 26px rgba(38, 41, 53, 0.06), 0 1px 4px rgba(38, 41, 53, 0.04);
+  --b3d-float-shadow: 0 16px 34px rgba(38, 41, 53, 0.09), 0 2px 8px rgba(38, 41, 53, 0.04);
 
   --b3d-ink: #232429;
   --b3d-ink-strong: #15171b;
@@ -582,13 +606,12 @@ function onCardPointerMove(event: PointerEvent) {
   --b3d-yaml-ink: #3730a3;
   --b3d-yaml-glow: 0 2px 10px rgba(79, 70, 229, 0.1);
 
-  --b3d-sheen: rgba(255, 255, 255, 0.62);
-  --b3d-sheen-edge: rgba(255, 255, 255, 0.18);
+  --b3d-sheen: rgba(22, 23, 27, 0.025);
 }
 
 /* EDITORIAL HEADER */
 .b3d-header {
-  padding: 0 0 26px;
+  padding: 0 0 28px;
 }
 
 .b3d-title {
@@ -620,173 +643,181 @@ function onCardPointerMove(event: PointerEvent) {
   text-decoration-color: var(--p-text);
 }
 
-/* ASYMMETRIC 2×3 MACHINED METAL GRID */
+/* 2-COLUMN HAIRLINE ARCHITECTURAL SHOWCASE (ZERO CARD BOXES) */
 .b3d-grid {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  border-top: 1px solid var(--p-line);
+  border-bottom: 1px solid var(--p-line);
 }
 
 .b3d-row {
   display: grid;
-  gap: 16px;
 }
 
 .b3d-row-top {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr);
+}
+
+.b3d-row-mid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid var(--p-line);
 }
 
 .b3d-row-bottom {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+  border-top: 1px solid var(--p-line);
 }
 
-/* Physical Machined Metal Card Shell */
+/* Open Editorial Cell — typography on top, breathing schematic below */
 .b3d-card {
   position: relative;
   isolation: isolate;
   display: flex;
   flex-direction: column;
-  padding: 14px 14px 20px;
+  padding: 32px 32px 28px;
   min-width: 0;
   overflow: hidden;
-  border-radius: 18px;
-  background: var(--p-brushed), var(--p-material);
-  border: 1px solid var(--p-line-strong);
-  box-shadow: var(--p-inset), 0 14px 32px var(--p-shadow);
-  transition:
-    transform 0.35s var(--b3d-ease),
-    border-color 0.3s ease,
-    box-shadow 0.35s var(--b3d-ease);
+  background: transparent;
 }
 
-/* Pointer-tracked diagonal metallic sheen across brushed titanium / aluminum */
+.b3d-row > .b3d-card:first-child {
+  padding-left: 0;
+}
+
+.b3d-row > .b3d-card:last-child {
+  padding-right: 0;
+}
+
+.b3d-row > .b3d-card + .b3d-card {
+  border-left: 1px solid var(--p-line);
+}
+
+/* Subtle pointer-tracked ambient light */
 .b3d-card::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  border-radius: inherit;
-  background:
-    radial-gradient(
-      340px circle at var(--mx, 50%) var(--my, 28%),
-      var(--b3d-sheen),
-      var(--b3d-sheen-edge) 38%,
-      transparent 70%
-    ),
-    linear-gradient(
-      128deg,
-      transparent 28%,
-      var(--b3d-sheen-edge) 48%,
-      transparent 68%
-    );
+  background: radial-gradient(
+    420px circle at var(--mx, 50%) var(--my, 30%),
+    var(--b3d-sheen),
+    transparent 65%
+  );
   opacity: 0;
   transition: opacity 0.35s ease;
 }
 
 @media (hover: hover) {
-  .b3d-card:hover {
-    transform: translateY(-3px);
-    border-color: color-mix(in srgb, var(--p-line-strong) 70%, var(--p-text));
-    box-shadow: var(--p-inset), 0 20px 42px var(--p-shadow);
-  }
   .b3d-card:hover::before {
     opacity: 1;
   }
 }
 
-/* RECESSED CNC OPTICAL DISPLAY BAY */
+.b3d-card-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 18px;
+}
+
+.b3d-index {
+  font-family: var(--p-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--p-faint);
+  margin-bottom: 8px;
+}
+
+/* SEAMLESS OPEN CANVAS STAGE */
 .b3d-stage {
   position: relative;
   z-index: 2;
-  height: 236px;
+  height: 228px;
   overflow: hidden;
   background: var(--b3d-stage-bg);
-  border-radius: 12px;
-  box-shadow: var(--b3d-bay-rim);
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
   user-select: none;
   isolation: isolate;
 }
 
-/* Multi-stop feathered 4-edge vignette melt into the recessed CNC bay floor */
+/* Feathered 4-edge gradient melt directly into canvas */
 .b3d-vignette {
   position: absolute;
   inset: 0;
   z-index: 6;
   pointer-events: none;
-  border-radius: inherit;
-  box-shadow: var(--b3d-bay-rim);
   background:
     linear-gradient(
       180deg,
       var(--b3d-stage-bg) 0%,
-      color-mix(in srgb, var(--b3d-stage-bg) 62%, transparent) 10%,
-      transparent 24%,
-      transparent 70%,
-      color-mix(in srgb, var(--b3d-stage-bg) 72%, transparent) 88%,
+      color-mix(in srgb, var(--b3d-stage-bg) 50%, transparent) 8%,
+      transparent 20%,
+      transparent 72%,
+      color-mix(in srgb, var(--b3d-stage-bg) 72%, transparent) 90%,
       var(--b3d-stage-bg) 100%
     ),
     linear-gradient(
       90deg,
       var(--b3d-stage-bg) 0%,
-      color-mix(in srgb, var(--b3d-stage-bg) 52%, transparent) 9%,
-      transparent 22%,
-      transparent 78%,
-      color-mix(in srgb, var(--b3d-stage-bg) 52%, transparent) 91%,
-      var(--b3d-stage-bg) 100%
-    ),
-    radial-gradient(
-      ellipse 82% 76% at 50% 48%,
-      transparent 44%,
-      color-mix(in srgb, var(--b3d-stage-bg) 56%, transparent) 78%,
+      color-mix(in srgb, var(--b3d-stage-bg) 45%, transparent) 6%,
+      transparent 16%,
+      transparent 84%,
+      color-mix(in srgb, var(--b3d-stage-bg) 45%, transparent) 94%,
       var(--b3d-stage-bg) 100%
     );
 }
 
-/* 3-LAYER OPTICAL DEPTH OF FIELD (DoF) & FLOAT PARALLAX (GPU-friendly, zero blur filter) */
+/* FRONTAL PRECISION DEPTH (CLEAN, UNCLUTTERED, ZERO EXTREME SKEW) */
 .b3d-dof-bg {
-  opacity: 0.44;
-  scale: 0.985;
-  transition: opacity 0.45s var(--b3d-ease);
+  opacity: 0.48;
+  transition: opacity 0.4s var(--b3d-ease);
 }
 
 .b3d-scene {
   position: absolute;
-  inset: -14px;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   transform-style: preserve-3d;
-  transition: transform 0.6s var(--b3d-ease);
+  transition: transform 0.5s var(--b3d-ease);
 }
 
 .b3d-float {
   --fx: 0px;
   --fy: 0px;
-  --fz: 16px;
+  --fz: 12px;
   background: var(--b3d-panel-elevated);
   border: 1px solid var(--b3d-panel-border);
   box-shadow: var(--b3d-rim), var(--b3d-float-shadow);
   transform: translate3d(var(--fx), var(--fy), var(--fz));
-  transition: transform 0.6s var(--b3d-ease), border-color 0.4s ease, box-shadow 0.45s ease;
+  transition: transform 0.5s var(--b3d-ease), border-color 0.35s ease;
 }
 
 @media (hover: hover) {
   .b3d-card:hover .b3d-float {
-    transform: translate3d(var(--fx), calc(var(--fy) - 4px), calc(var(--fz) + 16px));
+    transform: translate3d(var(--fx), calc(var(--fy) - 3px), calc(var(--fz) + 8px));
+  }
+  .b3d-card:hover .b3d-dof-bg {
+    opacity: 0.62;
   }
 }
 
 /* ============================================================================
-   CARD 1: KNOWLEDGE WORKBENCH (2fr)
+   CARD 1: KNOWLEDGE WORKBENCH
    ============================================================================ */
 .b3d-scene-workbench {
-  transform: perspective(1100px) rotateX(20deg) rotateY(15deg) rotateZ(-11deg) scale(1.04) translate(-4px, 4px);
+  transform: perspective(1200px) rotateX(6deg) translateY(4px);
 }
 
 @media (hover: hover) {
   .b3d-card[data-card='workbench']:hover .b3d-scene-workbench {
-    transform: perspective(1100px) rotateX(16deg) rotateY(12deg) rotateZ(-9deg) scale(1.07) translate(-2px, 0px);
+    transform: perspective(1200px) rotateX(3deg) translateY(0px);
   }
 }
 
@@ -962,15 +993,15 @@ function onCardPointerMove(event: PointerEvent) {
 }
 
 /* ============================================================================
-   CARD 2: MCP & OFFICIAL SKILL (1fr)
+   CARD 2: MCP & OFFICIAL SKILL
    ============================================================================ */
 .b3d-scene-mcp {
-  transform: perspective(1000px) rotateX(22deg) rotateY(14deg) rotateZ(-12deg) scale(1.02);
+  transform: perspective(1100px) rotateX(6deg) translateY(4px);
 }
 
 @media (hover: hover) {
   .b3d-card[data-card='mcp']:hover .b3d-scene-mcp {
-    transform: perspective(1000px) rotateX(18deg) rotateY(10deg) rotateZ(-9deg) scale(1.06);
+    transform: perspective(1100px) rotateX(3deg) translateY(0px);
   }
 }
 
@@ -1088,15 +1119,15 @@ function onCardPointerMove(event: PointerEvent) {
 }
 
 /* ============================================================================
-   CARD 3: FEYNMAN REVIEW (1fr)
+   CARD 3: FEYNMAN REVIEW
    ============================================================================ */
 .b3d-scene-feynman {
-  transform: perspective(1000px) rotateX(22deg) rotateY(14deg) rotateZ(-12deg) scale(1.03);
+  transform: perspective(1100px) rotateX(6deg) translateY(4px);
 }
 
 @media (hover: hover) {
   .b3d-card[data-card='feynman']:hover .b3d-scene-feynman {
-    transform: perspective(1000px) rotateX(18deg) rotateY(10deg) rotateZ(-9deg) scale(1.06);
+    transform: perspective(1100px) rotateX(3deg) translateY(0px);
   }
 }
 
@@ -1189,15 +1220,15 @@ function onCardPointerMove(event: PointerEvent) {
 }
 
 /* ============================================================================
-   CARD 4: QUICK CAPTURE & ⌘K (1fr)
+   CARD 4: QUICK CAPTURE & ⌘K
    ============================================================================ */
 .b3d-scene-capture {
-  transform: perspective(1000px) rotateX(22deg) rotateY(15deg) rotateZ(-13deg) scale(1.02);
+  transform: perspective(1100px) rotateX(6deg) translateY(4px);
 }
 
 @media (hover: hover) {
   .b3d-card[data-card='capture']:hover .b3d-scene-capture {
-    transform: perspective(1000px) rotateX(18deg) rotateY(11deg) rotateZ(-10deg) scale(1.06);
+    transform: perspective(1100px) rotateX(3deg) translateY(0px);
   }
 }
 
@@ -1280,15 +1311,15 @@ function onCardPointerMove(event: PointerEvent) {
 }
 
 /* ============================================================================
-   CARD 5: CYCLES & DIGEST (1fr)
+   CARD 5: CYCLES & DIGEST
    ============================================================================ */
 .b3d-scene-cycles {
-  transform: perspective(1000px) rotateX(22deg) rotateY(15deg) rotateZ(-13deg) scale(1.02);
+  transform: perspective(1100px) rotateX(6deg) translateY(4px);
 }
 
 @media (hover: hover) {
   .b3d-card[data-card='cycles']:hover .b3d-scene-cycles {
-    transform: perspective(1000px) rotateX(18deg) rotateY(11deg) rotateZ(-10deg) scale(1.06);
+    transform: perspective(1100px) rotateX(3deg) translateY(0px);
   }
 }
 
@@ -1402,15 +1433,15 @@ function onCardPointerMove(event: PointerEvent) {
 }
 
 /* ============================================================================
-   CARD 6: TEAMS & MARKDOWN VAULT (2fr)
+   CARD 6: TEAMS & MARKDOWN VAULT
    ============================================================================ */
 .b3d-scene-teams {
-  transform: perspective(1100px) rotateX(22deg) rotateY(12deg) rotateZ(-11deg) scale(1.04) translate(4px, 4px);
+  transform: perspective(1200px) rotateX(6deg) translateY(4px);
 }
 
 @media (hover: hover) {
   .b3d-card[data-card='teams']:hover .b3d-scene-teams {
-    transform: perspective(1100px) rotateX(18deg) rotateY(9deg) rotateZ(-9deg) scale(1.07) translate(2px, 0px);
+    transform: perspective(1200px) rotateX(3deg) translateY(0px);
   }
 }
 
@@ -1551,69 +1582,61 @@ function onCardPointerMove(event: PointerEvent) {
 }
 
 /* ============================================================================
-   MINIMAL EDITORIAL CARD FOOTER
+   MINIMAL EDITORIAL CARD FOOTER (TEXT LINKS, NO BULKY PILL BOXES)
    ============================================================================ */
 .b3d-footer {
   position: relative;
   z-index: 2;
   display: flex;
   flex-direction: column;
-  padding: 16px 6px 0;
+  padding-top: 14px;
 }
 
 .b3d-card-title {
   margin: 0;
-  font-size: 15.5px;
+  font-size: 16.5px;
   font-weight: 600;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.018em;
   color: var(--p-text);
 }
 
 .b3d-card-sub {
   margin: 5px 0 0;
   font-size: 13px;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--p-muted);
 }
 
 .b3d-actions {
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin-top: 14px;
+  gap: 18px;
 }
 
 .b3d-pill-btn {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  min-height: 30px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--p-line-strong);
-  background: var(--p-surface-elevated);
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--p-text);
-  font-size: 12px;
-  font-weight: 550;
+  font-size: 12.5px;
+  font-weight: 560;
   text-decoration: none;
-  box-shadow: var(--p-inset);
-  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+  transition: opacity 0.2s ease, gap 0.2s ease;
 }
 
 @media (hover: hover) {
   .b3d-pill-btn:hover {
-    background: var(--p-glass-hover);
-    border-color: var(--p-faint);
+    gap: 8px;
+    opacity: 0.85;
   }
-}
-
-.b3d-pill-btn:active {
-  transform: scale(0.97);
 }
 
 .b3d-link-muted {
   font-size: 12.5px;
-  color: var(--p-muted);
+  color: var(--p-faint);
   text-decoration: none;
   transition: color 0.2s ease;
 }
@@ -1623,43 +1646,32 @@ function onCardPointerMove(event: PointerEvent) {
 }
 
 /* ============================================================================
-   RESPONSIVE STACKING (< 960px & < 640px)
+   RESPONSIVE STACKING (< 860px)
    ============================================================================ */
-@media (max-width: 960px) {
+@media (max-width: 860px) {
   .b3d-header {
-    padding: 0 0 22px;
+    padding: 0 0 20px;
   }
 
   .b3d-row-top,
-  .b3d-row-bottom {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .b3d-card-wide {
-    grid-column: span 2;
-  }
-}
-
-@media (max-width: 640px) {
-  .b3d-header {
-    padding: 0 0 18px;
-  }
-
-  .b3d-row-top,
+  .b3d-row-mid,
   .b3d-row-bottom {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .b3d-card-wide {
-    grid-column: span 1;
+  .b3d-row > .b3d-card,
+  .b3d-row > .b3d-card:first-child,
+  .b3d-row > .b3d-card:last-child {
+    padding: 24px 0;
+    border-left: 0;
   }
 
-  .b3d-card {
-    padding: 12px 12px 18px;
+  .b3d-row > .b3d-card + .b3d-card {
+    border-top: 1px solid var(--p-line);
   }
 
   .b3d-stage {
-    height: 214px;
+    height: 210px;
   }
 }
 

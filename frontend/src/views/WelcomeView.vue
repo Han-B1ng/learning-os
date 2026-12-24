@@ -250,14 +250,12 @@ async function copyMcpConfig() {
           </div>
         </div>
 
-        <!-- CNC Beveled Metal Tray around 1:1 Interactive Workbench -->
+        <!-- Clean Horizon Workbench Stage (single surface, no box-in-box) -->
         <div class="lp-tray-stage">
           <div class="lp-tray-halo" aria-hidden="true" />
-          <div class="lp-tray-shell">
-            <div class="lp-tray-bevel" aria-hidden="true" />
-            <div class="lp-tray-body">
-              <PortalWorkbenchShowcase />
-            </div>
+          <div class="lp-tray-bevel" aria-hidden="true" />
+          <div class="lp-tray-body">
+            <PortalWorkbenchShowcase />
           </div>
           <div class="lp-tray-fade" aria-hidden="true" />
         </div>
@@ -425,23 +423,21 @@ async function copyMcpConfig() {
         </div>
       </section>
 
-      <!-- CLOSING MACHINED METAL HERO PLAQUE -->
-      <section class="portal-layout lp-closing-wrap" data-reveal>
-        <div class="lp-closing-plaque">
-          <div class="lp-finale-glow" aria-hidden="true" />
-          <div class="lp-finale-inner">
-            <span class="portal-micro">INVITE ONLY · READY IN SECONDS</span>
-            <h2 class="lp-finale-title">
-              {{ isEn ? 'Build your personal learning OS' : '开始构建你的长期学习操作系统' }}
-            </h2>
-            <div class="lp-finale-actions">
-              <RouterLink v-if="isUnlocked" to="/" class="portal-btn-primary portal-btn-lg">
-                {{ isEn ? 'Open Workspace' : '进入工作台' }} <ArrowRight class="size-4" />
-              </RouterLink>
-              <RouterLink v-else to="/register" class="portal-btn-primary portal-btn-lg">
-                <UserPlus class="size-4" /> {{ isEn ? 'Join with Invite' : '凭邀请码注册' }}
-              </RouterLink>
-            </div>
+      <!-- CLOSING EDITORIAL CTA (OPEN CANVAS, NO CARD BOX) -->
+      <section class="lp-closing-band" data-reveal>
+        <div class="lp-finale-glow" aria-hidden="true" />
+        <div class="portal-layout lp-finale-inner">
+          <span class="portal-micro">INVITE ONLY · READY IN SECONDS</span>
+          <h2 class="lp-finale-title">
+            {{ isEn ? 'Build your personal learning OS' : '开始构建你的长期学习操作系统' }}
+          </h2>
+          <div class="lp-finale-actions">
+            <RouterLink v-if="isUnlocked" to="/" class="portal-btn-primary portal-btn-lg">
+              {{ isEn ? 'Open Workspace' : '进入工作台' }} <ArrowRight class="size-4" />
+            </RouterLink>
+            <RouterLink v-else to="/register" class="portal-btn-primary portal-btn-lg">
+              <UserPlus class="size-4" /> {{ isEn ? 'Join with Invite' : '凭邀请码注册' }}
+            </RouterLink>
           </div>
         </div>
       </section>
@@ -537,16 +533,17 @@ async function copyMcpConfig() {
   margin-top: 28px;
 }
 
-/* CNC Beveled Metal Tray around PortalWorkbenchShowcase */
+/* Clean Horizon Blend around PortalWorkbenchShowcase (no double-box wrapper) */
 .lp-tray-stage {
   position: relative;
   margin-top: 44px;
+  padding-top: 16px;
 }
 
 .lp-tray-halo {
   position: absolute;
   left: 50%;
-  top: -40px;
+  top: -36px;
   transform: translateX(-50%);
   width: min(880px, 92%);
   height: 180px;
@@ -559,29 +556,18 @@ async function copyMcpConfig() {
   );
 }
 
-.lp-tray-shell {
+.lp-tray-bevel {
   position: relative;
   z-index: 2;
-  padding: 10px;
-  border-radius: 18px;
-  border: 1px solid var(--p-line-strong);
-  background: var(--p-brushed), var(--p-material);
-  box-shadow: var(--p-inset), 0 26px 64px var(--p-shadow);
-  overflow: hidden;
-}
-
-.lp-tray-bevel {
-  position: absolute;
-  inset: 0 18% auto;
+  width: min(760px, 84%);
   height: 1px;
-  z-index: 3;
-  pointer-events: none;
+  margin: 0 auto 22px;
   background: linear-gradient(
     90deg,
     transparent,
-    var(--p-rim-light) 30%,
-    color-mix(in srgb, var(--p-text) 32%, transparent) 50%,
-    var(--p-rim-light) 70%,
+    var(--p-line) 20%,
+    var(--p-line-strong) 50%,
+    var(--p-line) 80%,
     transparent
   );
 }
@@ -589,8 +575,6 @@ async function copyMcpConfig() {
 .lp-tray-body {
   position: relative;
   z-index: 2;
-  border-radius: 12px;
-  overflow: hidden;
 }
 
 .lp-tray-fade {
@@ -617,12 +601,12 @@ async function copyMcpConfig() {
 }
 
 /* ============================================================================
-   02 / AI NATIVE MCP — MACHINED METRICS & BRUSHED METAL TERMINAL
+   02 / AI NATIVE MCP — HAIRLINE METRICS & SINGLE-FRAME TERMINAL
    ============================================================================ */
 .lp-mcp-split {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
-  gap: 28px;
+  gap: 36px;
   align-items: center;
 }
 
@@ -661,16 +645,18 @@ async function copyMcpConfig() {
 .lp-mcp-metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin: 24px 0 0;
+  margin: 26px 0 0;
+  border-top: 1px solid var(--p-line);
+  border-bottom: 1px solid var(--p-line);
 }
 
 .lp-metric-cell {
-  padding: 14px 14px 15px;
-  border-radius: 14px;
-  border: 1px solid var(--p-line-strong);
-  background: var(--p-brushed), var(--p-material);
-  box-shadow: var(--p-inset), 0 10px 24px var(--p-shadow);
+  padding: 16px 14px 16px 0;
+}
+
+.lp-metric-cell + .lp-metric-cell {
+  padding-left: 16px;
+  border-left: 1px solid var(--p-line);
 }
 
 .lp-metric-value {
@@ -705,20 +691,17 @@ async function copyMcpConfig() {
   margin-top: 24px;
 }
 
-/* Right Column: Brushed Metal-Framed macOS Terminal */
+/* Right Column: Single-Frame macOS Terminal (no outer double box) */
 .lp-mcp-terminal-wrap {
-  padding: 10px;
-  border-radius: 18px;
-  border: 1px solid var(--p-line-strong);
-  background: var(--p-brushed), var(--p-material);
-  box-shadow: var(--p-inset), 0 20px 48px var(--p-shadow);
+  min-width: 0;
 }
 
 .lp-terminal {
   width: 100%;
-  border-radius: 12px;
-  border: 1px solid var(--p-line);
+  border-radius: 14px;
+  border: 1px solid var(--p-line-strong);
   background: var(--p-surface);
+  box-shadow: var(--p-inset), 0 18px 42px var(--p-shadow);
   overflow: hidden;
 }
 
@@ -820,7 +803,7 @@ async function copyMcpConfig() {
 }
 
 /* ============================================================================
-   03 / DESKTOP UTILITY BAR + 4 CNC MACHINED METAL SECURITY CARDS
+   03 / DESKTOP UTILITY ROW + 4-COLUMN HAIRLINE SECURITY BASELINE (NO CARDS)
    ============================================================================ */
 .lp-desktop-bar {
   scroll-margin-top: 84px;
@@ -829,11 +812,9 @@ async function copyMcpConfig() {
   align-items: center;
   justify-content: space-between;
   gap: 14px 20px;
-  padding: 16px 22px;
-  border-radius: 16px;
-  border: 1px solid var(--p-line-strong);
-  background: var(--p-brushed), var(--p-material);
-  box-shadow: var(--p-inset), 0 12px 28px var(--p-shadow);
+  padding: 16px 0;
+  border-top: 1px solid var(--p-line);
+  border-bottom: 1px solid var(--p-line);
 }
 
 .lp-desktop-bar-meta {
@@ -873,7 +854,7 @@ async function copyMcpConfig() {
 
 .lp-sec-band {
   scroll-margin-top: 84px;
-  margin-top: 32px;
+  margin-top: 40px;
 }
 
 .lp-sec-head {
@@ -896,22 +877,28 @@ async function copyMcpConfig() {
 .lp-sec-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
+  border-top: 1px solid var(--p-line);
+  border-bottom: 1px solid var(--p-line);
 }
 
 .lp-sec-card {
   position: relative;
   isolation: isolate;
-  padding: 22px 20px 24px;
-  border-radius: 16px;
-  border: 1px solid var(--p-line-strong);
-  background: var(--p-brushed), var(--p-material);
-  box-shadow: var(--p-inset), 0 14px 32px var(--p-shadow);
+  padding: 24px 22px 26px;
   overflow: hidden;
-  transition:
-    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.25s ease,
-    box-shadow 0.3s ease;
+  background: transparent;
+}
+
+.lp-sec-card:first-child {
+  padding-left: 0;
+}
+
+.lp-sec-card:last-child {
+  padding-right: 0;
+}
+
+.lp-sec-card + .lp-sec-card {
+  border-left: 1px solid var(--p-line);
 }
 
 .lp-sec-card::before {
@@ -919,11 +906,10 @@ async function copyMcpConfig() {
   position: absolute;
   inset: 0;
   z-index: -1;
-  border-radius: inherit;
   pointer-events: none;
   background: radial-gradient(
     240px circle at var(--spot-x, 50%) var(--spot-y, 0%),
-    var(--p-rim-light),
+    color-mix(in srgb, var(--p-text) 4.5%, transparent),
     transparent 68%
   );
   opacity: 0;
@@ -931,11 +917,6 @@ async function copyMcpConfig() {
 }
 
 @media (hover: hover) {
-  .lp-sec-card:hover {
-    transform: translateY(-3px);
-    border-color: color-mix(in srgb, var(--p-line-strong) 70%, var(--p-text));
-    box-shadow: var(--p-inset), 0 18px 38px var(--p-shadow);
-  }
   .lp-sec-card:hover::before {
     opacity: 1;
   }
@@ -983,23 +964,16 @@ async function copyMcpConfig() {
 }
 
 /* ============================================================================
-   CLOSING MACHINED METAL HERO PLAQUE
+   CLOSING EDITORIAL CTA (OPEN CANVAS)
    ============================================================================ */
-.lp-closing-wrap {
-  padding-bottom: 72px;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 280px;
-}
-
-.lp-closing-plaque {
+.lp-closing-band {
   position: relative;
   overflow: hidden;
-  padding: clamp(48px, 6.5vw, 76px) 32px;
-  border-radius: 20px;
-  border: 1px solid var(--p-line-strong);
-  background: var(--p-brushed), var(--p-material);
-  box-shadow: var(--p-inset), 0 22px 54px var(--p-shadow);
+  border-top: 1px solid var(--p-line);
+  padding: clamp(56px, 7.5vw, 88px) 0;
   text-align: center;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 260px;
 }
 
 .lp-finale-glow {
@@ -1012,7 +986,7 @@ async function copyMcpConfig() {
   pointer-events: none;
   background: radial-gradient(
     ellipse 64% 56% at 50% 45%,
-    color-mix(in srgb, var(--p-text) 8%, transparent),
+    color-mix(in srgb, var(--p-text) 7%, transparent),
     transparent 74%
   );
 }
@@ -1020,8 +994,6 @@ async function copyMcpConfig() {
 .lp-finale-inner {
   position: relative;
   z-index: 1;
-  max-width: 560px;
-  margin-inline: auto;
 }
 
 .lp-finale-title {
@@ -1045,34 +1017,58 @@ async function copyMcpConfig() {
 @media (max-width: 980px) {
   .lp-mcp-split {
     grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
+    gap: 28px;
   }
 
   .lp-sec-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .lp-sec-card:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .lp-sec-card:nth-child(even) {
+    padding-right: 0;
+  }
+
+  .lp-sec-card:nth-child(n + 3) {
+    border-top: 1px solid var(--p-line);
+  }
 }
 
 @media (max-width: 640px) {
-  .lp-tray-shell {
-    padding: 6px;
-    border-radius: 14px;
-  }
-
   .lp-mcp-metrics {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .lp-desktop-bar {
-    padding: 16px 18px;
+  .lp-metric-cell,
+  .lp-metric-cell + .lp-metric-cell {
+    padding: 12px 0;
+    border-left: 0;
+  }
+
+  .lp-metric-cell + .lp-metric-cell {
+    border-top: 1px solid var(--p-line);
   }
 
   .lp-sec-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .lp-closing-plaque {
-    padding: 44px 20px;
+  .lp-sec-card,
+  .lp-sec-card + .lp-sec-card {
+    padding: 20px 0;
+    border-left: 0;
+  }
+
+  .lp-sec-card + .lp-sec-card {
+    border-top: 1px solid var(--p-line);
+  }
+
+  .lp-closing-band {
+    padding: 48px 0;
   }
 }
 </style>
