@@ -8,6 +8,7 @@ import type {
   LearningCycleResponse,
   LearningMilestoneResponse,
   ListReviewsParams,
+  PlanningReviewSummaryResponse,
   ReviewRecordResponse,
   RolloverCycleRequest,
   UUID,
@@ -142,6 +143,13 @@ export async function detachMilestoneTask(
 }
 
 // ---- Reviews ----
+
+export async function getReviewSummary(workspaceId: UUID): Promise<PlanningReviewSummaryResponse> {
+  const { data } = await apiClient.get<PlanningReviewSummaryResponse>(
+    `/api/v1/workspaces/${workspaceId}/planning/review-summary`,
+  )
+  return data
+}
 
 export async function listReviews(
   workspaceId: UUID,

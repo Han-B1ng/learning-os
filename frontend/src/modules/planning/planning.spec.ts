@@ -14,6 +14,7 @@ describe('planning module utilities and query keys', () => {
     expect(planningQueryKeys.planningRoot('ws-1')).toEqual(['workspaces', 'ws-1', 'planning'])
     expect(planningQueryKeys.cycles('ws-1')).toEqual(['workspaces', 'ws-1', 'planning', 'cycles'])
     expect(planningQueryKeys.milestones('ws-1')).toEqual(['workspaces', 'ws-1', 'planning', 'milestones'])
+    expect(planningQueryKeys.reviewSummary('ws-1')).toEqual(['workspaces', 'ws-1', 'planning', 'review-summary'])
     expect(planningQueryKeys.reviewsRoot('ws-1')).toEqual(['workspaces', 'ws-1', 'reviews'])
     expect(planningQueryKeys.reviews('ws-1', { dueBefore: '2026-12-08' })).toEqual([
       'workspaces',

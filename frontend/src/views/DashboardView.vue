@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { Activity, AlertTriangle, ArrowUpRight, BookOpenCheck, CalendarRange, Check, CircleDot, Clock3, Layers, ListChecks } from 'lucide-vue-next'
 import { normalizeApiError } from '@/api/client'
 import {
   useAllWorkflowStatusesQuery, useKnowledgeTreeQuery, useTasksQuery, useUpdateTaskMutation, useWorkspaceGraphQuery,
 } from '@/api/queries'
-import type { TaskResponse, UUID } from '@/api/types'
+import type { DueReviewItem, ReviewOutcome, TaskResponse, UUID } from '@/api/types'
+import { useWorkspaceRole } from '@/composables/useWorkspaceRole'
 import NodeGlyph from '@/modules/nodes/NodeGlyph.vue'
 import NodeProgressBar from '@/modules/nodes/NodeProgressBar.vue'
-import { useCyclesQuery, useReviewsQuery } from '@/modules/planning/queries'
-import { todayIsoDate } from '@/modules/planning/timelineUtils'
+import { useCreateReviewMutation, useCyclesQuery, useReviewSummaryQuery } from '@/modules/planning/queries'
+import { REVIEW_OUTCOME_META } from '@/modules/planning/timelineUtils'
 import { totalNodeProgress } from '@/modules/nodes/nodeProgress'
 import { formatDueDate, graphColorVar, isTaskUnblocked, PRIORITY_ORDER } from '@/modules/tasks/taskGrouping'
 import TaskDetailDrawer from '@/modules/tasks/TaskDetailDrawer.vue'
@@ -17,18 +19,26 @@ import { useTaskPanel } from '@/modules/tasks/useTaskPanel'
 import { flattenKnowledgeTree } from '@/modules/tree/treeUtils'
 import { useWorkbenchStore } from '@/stores/workbench'
 
+const router = useRouter()
 const store = useWorkbenchStore()
 const workspaceId = computed(() => store.activeWorkspaceId ?? '')
+const { readonly: readOnly } = useWorkspaceRole(workspaceId)
 const tasks = useTasksQuery(workspaceId, { includeInbox: false })
 const statusQuery = useAllWorkflowStatusesQuery(workspaceId)
 const tree = useKnowledgeTreeQuery(workspaceId)
 const graph = useWorkspaceGraphQuery(workspaceId)
 const cyclesQuery = useCyclesQuery(workspaceId)
-const dueReviewsQuery = useReviewsQuery(workspaceId, { dueBefore: todayIsoDate(), limit: 50 })
+const reviewSummaryQuery = useReviewSummaryQuery(workspaceId)
+const createReview = useCreateReviewMutation()
 const activeCycle = computed(() =>
   (cyclesQuery.data.value ?? []).find((c) => c.status === 'active') ?? (cyclesQuery.data.value ?? [])[0] ?? null,
 )
-const dueReviewCount = computed(() => (dueReviewsQuery.data.value ?? []).length)
+const reviewSummary = computed(() => reviewSummaryQuery.data.value ?? null)
+const dueReviewCount = computed(() =>
+  (reviewSummary.value?.dueTodayCount ?? 0) + (reviewSummary.value?.overdueCount ?? 0),
+)
+const dueQueue = computed(() => reviewSummary.value?.dueQueue ?? [])
+const reviewingKeys = ref<string[]>([])
 const update = useUpdateTaskMutation()
 const drawerTaskId = useTaskPanel()
 const completing = ref<UUID[]>([])
@@ -131,6 +141,41 @@ async function finish(task: TaskResponse) {
     completing.value = completing.value.filter((id) => id !== task.id)
   }
 }
+
+async function quickReview(item: DueReviewItem, outcome: ReviewOutcome) {
+  if (!workspaceId.value || readOnly.value) return
+  const key = item.latestReviewId
+  if (reviewingKeys.value.includes(key)) return
+  reviewingKeys.value = [...reviewingKeys.value, key]
+  try {
+    const created = await createReview.mutateAsync({
+      workspaceId: workspaceId.value,
+      payload: {
+        taskId: item.taskId ?? null,
+        nodeId: item.taskId ? null : (item.nodeId ?? null),
+        outcome,
+        note: null,
+        nextReviewDate: null,
+      },
+    })
+    const nextHint = created.nextReviewDate ? ` · 下次温习 ${created.nextReviewDate}` : ''
+    store.pushToast(`已标记「${REVIEW_OUTCOME_META[outcome].shortLabel}」${nextHint}`, 'success')
+  } catch (error) {
+    store.pushToast(normalizeApiError(error).message, 'error')
+  } finally {
+    reviewingKeys.value = reviewingKeys.value.filter((id) => id !== key)
+  }
+}
+
+function openDueTarget(item: DueReviewItem) {
+  if (item.taskId) {
+    drawerTaskId.value = item.taskId
+    return
+  }
+  if (item.nodeId) {
+    void router.push({ name: 'node', params: { nodeId: item.nodeId } })
+  }
+}
 </script>
 
 <template>
@@ -193,6 +238,72 @@ async function finish(task: TaskResponse) {
               进入规划与复习 <ArrowUpRight class="size-3.5" />
             </RouterLink>
           </div>
+        </section>
+
+        <section class="bento-card section-card due-review-card" aria-label="今日到期温习队列">
+          <header class="card-title">
+            <BookOpenCheck class="size-4" />
+            <h2>今日到期温习队列</h2>
+            <div class="due-review-meta">
+              <span v-if="reviewSummary && reviewSummary.overdueCount > 0" class="due-pill due-pill-overdue">
+                已逾期 {{ reviewSummary.overdueCount }}
+              </span>
+              <span class="due-pill">
+                今日到期 {{ reviewSummary?.dueTodayCount ?? 0 }}
+              </span>
+              <RouterLink to="/planning?tab=reviews" class="due-more-link">
+                全部复盘 <ArrowUpRight class="size-3" />
+              </RouterLink>
+            </div>
+          </header>
+
+          <ul v-if="dueQueue.length" class="due-review-list">
+            <li v-for="item in dueQueue.slice(0, 6)" :key="item.latestReviewId" class="due-review-row">
+              <button type="button" class="due-review-target" @click="openDueTarget(item)">
+                <span class="due-status-dot" :class="item.overdue ? 'is-overdue' : 'is-today'" />
+                <span class="min-w-0 flex-1 truncate font-medium text-[var(--text-primary)]">
+                  <code v-if="item.taskIssueKey" class="mr-1.5 font-mono text-[11px] text-[var(--text-muted)]">{{ item.taskIssueKey }}</code>
+                  <span v-else-if="item.targetType === 'node'" class="mr-1 text-[11px] text-[var(--text-muted)]">[板块]</span>
+                  {{ item.taskTitle ?? item.nodeName ?? '待温习项' }}
+                </span>
+                <span class="due-date-chip" :class="{ late: item.overdue }">
+                  {{ item.overdue ? '逾期 · ' : '' }}{{ item.nextReviewDate }}
+                </span>
+              </button>
+              <div v-if="!readOnly" class="due-quick-actions" role="group" aria-label="快速标记复习体感">
+                <button
+                  type="button"
+                  class="due-quick-btn due-btn-solid"
+                  :disabled="reviewingKeys.includes(item.latestReviewId)"
+                  :title="`稳固 · 自动排期 +${item.recommendedNextDays}天`"
+                  @click="quickReview(item, 'solid')"
+                >
+                  Solid +{{ item.recommendedNextDays }}d
+                </button>
+                <button
+                  type="button"
+                  class="due-quick-btn due-btn-fuzzy"
+                  :disabled="reviewingKeys.includes(item.latestReviewId)"
+                  title="模糊 · 自动排期 +3天"
+                  @click="quickReview(item, 'fuzzy')"
+                >
+                  Fuzzy
+                </button>
+                <button
+                  type="button"
+                  class="due-quick-btn due-btn-revisit"
+                  :disabled="reviewingKeys.includes(item.latestReviewId)"
+                  title="需重学 · 自动排期 +1天"
+                  @click="quickReview(item, 'revisit')"
+                >
+                  Revisit
+                </button>
+              </div>
+            </li>
+          </ul>
+          <p v-else class="section-empty">
+            今日暂无到期的费曼温习项，已稳固掌握的知识正在按艾宾浩斯曲线静默发酵。
+          </p>
         </section>
 
         <section class="bento-card section-card">
@@ -320,6 +431,25 @@ async function finish(task: TaskResponse) {
 .recent-heading { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-weight: 550; }
 .recent-heading time { margin-left: auto; flex-shrink: 0; }
 .section-empty, .bento-feedback { padding: 12px 5px; color: var(--text-secondary); }
+.due-review-meta { margin-inline-start: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 400; }
+.due-pill { border: 1px solid var(--border-subtle); background: var(--bg-surface-subtle); color: var(--text-secondary); border-radius: 999px; padding: 1px 8px; font-size: 11px; font-variant-numeric: tabular-nums; }
+.due-pill-overdue { border-color: color-mix(in srgb, var(--wb-error) 40%, transparent); background: color-mix(in srgb, var(--wb-error) 12%, transparent); color: var(--wb-error); }
+.due-more-link { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--accent); margin-left: 4px; }
+.due-more-link:hover { text-decoration: underline; }
+.due-review-list { display: grid; gap: 6px; }
+.due-review-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border-subtle); background: color-mix(in srgb, var(--bg-surface-subtle) 65%, transparent); }
+.due-review-row:hover { border-color: var(--border-strong, var(--border-subtle)); background: var(--bg-surface-hover); }
+.due-review-target { display: flex; flex: 1; min-width: 180px; align-items: center; gap: 8px; text-align: left; font-size: 12px; }
+.due-status-dot { width: 6px; height: 6px; border-radius: 999px; flex-shrink: 0; }
+.due-status-dot.is-overdue { background: var(--wb-error); }
+.due-status-dot.is-today { background: var(--status-yellow); }
+.due-date-chip { flex-shrink: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--text-muted); }
+.due-quick-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.due-quick-btn { border: 1px solid var(--border-subtle); background: var(--bg-surface); border-radius: 5px; padding: 3px 8px; font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; transition: border-color 120ms ease, background 120ms ease, color 120ms ease; }
+.due-quick-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.due-btn-solid:hover:not(:disabled) { border-color: rgba(16, 185, 129, 0.5); background: rgba(16, 185, 129, 0.12); color: #10b981; }
+.due-btn-fuzzy:hover:not(:disabled) { border-color: rgba(245, 158, 11, 0.5); background: rgba(245, 158, 11, 0.12); color: #f59e0b; }
+.due-btn-revisit:hover:not(:disabled) { border-color: rgba(244, 63, 94, 0.5); background: rgba(244, 63, 94, 0.12); color: #f43f5e; }
 @media (max-width: 1050px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 720px) { .action-grid, .subject-grid, .recent-grid { grid-template-columns: minmax(0, 1fr); } }
 </style>
