@@ -3,14 +3,9 @@ import { computed, ref } from 'vue'
 import {
   ArrowRight,
   BookOpen,
-  CalendarRange,
   Check,
   Copy,
-  Cpu,
-  FolderTree,
-  Inbox,
   KeyRound,
-  Network,
   ShieldCheck,
   Terminal,
   UserPlus,
@@ -18,6 +13,7 @@ import {
 import { RouterLink } from 'vue-router'
 import '@/modules/portal/portal.css'
 import ChapterHeading from '@/modules/portal/components/ChapterHeading.vue'
+import PortalFeatureBento3D from '@/modules/portal/components/PortalFeatureBento3D.vue'
 import PortalFooter from '@/modules/portal/components/PortalFooter.vue'
 import PortalTopBar from '@/modules/portal/components/PortalTopBar.vue'
 import PortalWorkbenchShowcase from '@/modules/portal/components/PortalWorkbenchShowcase.vue'
@@ -171,107 +167,16 @@ async function copyMcpConfig() {
         <PortalWorkbenchShowcase />
       </section>
 
-      <!-- CHAPTER 01: CORE CAPABILITIES BENTO -->
+      <!-- CHAPTER 01: CORE CAPABILITIES 3D ISOMETRIC SHOWCASE -->
       <section id="capabilities" class="portal-layout portal-chapter">
-        <ChapterHeading index="01" label="CAPTURE · GRAPH · CYCLES · REVIEW" title="克制、高密度的四大深度学习闭环">
-          <span class="portal-micro">ZERO BLOAT · FULL OWNERSHIP</span>
-        </ChapterHeading>
-
-        <div class="lp-bento-grid">
-          <article class="portal-card lp-bento-card lp-col-7" @pointermove="moveSpotlight">
-            <div class="lp-bento-top">
-              <span class="lp-bento-icon"><Inbox class="size-4" /></span>
-              <span class="portal-micro">01 / QUICK CAPTURE</span>
-            </div>
-            <h3>秒级捕获，随时接住阅读与编码中的灵光</h3>
-            <p>
-              浏览器按 <code>C</code> 键，或在 Tauri 桌面端任意界面呼出全局悬浮输入框，零切换成本入箱，稍后再统一归位。
-            </p>
-            <div class="lp-visual-capture" aria-hidden="true">
-              <div class="lp-kbd-row">
-                <kbd class="lp-kbd">⌘</kbd>
-                <kbd class="lp-kbd">⇧</kbd>
-                <kbd class="lp-kbd lp-kbd-space">Space</kbd>
-                <span class="portal-micro">GLOBAL OVERLAY</span>
-              </div>
-              <div class="lp-capture-box">
-                <span class="lp-dot" style="background: var(--p-status-ok)" />
-                <span class="truncate">整理 Raft §5.4 领导人完备性反证法推导</span>
-                <span class="lp-capture-enter">↵ 入箱</span>
-              </div>
-            </div>
-          </article>
-
-          <article class="portal-card lp-bento-card lp-col-5" @pointermove="moveSpotlight">
-            <div class="lp-bento-top">
-              <span class="lp-bento-icon"><FolderTree class="size-4" /></span>
-              <span class="portal-micro">02 / KNOWLEDGE TREE</span>
-            </div>
-            <h3>五色状态呼吸灯聚合</h3>
-            <p>无限层级学科板块，子任务推进自动向上点亮父节点状态灯，兼顾局部深入与全局视野。</p>
-            <div class="lp-visual-tree" aria-hidden="true">
-              <div class="lp-vtree-row">
-                <span class="lp-dot" style="background: var(--p-status-info)" />
-                <span class="font-medium">分布式系统</span>
-                <span class="ml-auto portal-micro" style="color: var(--p-status-info)">IN PROGRESS</span>
-              </div>
-              <div class="lp-vtree-row lp-vtree-indent">
-                <span class="lp-dot" style="background: var(--p-status-warn)" />
-                <span>共识协议 · Raft</span>
-                <span class="ml-auto portal-micro" style="color: var(--p-status-warn)">REVIEW</span>
-              </div>
-              <div class="lp-vtree-row lp-vtree-indent">
-                <span class="lp-dot" style="background: var(--p-status-ok)" />
-                <span>网络协议 · TCP</span>
-                <span class="ml-auto portal-micro" style="color: var(--p-status-ok)">DONE</span>
-              </div>
-            </div>
-          </article>
-
-          <article class="portal-card lp-bento-card lp-col-5" @pointermove="moveSpotlight">
-            <div class="lp-bento-top">
-              <span class="lp-bento-icon"><CalendarRange class="size-4" /></span>
-              <span class="portal-micro">03 / FEYNMAN REVIEW</span>
-            </div>
-            <h3>独立复述检验，追踪真实掌握度</h3>
-            <p>用自己的话写下核心推演，独立标记 Solid / Fuzzy / Revisit 并排期下次温习，绝不污染任务完成态。</p>
-            <div class="lp-visual-mastery" aria-hidden="true">
-              <div class="lp-mastery-bar">
-                <span style="width: 56%; background: var(--p-status-ok)" />
-                <span style="width: 28%; background: var(--p-status-warn)" />
-                <span style="width: 16%; background: var(--p-status-purple)" />
-              </div>
-              <div class="lp-mastery-legend">
-                <span><i style="background: var(--p-status-ok)" /> Solid 56%</span>
-                <span><i style="background: var(--p-status-warn)" /> Fuzzy 28%</span>
-                <span><i style="background: var(--p-status-purple)" /> Revisit 16%</span>
-              </div>
-            </div>
-          </article>
-
-          <article class="portal-card lp-bento-card lp-col-7" @pointermove="moveSpotlight">
-            <div class="lp-bento-top">
-              <span class="lp-bento-icon"><Cpu class="size-4" /></span>
-              <span class="portal-micro">04 / AI NATIVE MCP</span>
-            </div>
-            <h3>与 Claude Code / Cursor 双向协作，实时同步</h3>
-            <p>写代码或读论文时直接让 AI Agent 检索知识树、写入费曼复述或创建待办，工作台经 SSE 实时自动刷新。</p>
-            <div class="lp-visual-mcp" aria-hidden="true">
-              <div class="lp-mcp-node">
-                <Terminal class="size-4" />
-                <span>Claude Code / Cursor</span>
-              </div>
-              <div class="lp-mcp-wire">
-                <span class="portal-micro">/mcp · JSON-RPC &amp; SSE</span>
-                <div class="lp-mcp-track"><span class="lp-mcp-pulse" /></div>
-              </div>
-              <div class="lp-mcp-node">
-                <Network class="size-4" style="color: var(--p-status-ok)" />
-                <span>Learning OS</span>
-              </div>
-            </div>
-          </article>
+        <div class="section-bar">
+          <div class="portal-layout section-bar-inner">
+            <span class="section-index">01 /</span>
+            <span class="section-bar-title">CAPTURE · GRAPH · CYCLES · REVIEW</span>
+          </div>
         </div>
+
+        <PortalFeatureBento3D :is-unlocked="isUnlocked" />
       </section>
 
       <!-- CHAPTER 02: AI & MCP STAGE -->
@@ -412,237 +317,6 @@ async function copyMcpConfig() {
   justify-content: center;
   gap: 10px;
   margin-top: 26px;
-}
-
-.lp-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  flex-shrink: 0;
-}
-
-/* BENTO GRID */
-.lp-bento-grid {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.lp-col-7 { grid-column: span 7; }
-.lp-col-5 { grid-column: span 5; }
-
-.lp-bento-card {
-  display: flex;
-  flex-direction: column;
-  padding: 22px;
-}
-
-.lp-bento-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 14px;
-}
-
-.lp-bento-icon {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  border: 1px solid var(--p-line-strong);
-  background: var(--p-surface);
-  color: var(--p-text);
-}
-
-.lp-bento-card h3 {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--p-text);
-}
-
-.lp-bento-card > p {
-  margin-top: 7px;
-  font-size: 13px;
-  line-height: 1.65;
-  color: var(--p-muted);
-}
-
-.lp-bento-card code {
-  padding: 1px 5px;
-  border-radius: 4px;
-  border: 1px solid var(--p-line);
-  background: var(--p-surface);
-  font-family: var(--p-mono);
-  font-size: 11.5px;
-}
-
-.lp-visual-capture,
-.lp-visual-tree,
-.lp-visual-mastery,
-.lp-visual-mcp {
-  margin-top: auto;
-  padding-top: 18px;
-}
-
-.lp-visual-capture {
-  display: grid;
-  gap: 10px;
-}
-
-.lp-kbd-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.lp-kbd {
-  display: inline-grid;
-  place-items: center;
-  min-width: 28px;
-  height: 28px;
-  padding: 0 8px;
-  border-radius: 7px;
-  border: 1px solid var(--p-line-strong);
-  border-bottom-width: 3px;
-  background: var(--p-surface-elevated);
-  font-family: var(--p-mono);
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--p-text);
-}
-
-.lp-kbd-space {
-  padding-inline: 14px;
-}
-
-.lp-capture-box {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 10px 13px;
-  border-radius: 10px;
-  border: 1px solid var(--p-line-strong);
-  background: var(--p-surface);
-  font-size: 12.5px;
-}
-
-.lp-capture-enter {
-  margin-left: auto;
-  padding: 2px 7px;
-  border-radius: 5px;
-  background: var(--p-button);
-  color: var(--p-button-text);
-  font-size: 10.5px;
-  font-weight: 600;
-  flex-shrink: 0;
-}
-
-.lp-visual-tree {
-  display: grid;
-  gap: 6px;
-}
-
-.lp-vtree-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--p-line);
-  background: var(--p-surface);
-  font-size: 12px;
-}
-
-.lp-vtree-indent {
-  margin-left: 16px;
-}
-
-.lp-visual-mastery {
-  display: grid;
-  gap: 9px;
-}
-
-.lp-mastery-bar {
-  display: flex;
-  height: 9px;
-  gap: 2px;
-  border-radius: 999px;
-  overflow: hidden;
-  background: var(--p-surface);
-}
-
-.lp-mastery-bar span {
-  height: 100%;
-  border-radius: 999px;
-}
-
-.lp-mastery-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  font-family: var(--p-mono);
-  font-size: 11px;
-  color: var(--p-muted);
-}
-
-.lp-mastery-legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.lp-mastery-legend i {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  display: inline-block;
-}
-
-.lp-visual-mcp {
-  display: grid;
-  grid-template-columns: auto minmax(80px, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-}
-
-.lp-mcp-node {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 9px 12px;
-  border-radius: 9px;
-  border: 1px solid var(--p-line-strong);
-  background: var(--p-surface);
-  font-size: 12px;
-  font-weight: 550;
-}
-
-.lp-mcp-wire {
-  display: grid;
-  gap: 5px;
-  text-align: center;
-}
-
-.lp-mcp-track {
-  position: relative;
-  height: 2px;
-  background: var(--p-line-strong);
-  overflow: hidden;
-  border-radius: 999px;
-}
-
-.lp-mcp-pulse {
-  position: absolute;
-  inset: 0;
-  width: 42%;
-  background: var(--p-text);
-  animation: lp-wire-pulse 2.2s ease-in-out infinite;
-}
-
-@keyframes lp-wire-pulse {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(300%); }
 }
 
 /* MCP STAGE */
@@ -804,16 +478,6 @@ async function copyMcpConfig() {
 @media (max-width: 980px) {
   .lp-mcp-grid,
   .lp-sec-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .lp-col-7,
-  .lp-col-5 {
-    grid-column: span 12;
-  }
-}
-
-@media (max-width: 760px) {
-  .lp-visual-mcp {
     grid-template-columns: minmax(0, 1fr);
   }
 }
