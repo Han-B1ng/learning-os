@@ -1,4 +1,17 @@
 import { normalizeServerUrl } from './shared/capture-parser.mjs';
+import {
+  DESKTOP_APP_VERSION,
+  buildSearchHitUrl,
+  canonicalOrigin,
+  formatUpdateBadgeText,
+  formatWorkspaceOptionLabel,
+  getPersistedWorkspaceId,
+  getSearchHitTypeMeta,
+  getWorkspaceScopeBadge,
+  isNewerRelease,
+  isValidSearchQuery,
+  resolveActiveWorkspace,
+} from './shared/desktop-helpers.mjs';
 
 const invoke = (cmd, args = {}) => {
   const fn = window.__TAURI__?.core?.invoke ?? window.__TAURI_INTERNALS__?.invoke;
@@ -13,6 +26,12 @@ const els = {
   probeBtn: document.getElementById('probe-btn'),
   healthPill: document.getElementById('health-pill'),
   healthLabel: document.getElementById('health-label'),
+  updateBadge: document.getElementById('update-badge'),
+  tabSettings: document.getElementById('tab-settings'),
+  tabSearch: document.getElementById('tab-search'),
+  settingsPanel: document.getElementById('settings-panel'),
+  searchPanel: document.getElementById('search-panel'),
+  workspaceScopeBadge: document.getElementById('workspace-scope-badge'),
   authSection: document.getElementById('auth-section'),
   authTitle: document.getElementById('auth-title'),
   unlockRow: document.getElementById('unlock-row'),
@@ -21,21 +40,33 @@ const els = {
   unlockBtn: document.getElementById('unlock-btn'),
   logoutBtn: document.getElementById('logout-btn'),
   workspaceSelect: document.getElementById('workspace-select'),
+  searchWorkspaceSelect: document.getElementById('search-workspace-select'),
   shortcutInput: document.getElementById('shortcut-input'),
   autoOpenCheckbox: document.getElementById('auto-open-checkbox'),
   feedback: document.getElementById('feedback'),
   saveBtn: document.getElementById('save-btn'),
   quickCaptureBtn: document.getElementById('quick-capture-btn'),
   openWorkbenchBtn: document.getElementById('open-workbench-btn'),
+  searchInput: document.getElementById('launcher-search-input'),
+  searchStatus: document.getElementById('launcher-search-status'),
+  searchResults: document.getElementById('launcher-search-results'),
 };
 
 let currentConfig = {
   serverUrl: 'http://localhost:8089',
   defaultWorkspaceId: null,
+  workspaceByOrigin: {},
   quickCaptureShortcut: 'CommandOrControl+Shift+Space',
   autoOpenWorkbench: false,
   lastLoginEmail: null,
 };
+
+let workspaces = [];
+let activeMode = 'settings';
+let searchHits = [];
+let selectedHitIndex = -1;
+let searchTimer = null;
+let searchSeq = 0;
 
 function setFeedback(message, tone = '') {
   els.feedback.textContent = message;
@@ -47,21 +78,218 @@ function setHealthBadge(state, label) {
   els.healthLabel.textContent = label;
 }
 
-function populateWorkspaces(workspaces, selectedId) {
+function updateScopeBadge(workspaceId) {
+  const ws = workspaces.find((item) => item.id === workspaceId) ?? workspaces[0] ?? null;
+  if (!ws) {
+    els.workspaceScopeBadge.classList.add('hidden');
+    return;
+  }
+  const badge = getWorkspaceScopeBadge(ws);
+  els.workspaceScopeBadge.textContent = badge.label;
+  els.workspaceScopeBadge.className = `scope-badge ${badge.kind}`;
+}
+
+function populateWorkspaces(list, selectedId) {
+  workspaces = Array.isArray(list) ? list : [];
+
   els.workspaceSelect.innerHTML = '';
   const autoOpt = document.createElement('option');
   autoOpt.value = '';
   autoOpt.textContent = 'Auto-select first workspace';
   els.workspaceSelect.appendChild(autoOpt);
 
-  for (const ws of workspaces) {
-    const opt = document.createElement('option');
-    opt.value = ws.id;
-    opt.textContent = ws.issuePrefix ? `${ws.name} (${ws.issuePrefix})` : ws.name;
-    els.workspaceSelect.appendChild(opt);
+  els.searchWorkspaceSelect.innerHTML = '';
+  if (workspaces.length === 0) {
+    const emptyOpt = document.createElement('option');
+    emptyOpt.value = '';
+    emptyOpt.textContent = 'No workspace';
+    els.searchWorkspaceSelect.appendChild(emptyOpt);
   }
 
-  els.workspaceSelect.value = selectedId ?? '';
+  for (const ws of workspaces) {
+    const label = formatWorkspaceOptionLabel(ws);
+
+    const opt = document.createElement('option');
+    opt.value = ws.id;
+    opt.textContent = label;
+    els.workspaceSelect.appendChild(opt);
+
+    const searchOpt = document.createElement('option');
+    searchOpt.value = ws.id;
+    searchOpt.textContent = label;
+    els.searchWorkspaceSelect.appendChild(searchOpt);
+  }
+
+  const effective = workspaces.some((w) => w.id === selectedId) ? selectedId : '';
+  els.workspaceSelect.value = effective;
+  const activeForSearch = effective || workspaces[0]?.id || '';
+  els.searchWorkspaceSelect.value = activeForSearch;
+  updateScopeBadge(activeForSearch);
+}
+
+function setMode(mode) {
+  activeMode = mode === 'search' ? 'search' : 'settings';
+  const isSearch = activeMode === 'search';
+  els.tabSettings.classList.toggle('active', !isSearch);
+  els.tabSearch.classList.toggle('active', isSearch);
+  els.settingsPanel.classList.toggle('hidden', isSearch);
+  els.searchPanel.classList.toggle('hidden', !isSearch);
+
+  if (isSearch) {
+    els.searchInput.focus();
+    els.searchInput.select();
+  }
+}
+
+function getEffectiveWorkspaceId() {
+  const chosen = els.searchWorkspaceSelect.value || els.workspaceSelect.value;
+  if (chosen) return chosen;
+  return workspaces[0]?.id ?? null;
+}
+
+async function persistWorkspaceSelection(workspaceId) {
+  const serverUrl = normalizeServerUrl(els.serverUrl.value);
+  currentConfig = await invoke('set_active_workspace', {
+    workspaceId: workspaceId || null,
+    serverUrl,
+  });
+  els.workspaceSelect.value = workspaceId || '';
+  if (workspaceId) {
+    els.searchWorkspaceSelect.value = workspaceId;
+  } else if (workspaces[0]) {
+    els.searchWorkspaceSelect.value = workspaces[0].id;
+  }
+  updateScopeBadge(getEffectiveWorkspaceId());
+}
+
+function renderSearchResults() {
+  els.searchResults.innerHTML = '';
+  if (!isValidSearchQuery(els.searchInput.value)) {
+    const empty = document.createElement('div');
+    empty.className = 'search-empty';
+    empty.textContent = 'Enter a keyword to search across nodes, tasks, reviews, and resources.';
+    els.searchResults.appendChild(empty);
+    return;
+  }
+
+  if (searchHits.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'search-empty';
+    empty.textContent = 'No matching knowledge items found.';
+    els.searchResults.appendChild(empty);
+    return;
+  }
+
+  searchHits.forEach((hit, index) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `search-hit${index === selectedHitIndex ? ' selected' : ''}`;
+
+    const top = document.createElement('div');
+    top.className = 'search-hit-top';
+
+    const meta = getSearchHitTypeMeta(hit.type);
+    const badge = document.createElement('span');
+    badge.className = `hit-type-badge ${meta.className}`;
+    badge.textContent = meta.label;
+    top.appendChild(badge);
+
+    if (hit.identifier) {
+      const idSpan = document.createElement('span');
+      idSpan.className = 'search-hit-id';
+      idSpan.textContent = hit.identifier;
+      top.appendChild(idSpan);
+    }
+
+    const labelSpan = document.createElement('span');
+    labelSpan.className = 'search-hit-label';
+    labelSpan.textContent = hit.label || hit.id;
+    top.appendChild(labelSpan);
+    btn.appendChild(top);
+
+    if (hit.nodePath) {
+      const pathEl = document.createElement('div');
+      pathEl.className = 'search-hit-path';
+      pathEl.textContent = hit.nodePath;
+      btn.appendChild(pathEl);
+    }
+
+    if (hit.snippet) {
+      const snippetEl = document.createElement('div');
+      snippetEl.className = 'search-hit-snippet';
+      snippetEl.textContent = hit.snippet;
+      btn.appendChild(snippetEl);
+    }
+
+    btn.addEventListener('click', () => openSearchHit(hit));
+    els.searchResults.appendChild(btn);
+  });
+}
+
+async function openSearchHit(hit) {
+  try {
+    const serverUrl = normalizeServerUrl(els.serverUrl.value || currentConfig.serverUrl);
+    const url = buildSearchHitUrl(serverUrl, hit);
+    await invoke('open_external_url', { url });
+    els.searchStatus.textContent = `Opened ${hit.label || hit.id} in browser.`;
+    els.searchStatus.className = 'feedback-line success';
+  } catch (err) {
+    els.searchStatus.textContent = String(err);
+    els.searchStatus.className = 'feedback-line error';
+  }
+}
+
+async function runSearchNow() {
+  const query = els.searchInput.value;
+  if (!isValidSearchQuery(query)) {
+    searchHits = [];
+    selectedHitIndex = -1;
+    els.searchStatus.textContent = 'Type 1+ characters to search the active workspace.';
+    els.searchStatus.className = 'feedback-line';
+    renderSearchResults();
+    return;
+  }
+
+  const workspaceId = getEffectiveWorkspaceId();
+  if (!workspaceId) {
+    els.searchStatus.textContent = 'Connect to a server and sign in to search.';
+    els.searchStatus.className = 'feedback-line error';
+    return;
+  }
+
+  const seq = ++searchSeq;
+  els.searchStatus.textContent = 'Searching...';
+  els.searchStatus.className = 'feedback-line';
+
+  try {
+    const serverUrl = normalizeServerUrl(els.serverUrl.value || currentConfig.serverUrl);
+    const hits = await invoke('search_knowledge', {
+      workspaceId,
+      query: query.trim(),
+      limit: 15,
+      serverUrl,
+    });
+    if (seq !== searchSeq) return;
+    searchHits = Array.isArray(hits) ? hits : [];
+    selectedHitIndex = searchHits.length > 0 ? 0 : -1;
+    els.searchStatus.textContent = `${searchHits.length} result${searchHits.length === 1 ? '' : 's'} found.`;
+    els.searchStatus.className = 'feedback-line';
+    renderSearchResults();
+  } catch (err) {
+    if (seq !== searchSeq) return;
+    searchHits = [];
+    selectedHitIndex = -1;
+    els.searchStatus.textContent = String(err);
+    els.searchStatus.className = 'feedback-line error';
+    renderSearchResults();
+  }
+}
+
+function scheduleSearch() {
+  if (searchTimer) clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    runSearchNow();
+  }, 180);
 }
 
 async function refreshServerState(serverUrl, { allowAutoOpen = false } = {}) {
@@ -80,6 +308,7 @@ async function refreshServerState(serverUrl, { allowAutoOpen = false } = {}) {
     if (!health.online) {
       setHealthBadge('offline', `Offline (${health.status})`);
       els.authSection.classList.add('hidden');
+      populateWorkspaces([], null);
       setFeedback(health.error ?? 'Could not reach server health endpoint.', 'error');
       return false;
     }
@@ -90,9 +319,10 @@ async function refreshServerState(serverUrl, { allowAutoOpen = false } = {}) {
     const session = await invoke('get_auth_session', { serverUrl: normalized });
     if (session.authRequired && !session.authenticated) {
       els.authSection.classList.remove('hidden', 'unlocked');
-      els.authTitle.textContent = 'Account sign-in required for Quick Capture';
+      els.authTitle.textContent = 'Account sign-in required for Quick Capture & Search';
       els.unlockRow.classList.remove('hidden');
       els.logoutBtn?.classList.add('hidden');
+      populateWorkspaces([], null);
       setFeedback('Server is online. Sign in with your account for Quick Capture or open Workbench directly.');
     } else {
       if (session.authenticated && session.user) {
@@ -108,9 +338,11 @@ async function refreshServerState(serverUrl, { allowAutoOpen = false } = {}) {
         els.authSection.classList.add('hidden');
       }
 
-      const workspaces = await invoke('list_workspaces', { serverUrl: normalized });
-      populateWorkspaces(workspaces, currentConfig.defaultWorkspaceId);
-      setFeedback(`Connected to ${normalized} (${workspaces.length} workspace${workspaces.length === 1 ? '' : 's'}).`, 'success');
+      const list = await invoke('list_workspaces', { serverUrl: normalized });
+      const savedId = getPersistedWorkspaceId(currentConfig, normalized);
+      const resolved = resolveActiveWorkspace(list, currentConfig, normalized);
+      populateWorkspaces(list, savedId ?? resolved?.id ?? '');
+      setFeedback(`Connected to ${normalized} (${list.length} workspace${list.length === 1 ? '' : 's'}).`, 'success');
     }
 
     if (allowAutoOpen && currentConfig.autoOpenWorkbench) {
@@ -125,9 +357,20 @@ async function refreshServerState(serverUrl, { allowAutoOpen = false } = {}) {
 }
 
 async function saveConfig() {
+  const normalizedUrl = normalizeServerUrl(els.serverUrl.value);
+  const origin = canonicalOrigin(normalizedUrl);
+  const nextWorkspaceByOrigin = { ...(currentConfig.workspaceByOrigin ?? {}) };
+  const selectedWs = els.workspaceSelect.value || null;
+  if (selectedWs) {
+    nextWorkspaceByOrigin[origin] = selectedWs;
+  } else {
+    delete nextWorkspaceByOrigin[origin];
+  }
+
   const nextConfig = {
-    serverUrl: normalizeServerUrl(els.serverUrl.value),
-    defaultWorkspaceId: els.workspaceSelect.value || null,
+    serverUrl: normalizedUrl,
+    defaultWorkspaceId: selectedWs,
+    workspaceByOrigin: nextWorkspaceByOrigin,
     quickCaptureShortcut: els.shortcutInput.value.trim(),
     autoOpenWorkbench: els.autoOpenCheckbox.checked,
     lastLoginEmail: els.emailInput?.value.trim() || currentConfig.lastLoginEmail || null,
@@ -138,6 +381,32 @@ async function saveConfig() {
   return currentConfig;
 }
 
+async function checkReleaseUpdateNonIntrusive() {
+  try {
+    const info = await invoke('check_latest_release');
+    if (!info || !isNewerRelease(DESKTOP_APP_VERSION, info.latestVersion)) {
+      return;
+    }
+    const text = formatUpdateBadgeText(info.latestVersion);
+    if (!text) return;
+    els.updateBadge.textContent = text;
+    els.updateBadge.dataset.releaseUrl = info.releaseUrl;
+    els.updateBadge.classList.remove('hidden');
+  } catch {
+    // Silently ignore network / rate-limit / offline errors.
+  }
+}
+
+els.updateBadge.addEventListener('click', () => {
+  const url = els.updateBadge.dataset.releaseUrl;
+  if (url) {
+    invoke('open_external_url', { url }).catch(() => {});
+  }
+});
+
+els.tabSettings.addEventListener('click', () => setMode('settings'));
+els.tabSearch.addEventListener('click', () => setMode('search'));
+
 document.querySelectorAll('[data-preset]').forEach((btn) => {
   btn.addEventListener('click', () => {
     els.serverUrl.value = btn.dataset.preset;
@@ -147,6 +416,56 @@ document.querySelectorAll('[data-preset]').forEach((btn) => {
 
 els.probeBtn.addEventListener('click', () => {
   refreshServerState(els.serverUrl.value);
+});
+
+els.workspaceSelect.addEventListener('change', async () => {
+  try {
+    await persistWorkspaceSelection(els.workspaceSelect.value || null);
+    setFeedback('Active workspace updated for this server.', 'success');
+  } catch (err) {
+    setFeedback(String(err), 'error');
+  }
+});
+
+els.searchWorkspaceSelect.addEventListener('change', async () => {
+  try {
+    await persistWorkspaceSelection(els.searchWorkspaceSelect.value || null);
+    if (isValidSearchQuery(els.searchInput.value)) {
+      runSearchNow();
+    }
+  } catch (err) {
+    els.searchStatus.textContent = String(err);
+    els.searchStatus.className = 'feedback-line error';
+  }
+});
+
+els.searchInput.addEventListener('input', scheduleSearch);
+
+els.searchInput.addEventListener('keydown', (event) => {
+  if (event.key === 'ArrowDown' && searchHits.length > 0) {
+    event.preventDefault();
+    selectedHitIndex = (selectedHitIndex + 1) % searchHits.length;
+    renderSearchResults();
+  } else if (event.key === 'ArrowUp' && searchHits.length > 0) {
+    event.preventDefault();
+    selectedHitIndex = (selectedHitIndex - 1 + searchHits.length) % searchHits.length;
+    renderSearchResults();
+  } else if (event.key === 'Enter' && !event.isComposing) {
+    if (selectedHitIndex >= 0 && searchHits[selectedHitIndex]) {
+      event.preventDefault();
+      openSearchHit(searchHits[selectedHitIndex]);
+    }
+  } else if (event.key === 'Escape') {
+    event.preventDefault();
+    setMode('settings');
+  }
+});
+
+window.addEventListener('keydown', (event) => {
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault();
+    setMode(activeMode === 'search' ? 'settings' : 'search');
+  }
 });
 
 els.unlockBtn.addEventListener('click', async () => {
@@ -163,7 +482,7 @@ els.unlockBtn.addEventListener('click', async () => {
     currentConfig.lastLoginEmail = email;
     await saveConfig().catch(() => {});
     els.passcodeInput.value = '';
-    setFeedback('Signed in for desktop Quick Capture.', 'success');
+    setFeedback('Signed in for desktop Quick Capture & Search.', 'success');
     await refreshServerState(els.serverUrl.value);
   } catch (err) {
     setFeedback(String(err), 'error');
@@ -226,6 +545,7 @@ async function bootstrap() {
       els.emailInput.value = currentConfig.lastLoginEmail;
     }
     await refreshServerState(currentConfig.serverUrl, { allowAutoOpen: true });
+    checkReleaseUpdateNonIntrusive();
   } catch (err) {
     setHealthBadge('offline', 'Init Error');
     setFeedback(String(err), 'error');

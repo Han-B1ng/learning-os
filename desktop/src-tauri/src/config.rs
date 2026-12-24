@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 use url::Url;
@@ -11,6 +12,8 @@ pub const DEFAULT_QUICK_CAPTURE_SHORTCUT: &str = "CommandOrControl+Shift+Space";
 pub struct DesktopConfig {
     pub server_url: String,
     pub default_workspace_id: Option<String>,
+    #[serde(default)]
+    pub workspace_by_origin: BTreeMap<String, String>,
     pub quick_capture_shortcut: String,
     pub auto_open_workbench: bool,
     #[serde(default)]
@@ -22,10 +25,52 @@ impl Default for DesktopConfig {
         Self {
             server_url: DEFAULT_SERVER_URL.to_string(),
             default_workspace_id: None,
+            workspace_by_origin: BTreeMap::new(),
             quick_capture_shortcut: DEFAULT_QUICK_CAPTURE_SHORTCUT.to_string(),
             auto_open_workbench: false,
             last_login_email: None,
         }
+    }
+}
+
+impl DesktopConfig {
+    /// Returns the persisted workspace ID for `server_url`'s canonical origin.
+    /// Falls back to `default_workspace_id` only when `server_url` matches the configured server's origin.
+    pub fn workspace_id_for_origin(&self, server_url: &str) -> Option<String> {
+        let origin = canonical_origin(server_url).ok()?;
+        if let Some(ws_id) = self.workspace_by_origin.get(&origin) {
+            return Some(ws_id.clone());
+        }
+        if canonical_origin(&self.server_url).ok().as_deref() == Some(origin.as_str()) {
+            return self.default_workspace_id.clone();
+        }
+        None
+    }
+
+    /// Persists or clears the active workspace ID for `server_url`'s canonical origin.
+    pub fn set_workspace_for_origin(
+        &mut self,
+        server_url: &str,
+        workspace_id: Option<String>,
+    ) -> Result<(), String> {
+        let origin = canonical_origin(server_url)?;
+        let cleaned = workspace_id
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty());
+
+        match cleaned.as_ref() {
+            Some(id) => {
+                self.workspace_by_origin.insert(origin.clone(), id.clone());
+            }
+            None => {
+                self.workspace_by_origin.remove(&origin);
+            }
+        }
+
+        if canonical_origin(&self.server_url).ok().as_deref() == Some(origin.as_str()) {
+            self.default_workspace_id = cleaned;
+        }
+        Ok(())
     }
 }
 
@@ -103,6 +148,27 @@ pub fn sanitize_config(mut config: DesktopConfig) -> Result<DesktopConfig, Strin
         .default_workspace_id
         .map(|v| v.trim().to_string())
         .filter(|v| !v.is_empty());
+
+    let mut clean_map = BTreeMap::new();
+    for (raw_origin, raw_ws_id) in config.workspace_by_origin {
+        let trimmed_ws = raw_ws_id.trim();
+        if trimmed_ws.is_empty() {
+            continue;
+        }
+        if let Ok(origin) = canonical_origin(&raw_origin) {
+            clean_map.insert(origin, trimmed_ws.to_string());
+        }
+    }
+    config.workspace_by_origin = clean_map;
+
+    if let Ok(current_origin) = canonical_origin(&config.server_url) {
+        if let Some(ref ws_id) = config.default_workspace_id {
+            config
+                .workspace_by_origin
+                .insert(current_origin, ws_id.clone());
+        }
+    }
+
     config.last_login_email = config
         .last_login_email
         .map(|v| v.trim().to_string())
@@ -200,6 +266,7 @@ mod tests {
         let config = sanitize_config(DesktopConfig {
             server_url: "http://127.0.0.1:8080/".to_string(),
             default_workspace_id: Some("  ws-123  ".to_string()),
+            workspace_by_origin: BTreeMap::new(),
             quick_capture_shortcut: "CommandOrControl+Shift+Space".to_string(),
             auto_open_workbench: true,
             last_login_email: Some("  user@example.com ".to_string()),
@@ -212,5 +279,44 @@ mod tests {
 
         assert_eq!(loaded, config);
         assert_eq!(loaded.default_workspace_id.as_deref(), Some("ws-123"));
+        assert_eq!(
+            loaded.workspace_id_for_origin("http://127.0.0.1:8080").as_deref(),
+            Some("ws-123")
+        );
+    }
+
+    #[test]
+    fn persists_active_workspace_separately_per_server_origin() {
+        let mut config = DesktopConfig::default();
+        config
+            .set_workspace_for_origin("http://localhost:8089/workbench", Some("ws-local".to_string()))
+            .unwrap();
+        config
+            .set_workspace_for_origin("https://learning.example.com:443/", Some("ws-team".to_string()))
+            .unwrap();
+
+        assert_eq!(
+            config.workspace_id_for_origin("http://localhost:8089").as_deref(),
+            Some("ws-local")
+        );
+        assert_eq!(
+            config
+                .workspace_id_for_origin("https://learning.example.com")
+                .as_deref(),
+            Some("ws-team")
+        );
+        assert_eq!(config.workspace_id_for_origin("http://localhost:8080"), None);
+
+        // Clearing one origin does not affect another origin.
+        config
+            .set_workspace_for_origin("http://localhost:8089", None)
+            .unwrap();
+        assert_eq!(config.workspace_id_for_origin("http://localhost:8089"), None);
+        assert_eq!(
+            config
+                .workspace_id_for_origin("https://learning.example.com")
+                .as_deref(),
+            Some("ws-team")
+        );
     }
 }

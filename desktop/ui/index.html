@@ -15,16 +15,30 @@
             <div class="brand-mark">LO</div>
             <div>
               <h1 class="brand-title">Learning OS Desktop</h1>
-              <p class="brand-subtitle">Native launcher, tray companion &amp; Spotlight Quick Capture</p>
+              <p class="brand-subtitle">v3.7.0 · Native launcher, workspace switcher &amp; ⌘K Search</p>
             </div>
           </div>
-          <div id="health-pill" class="status-pill">
-            <span class="dot"></span>
-            <span id="health-label">Checking...</span>
+          <div class="header-right">
+            <button id="update-badge" class="update-badge hidden" type="button"></button>
+            <div id="health-pill" class="status-pill">
+              <span class="dot"></span>
+              <span id="health-label">Checking...</span>
+            </div>
           </div>
         </header>
 
-        <div class="launcher-body">
+        <nav class="launcher-tabs" aria-label="Launcher modes">
+          <div class="mode-switch">
+            <button id="tab-settings" class="mode-tab active" type="button">Settings</button>
+            <button id="tab-search" class="mode-tab" type="button">
+              <span>Search</span>
+              <span class="kbd">⌘K</span>
+            </button>
+          </div>
+          <span id="workspace-scope-badge" class="scope-badge personal hidden">Personal</span>
+        </nav>
+
+        <div id="settings-panel" class="launcher-body">
           <div class="field-group">
             <label class="field-label" for="server-url">
               <span>Server Instance URL</span>
@@ -78,7 +92,7 @@
           <div class="grid-two">
             <div class="field-group">
               <label class="field-label" for="workspace-select">
-                <span>Default Quick Capture Workspace</span>
+                <span>Active Workspace (Per Origin)</span>
               </label>
               <select id="workspace-select" class="select-input">
                 <option value="">Auto-select first workspace</option>
@@ -109,11 +123,41 @@
           <div class="actions-row">
             <div class="field-row">
               <button id="save-btn" class="btn" type="button">Save Settings</button>
-              <button id="quick-capture-btn" class="btn" type="button">Test Quick Capture</button>
+              <button id="quick-capture-btn" class="btn" type="button">Quick Capture</button>
             </div>
             <button id="open-workbench-btn" class="btn btn-primary" type="button">
               Open Workbench →
             </button>
+          </div>
+        </div>
+
+        <div id="search-panel" class="launcher-body hidden">
+          <div class="field-group">
+            <label class="field-label" for="launcher-search-input">
+              <span>Knowledge Search</span>
+              <span class="kbd">Enter to open in browser</span>
+            </label>
+            <div class="field-row">
+              <input
+                id="launcher-search-input"
+                class="text-input"
+                type="text"
+                placeholder="Search nodes, tasks, reviews, resources (CJK / symbols supported)..."
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <select id="search-workspace-select" class="select-input" style="max-width: 240px;">
+                <option value="">No workspace</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="launcher-search-status" class="feedback-line" role="status" aria-live="polite">
+            Type 1+ characters to search the active workspace.
+          </div>
+
+          <div id="launcher-search-results" class="launcher-search-results">
+            <div class="search-empty">Enter a keyword to search across nodes, tasks, reviews, and resources.</div>
           </div>
         </div>
       </section>

@@ -1,6 +1,7 @@
 use crate::config::normalize_server_url;
+use std::process::Command;
 use tauri::{
-    AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWindow,
+    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder, WindowEvent,
 };
 use url::Url;
@@ -94,7 +95,7 @@ pub fn create_quick_capture_window(app: &AppHandle) -> Result<WebviewWindow, Str
         WebviewUrl::App("quick-capture.html".into()),
     )
     .title("Learning OS Quick Capture")
-    .inner_size(620.0, 240.0)
+    .inner_size(640.0, 260.0)
     .resizable(false)
     .decorations(false)
     .always_on_top(true)
@@ -160,6 +161,49 @@ pub fn hide_quick_capture(app: &AppHandle) -> Result<(), String> {
             .map_err(|err| format!("Failed to hide quick-capture window: {}", err))?;
     }
     Ok(())
+}
+
+pub fn resize_quick_capture(app: &AppHandle, height: f64) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window(QUICK_CAPTURE_WINDOW_LABEL) {
+        let clamped = height.clamp(240.0, 560.0);
+        window
+            .set_size(LogicalSize::new(640.0, clamped))
+            .map_err(|err| format!("Failed to resize quick-capture window: {}", err))?;
+    }
+    Ok(())
+}
+
+/// Opens a validated `http://` or `https://` URL in the user's default system browser.
+pub fn open_external_url(raw_url: &str) -> Result<(), String> {
+    let trimmed = raw_url.trim();
+    if trimmed.is_empty() {
+        return Err("URL must not be empty".to_string());
+    }
+    let parsed = Url::parse(trimmed).map_err(|err| format!("Invalid URL '{}': {}", trimmed, err))?;
+    match parsed.scheme() {
+        "http" | "https" => {}
+        scheme => {
+            return Err(format!(
+                "Unsupported URL scheme '{}': only http:// and https:// are allowed",
+                scheme
+            ));
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    let status = Command::new("open").arg(parsed.as_str()).spawn();
+
+    #[cfg(target_os = "windows")]
+    let status = Command::new("cmd")
+        .args(["/C", "start", "", parsed.as_str()])
+        .spawn();
+
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let status = Command::new("xdg-open").arg(parsed.as_str()).spawn();
+
+    status
+        .map(|_| ())
+        .map_err(|err| format!("Failed to open browser URL: {}", err))
 }
 
 pub fn show_main_window(app: &AppHandle) -> Result<WebviewWindow, String> {

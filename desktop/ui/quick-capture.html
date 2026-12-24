@@ -8,8 +8,27 @@
   </head>
   <body class="qc-body">
     <section class="qc-card">
+      <div class="qc-toolbar">
+        <div class="mode-switch" role="tablist" aria-label="Quick Capture mode">
+          <button id="qc-mode-capture" class="mode-tab active" type="button" role="tab" aria-selected="true">
+            Capture
+          </button>
+          <button id="qc-mode-search" class="mode-tab" type="button" role="tab" aria-selected="false">
+            <span>Search</span>
+            <span class="kbd">⌘K</span>
+          </button>
+        </div>
+
+        <div class="qc-workspace-wrap">
+          <span id="qc-scope-badge" class="scope-badge personal hidden">Personal</span>
+          <select id="qc-workspace-select" class="qc-workspace-select" aria-label="Active workspace">
+            <option value="">Loading workspaces...</option>
+          </select>
+        </div>
+      </div>
+
       <div class="qc-input-wrap">
-        <span class="qc-badge">Inbox</span>
+        <span id="qc-mode-badge" class="qc-badge">Inbox</span>
         <input
           id="capture-input"
           class="qc-input"
@@ -23,6 +42,8 @@
       <div id="preview-bar" class="qc-meta">
         <span class="pill">Syntax: <code>#section</code> <code>!p0</code>..<code>!p3</code></span>
       </div>
+
+      <div id="qc-search-results" class="search-results hidden" role="listbox" aria-label="Search results"></div>
 
       <div id="qc-unlock-bar" class="qc-unlock-bar hidden">
         <input
@@ -45,7 +66,8 @@
       <footer class="qc-footer">
         <span id="qc-status">Ready · sends directly to Inbox</span>
         <div class="qc-hints">
-          <span><span class="kbd">Enter</span> Capture</span>
+          <span><span class="kbd">⌘K</span> Search</span>
+          <span id="qc-enter-hint"><span class="kbd">Enter</span> Capture</span>
           <span><span class="kbd">Esc</span> Hide</span>
         </div>
       </footer>

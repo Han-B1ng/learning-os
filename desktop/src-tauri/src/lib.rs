@@ -4,7 +4,10 @@ pub mod parser;
 pub mod tray;
 pub mod windows;
 
-use client::{HealthStatus, InboxCaptureResult, LearningOsClient, SessionState, WorkspaceSummary};
+use client::{
+    HealthStatus, InboxCaptureResult, KnowledgeSearchHit, LearningOsClient, ReleaseUpdateInfo,
+    SessionState, WorkspaceSummary,
+};
 use config::{load_config_from_path, sanitize_config, save_config_to_path, DesktopConfig};
 use parser::{
     build_inbox_description, match_knowledge_node, parse_quick_capture, KnowledgeNodeSummary,
@@ -147,6 +150,61 @@ async fn list_knowledge_nodes(
 }
 
 #[tauri::command]
+fn set_active_workspace(
+    state: State<'_, AppState>,
+    workspace_id: Option<String>,
+    server_url: Option<String>,
+) -> Result<DesktopConfig, String> {
+    let mut guard = state
+        .config
+        .lock()
+        .map_err(|_| "Desktop configuration lock poisoned".to_string())?;
+    let target = match server_url {
+        Some(url) if !url.trim().is_empty() => url,
+        _ => guard.server_url.clone(),
+    };
+    guard.set_workspace_for_origin(&target, workspace_id)?;
+    let updated = guard.clone();
+    drop(guard);
+
+    save_config_to_path(&state.config_path, &updated)?;
+    Ok(updated)
+}
+
+#[tauri::command]
+async fn search_knowledge(
+    state: State<'_, AppState>,
+    workspace_id: String,
+    query: String,
+    limit: Option<u8>,
+    server_url: Option<String>,
+) -> Result<Vec<KnowledgeSearchHit>, String> {
+    let target = match server_url {
+        Some(url) if !url.trim().is_empty() => url,
+        _ => current_config(&state)?.server_url,
+    };
+    state
+        .client
+        .search_knowledge(&target, &workspace_id, &query, limit)
+        .await
+}
+
+#[tauri::command]
+async fn check_latest_release(state: State<'_, AppState>) -> Result<Option<ReleaseUpdateInfo>, String> {
+    Ok(state.client.check_latest_release().await)
+}
+
+#[tauri::command]
+fn open_external_url(url: String) -> Result<(), String> {
+    windows::open_external_url(&url)
+}
+
+#[tauri::command]
+fn resize_quick_capture_window(app: AppHandle, height: f64) -> Result<(), String> {
+    windows::resize_quick_capture(&app, height)
+}
+
+#[tauri::command]
 fn preview_quick_capture(input: String) -> ParsedCapture {
     parse_quick_capture(&input)
 }
@@ -167,7 +225,7 @@ async fn quick_capture_to_inbox(
     let resolved_workspace_id = match workspace_id
         .map(|v| v.trim().to_string())
         .filter(|v| !v.is_empty())
-        .or(cfg.default_workspace_id.clone())
+        .or_else(|| cfg.workspace_id_for_origin(&cfg.server_url))
     {
         Some(id) => id,
         None => {
@@ -296,18 +354,23 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_desktop_config,
             save_desktop_config,
+            set_active_workspace,
             probe_server_health,
             get_auth_session,
             login_server,
             logout_server,
             list_workspaces,
             list_knowledge_nodes,
+            search_knowledge,
+            check_latest_release,
             preview_quick_capture,
             quick_capture_to_inbox,
             open_workbench,
             open_launcher_settings,
+            open_external_url,
             show_quick_capture_window,
-            hide_quick_capture_window
+            hide_quick_capture_window,
+            resize_quick_capture_window
         ])
         .run(tauri::generate_context!())
         .expect("error while running Learning OS desktop application");
