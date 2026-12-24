@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
+import { usePortalLocale } from '../composables/usePortalLocale'
 
 const props = withDefaults(
   defineProps<{
@@ -11,6 +12,8 @@ const props = withDefaults(
   },
 )
 
+const { isEn } = usePortalLocale()
+
 const workbenchTo = computed(() => (props.isUnlocked ? '/' : '/register'))
 const feynmanTo = computed(() => (props.isUnlocked ? '/docs/auth' : '/register'))
 const planningTo = computed(() => (props.isUnlocked ? '/planning' : '/register'))
@@ -18,21 +21,55 @@ const teamSpaceTo = computed(() => (props.isUnlocked ? '/settings' : '/register'
 
 const desktopReleaseUrl = 'https://github.com/Han-B1ng/learning-os/releases/latest'
 
-const checklistItems = [
-  { label: 'Raft §5.4 领导人完备性', checked: true },
-  { label: 'LSM-Tree Compaction', checked: true },
-  { label: 'WAL 崩溃恢复', checked: true },
-  { label: 'B+Tree Latch Crabbing', checked: false },
-  { label: '自动排期 +14d', checked: false },
-] as const
+const checklistItems = computed(() =>
+  isEn.value
+    ? [
+        { label: 'Raft §5.4 Leader Completeness', checked: true },
+        { label: 'LSM-Tree Compaction', checked: true },
+        { label: 'WAL Crash Recovery', checked: true },
+        { label: 'B+Tree Latch Crabbing', checked: false },
+        { label: 'Auto-schedule +14d', checked: false },
+      ]
+    : [
+        { label: 'Raft §5.4 领导人完备性', checked: true },
+        { label: 'LSM-Tree Compaction', checked: true },
+        { label: 'WAL 崩溃恢复', checked: true },
+        { label: 'B+Tree Latch Crabbing', checked: false },
+        { label: '自动排期 +14d', checked: false },
+      ],
+)
+
+interface PendingPointer {
+  clientX: number
+  clientY: number
+}
+
+const pendingPointers = new WeakMap<HTMLElement, PendingPointer>()
 
 function onCardPointerMove(event: PointerEvent) {
   if (event.pointerType === 'touch') return
   const card = event.currentTarget as HTMLElement | null
   if (!card) return
-  const rect = card.getBoundingClientRect()
-  card.style.setProperty('--mx', `${event.clientX - rect.left}px`)
-  card.style.setProperty('--my', `${event.clientY - rect.top}px`)
+
+  const existing = pendingPointers.get(card)
+  if (existing) {
+    existing.clientX = event.clientX
+    existing.clientY = event.clientY
+    return
+  }
+
+  const state: PendingPointer = {
+    clientX: event.clientX,
+    clientY: event.clientY,
+  }
+  pendingPointers.set(card, state)
+
+  requestAnimationFrame(() => {
+    pendingPointers.delete(card)
+    const rect = card.getBoundingClientRect()
+    card.style.setProperty('--mx', `${state.clientX - rect.left}px`)
+    card.style.setProperty('--my', `${state.clientY - rect.top}px`)
+  })
 }
 </script>
 
@@ -40,10 +77,16 @@ function onCardPointerMove(event: PointerEvent) {
   <div class="b3d-root" data-testid="portal-feature-bento-3d">
     <!-- Clean Editorial Header -->
     <header class="b3d-header">
-      <h2 class="b3d-title">The new Learning OS</h2>
+      <h2 class="b3d-title">{{ isEn ? 'The new Learning OS' : '新一代学习操作系统' }}</h2>
       <p class="b3d-lead">
-        从灵光捕获到知识图谱沉淀，原生 AI 协同闭环。
-        <RouterLink to="/docs" class="b3d-lead-link">V3.7 更新概览 →</RouterLink>
+        {{
+          isEn
+            ? 'From living knowledge graphs to structured AI memory, built for compounding mastery.'
+            : '从知识拓扑到 AI 记忆闭环，每一处交互皆为长期沉淀而设。'
+        }}
+        <RouterLink to="/docs" class="b3d-lead-link">
+          {{ isEn ? 'Explore V3.7 →' : 'V3.7 更新概览 →' }}
+        </RouterLink>
       </p>
     </header>
 
@@ -51,7 +94,7 @@ function onCardPointerMove(event: PointerEvent) {
     <div class="b3d-grid">
       <!-- ROW 1: 2fr / 1fr / 1fr -->
       <div class="b3d-row b3d-row-top">
-        <!-- 1. Knowledge Workbench (2fr) -->
+        <!-- 1. Knowledge Graph (2fr) -->
         <article
           class="b3d-card b3d-card-wide"
           data-card="workbench"
@@ -63,26 +106,28 @@ function onCardPointerMove(event: PointerEvent) {
                 <div class="wb-pane-left">
                   <div class="wb-topbar">
                     <span class="wb-dot-logo" />
-                    <span class="wb-title">Workbench</span>
+                    <span class="wb-title">Knowledge Graph</span>
                     <span class="wb-tools">⌘K · +</span>
                   </div>
                   <ul class="wb-tree">
                     <li class="wb-item wb-item-dim">
                       <span class="wb-node-dot wb-dot-blue" />
-                      <span>分布式系统</span>
+                      <span>{{ isEn ? 'Distributed Systems' : '分布式系统' }}</span>
                       <span class="wb-tag">12</span>
                     </li>
                     <li class="wb-item wb-item-dim">
                       <span class="wb-node-dot wb-dot-muted" />
-                      <span>存储引擎 LSM</span>
+                      <span>{{ isEn ? 'LSM Storage Engine' : '存储引擎 LSM' }}</span>
                     </li>
                     <li class="wb-item wb-item-dim">
                       <span class="wb-node-dot wb-dot-muted" />
-                      <span>网络协议 TCP</span>
+                      <span>{{ isEn ? 'TCP Networking' : '网络协议 TCP' }}</span>
                     </li>
                     <li class="wb-item wb-item-focus b3d-float">
                       <span class="wb-focus-badge">§</span>
-                      <span class="wb-focus-text">Raft 共识协议 · Fix Figure 8</span>
+                      <span class="wb-focus-text">
+                        {{ isEn ? 'Raft Consensus · Fix Figure 8' : 'Raft 共识协议 · Fix Figure 8' }}
+                      </span>
                       <span class="wb-focus-status">
                         <i class="wb-live-dot" />
                         +14d
@@ -90,14 +135,20 @@ function onCardPointerMove(event: PointerEvent) {
                     </li>
                     <li class="wb-item wb-item-dim">
                       <span class="wb-node-dot wb-dot-warn" />
-                      <span>WAL 崩溃恢复</span>
+                      <span>{{ isEn ? 'WAL Crash Recovery' : 'WAL 崩溃恢复' }}</span>
                     </li>
                   </ul>
                 </div>
 
                 <div class="wb-pane-right b3d-dof-bg">
                   <div class="wb-feed-meta">Synced 2m ago · SSE live</div>
-                  <div class="wb-feed-line wb-feed-strong">已更新 Raft §5.4 领导人完备性反证法推导</div>
+                  <div class="wb-feed-line wb-feed-strong">
+                    {{
+                      isEn
+                        ? 'Updated Raft §5.4 leader completeness proof'
+                        : '已更新 Raft §5.4 领导人完备性反证法推导'
+                    }}
+                  </div>
                   <div class="wb-feed-line">Linked 3 sub-nodes · Mastery: Solid</div>
                   <div class="wb-feed-code">los_mcp_update_node("raft-fig8", "solid")</div>
                   <div class="wb-feed-line">Graph edges recomputed in 4ms</div>
@@ -108,31 +159,35 @@ function onCardPointerMove(event: PointerEvent) {
           </div>
 
           <footer class="b3d-footer">
-            <h3 class="b3d-card-title">Knowledge Workbench</h3>
-            <p class="b3d-card-sub">知识树与工程图谱工作台</p>
+            <h3 class="b3d-card-title">Knowledge Graph</h3>
+            <p class="b3d-card-sub">
+              {{ isEn ? 'Infinite hierarchy & local topology' : '无限层级知识树与局部拓扑' }}
+            </p>
             <div class="b3d-actions">
-              <RouterLink :to="workbenchTo" class="b3d-pill-btn">进入工作台</RouterLink>
-              <a href="#stage" class="b3d-link-muted">了解更多</a>
+              <RouterLink :to="workbenchTo" class="b3d-pill-btn">
+                {{ isEn ? 'Open Graph' : '探索图谱' }}
+              </RouterLink>
+              <a href="#stage" class="b3d-link-muted">{{ isEn ? 'Learn more' : '了解更多' }}</a>
             </div>
           </footer>
         </article>
 
-        <!-- 2. MCP & Official Skill (1fr) -->
+        <!-- 2. Official Skill & Agent Memory (1fr) -->
         <article class="b3d-card" data-card="mcp" @pointermove="onCardPointerMove">
           <div class="b3d-stage" aria-hidden="true">
             <div class="b3d-scene b3d-scene-mcp">
               <div class="mcp-bg-panel b3d-dof-bg">
                 <div class="mcp-bg-row">
-                  <span class="mcp-bg-chip">▷ MCP</span>
+                  <span class="mcp-bg-chip">▷ SKILL.md</span>
                   <span class="mcp-bg-muted">workspace/main</span>
                 </div>
                 <div class="mcp-bg-row">
-                  <span class="mcp-bg-muted">Transport</span>
-                  <span>Streamable HTTP</span>
+                  <span class="mcp-bg-muted">Policy</span>
+                  <span>Read → Link → Write</span>
                 </div>
                 <div class="mcp-bg-row">
                   <span class="mcp-bg-muted">Scope</span>
-                  <span>Read / Write</span>
+                  <span>Scoped Memory</span>
                 </div>
                 <div class="mcp-bg-row">
                   <span class="mcp-bg-muted">Token</span>
@@ -149,7 +204,7 @@ function onCardPointerMove(event: PointerEvent) {
                 </div>
                 <div class="mcp-pop-item">
                   <span class="mcp-bullet" />
-                  <span>Codex (GPT-6.2)</span>
+                  <span>Codex</span>
                 </div>
                 <div class="mcp-pop-divider" />
                 <div class="mcp-pop-group">Local</div>
@@ -159,7 +214,7 @@ function onCardPointerMove(event: PointerEvent) {
                 </div>
                 <div class="mcp-pop-foot">
                   <i class="mcp-foot-dot" />
-                  <span>los_mcp_* · 31 Tools</span>
+                  <span>learning-os · Skill</span>
                 </div>
               </div>
             </div>
@@ -167,11 +222,21 @@ function onCardPointerMove(event: PointerEvent) {
           </div>
 
           <footer class="b3d-footer">
-            <h3 class="b3d-card-title">MCP &amp; Official Skill</h3>
-            <p class="b3d-card-sub">AI Agent 原生接入</p>
+            <h3 class="b3d-card-title">Official Skill &amp; Agent Memory</h3>
+            <p class="b3d-card-sub">
+              {{
+                isEn
+                  ? 'Structured read/write rules for Claude, Cursor & Codex'
+                  : '让 Claude、Cursor、Codex 按规则读写知识库'
+              }}
+            </p>
             <div class="b3d-actions">
-              <RouterLink to="/docs/mcp" class="b3d-pill-btn">一键配置</RouterLink>
-              <RouterLink to="/docs/mcp" class="b3d-link-muted">了解更多</RouterLink>
+              <RouterLink to="/docs/mcp" class="b3d-pill-btn">
+                {{ isEn ? 'View Skill' : '查看 Skill' }}
+              </RouterLink>
+              <RouterLink to="/docs/mcp" class="b3d-link-muted">
+                {{ isEn ? 'Learn more' : '了解更多' }}
+              </RouterLink>
             </div>
           </footer>
         </article>
@@ -216,10 +281,16 @@ function onCardPointerMove(event: PointerEvent) {
 
           <footer class="b3d-footer">
             <h3 class="b3d-card-title">Feynman Review</h3>
-            <p class="b3d-card-sub">费曼复述与遗忘曲线</p>
+            <p class="b3d-card-sub">
+              {{ isEn ? 'Feynman recall & spaced repetition' : '费曼复述与艾宾浩斯遗忘曲线' }}
+            </p>
             <div class="b3d-actions">
-              <RouterLink :to="feynmanTo" class="b3d-pill-btn">查看排期</RouterLink>
-              <RouterLink to="/docs" class="b3d-link-muted">了解更多</RouterLink>
+              <RouterLink :to="feynmanTo" class="b3d-pill-btn">
+                {{ isEn ? 'View Schedule' : '查看排期' }}
+              </RouterLink>
+              <RouterLink to="/docs" class="b3d-link-muted">
+                {{ isEn ? 'Learn more' : '了解更多' }}
+              </RouterLink>
             </div>
           </footer>
         </article>
@@ -256,7 +327,11 @@ function onCardPointerMove(event: PointerEvent) {
 
               <div class="cap-quote-card b3d-float">
                 <p class="cap-quote-text">
-                  “Leader 绝不直接提交前任任期日志，须借由当前任期日志间接触发提交。”
+                  {{
+                    isEn
+                      ? '“A leader never commits prior-term entries directly—only via current-term replication.”'
+                      : '“Leader 绝不直接提交前任任期日志，须借由当前任期日志间接触发提交。”'
+                  }}
                 </p>
                 <div class="cap-quote-foot">
                   <span class="cap-kbd-pill">Desktop ⌘⇧Space / Web ⌘K</span>
@@ -268,7 +343,9 @@ function onCardPointerMove(event: PointerEvent) {
 
           <footer class="b3d-footer">
             <h3 class="b3d-card-title">Quick Capture &amp; ⌘K</h3>
-            <p class="b3d-card-sub">全局捕获与全文检索</p>
+            <p class="b3d-card-sub">
+              {{ isEn ? 'Global ⌘⇧Space capture & instant ⌘K search' : '⌘⇧Space 全局秒记与 ⌘K 全文检索' }}
+            </p>
             <div class="b3d-actions">
               <a
                 :href="desktopReleaseUrl"
@@ -276,9 +353,11 @@ function onCardPointerMove(event: PointerEvent) {
                 rel="noopener noreferrer"
                 class="b3d-pill-btn"
               >
-                下载桌面端
+                {{ isEn ? 'Download App' : '下载桌面端' }}
               </a>
-              <RouterLink to="/docs/self-hosting" class="b3d-link-muted">了解更多</RouterLink>
+              <RouterLink to="/docs/self-hosting" class="b3d-link-muted">
+                {{ isEn ? 'Learn more' : '了解更多' }}
+              </RouterLink>
             </div>
           </footer>
         </article>
@@ -315,10 +394,14 @@ function onCardPointerMove(event: PointerEvent) {
 
           <footer class="b3d-footer">
             <h3 class="b3d-card-title">Cycles &amp; Digest</h3>
-            <p class="b3d-card-sub">周期推进与自动温习队列</p>
+            <p class="b3d-card-sub">
+              {{ isEn ? 'Focused learning cycles & daily digest' : '周期推进与自动温习队列' }}
+            </p>
             <div class="b3d-actions">
-              <RouterLink :to="planningTo" class="b3d-pill-btn">开始规划</RouterLink>
-              <a href="#stage" class="b3d-link-muted">了解更多</a>
+              <RouterLink :to="planningTo" class="b3d-pill-btn">
+                {{ isEn ? 'Start Planning' : '开始规划' }}
+              </RouterLink>
+              <a href="#stage" class="b3d-link-muted">{{ isEn ? 'Learn more' : '了解更多' }}</a>
             </div>
           </footer>
         </article>
@@ -345,18 +428,18 @@ function onCardPointerMove(event: PointerEvent) {
                   <div class="team-tr team-row-active">
                     <span class="team-cell-selected">
                       <span class="team-cursor-pill">Han_B1ng</span>
-                      Raft 共识 · synced
+                      {{ isEn ? 'Raft Consensus · synced' : 'Raft 共识 · synced' }}
                     </span>
                     <span><i class="team-status-chip team-status-ok">confirmed</i></span>
                     <span class="team-role">Owner</span>
                   </div>
                   <div class="team-tr">
-                    <span>LSM 存储引擎</span>
+                    <span>{{ isEn ? 'LSM Storage Engine' : 'LSM 存储引擎' }}</span>
                     <span><i class="team-status-chip">syncing</i></span>
                     <span class="team-role">Editor</span>
                   </div>
                   <div class="team-tr">
-                    <span>TCP 拥塞控制</span>
+                    <span>{{ isEn ? 'TCP Congestion Control' : 'TCP 拥塞控制' }}</span>
                     <span><i class="team-status-chip">solid</i></span>
                     <span class="team-role">Reviewer</span>
                   </div>
@@ -376,10 +459,16 @@ function onCardPointerMove(event: PointerEvent) {
 
           <footer class="b3d-footer">
             <h3 class="b3d-card-title">Teams &amp; Markdown Vault</h3>
-            <p class="b3d-card-sub">团队协作与 Obsidian 双向同步</p>
+            <p class="b3d-card-sub">
+              {{ isEn ? 'Team workspaces & Obsidian vault sync' : '团队协作与 Obsidian 双向同步' }}
+            </p>
             <div class="b3d-actions">
-              <RouterLink :to="teamSpaceTo" class="b3d-pill-btn">创建空间</RouterLink>
-              <RouterLink to="/docs/api" class="b3d-link-muted">导入导出</RouterLink>
+              <RouterLink :to="teamSpaceTo" class="b3d-pill-btn">
+                {{ isEn ? 'Create Space' : '创建空间' }}
+              </RouterLink>
+              <RouterLink to="/docs/api" class="b3d-link-muted">
+                {{ isEn ? 'Import / Export' : '导入导出' }}
+              </RouterLink>
             </div>
           </footer>
         </article>
@@ -629,11 +718,11 @@ function onCardPointerMove(event: PointerEvent) {
     );
 }
 
-/* 3-LAYER OPTICAL DEPTH OF FIELD (DoF) & FLOAT PARALLAX */
+/* 3-LAYER OPTICAL DEPTH OF FIELD (DoF) & FLOAT PARALLAX (GPU-friendly, zero blur filter) */
 .b3d-dof-bg {
-  opacity: 0.48;
-  filter: blur(0.6px);
-  transition: opacity 0.45s var(--b3d-ease), filter 0.45s var(--b3d-ease);
+  opacity: 0.44;
+  scale: 0.985;
+  transition: opacity 0.45s var(--b3d-ease);
 }
 
 .b3d-scene {
@@ -643,7 +732,6 @@ function onCardPointerMove(event: PointerEvent) {
   align-items: center;
   justify-content: center;
   transform-style: preserve-3d;
-  will-change: transform;
   transition: transform 0.6s var(--b3d-ease);
 }
 

@@ -18,6 +18,7 @@ import PortalFooter from '@/modules/portal/components/PortalFooter.vue'
 import PortalTopBar from '@/modules/portal/components/PortalTopBar.vue'
 import PortalWorkbenchShowcase from '@/modules/portal/components/PortalWorkbenchShowcase.vue'
 import { useMotionBudget } from '@/modules/portal/composables/useMotionBudget'
+import { usePortalLocale } from '@/modules/portal/composables/usePortalLocale'
 import { usePortalTheme } from '@/modules/portal/composables/usePortalTheme'
 import { useScrollReveal } from '@/modules/portal/composables/useScrollReveal'
 import { moveSpotlight } from '@/modules/portal/composables/useSpotlight'
@@ -25,6 +26,7 @@ import { useOwnerSessionStore } from '@/stores/ownerSession'
 
 const root = ref<HTMLElement>()
 const session = useOwnerSessionStore()
+const { isEn } = usePortalLocale()
 const { portalTheme } = usePortalTheme()
 const motionIdle = useMotionBudget(root)
 useScrollReveal(root)
@@ -36,49 +38,97 @@ const currentOrigin = computed(() =>
     : 'https://learning.example.com',
 )
 
-const topbarLinks = [
-  { label: '工作台', href: '#stage' },
-  { label: '核心能力', href: '#capabilities' },
-  { label: 'AI & MCP', href: '#ai-mcp' },
-  { label: '桌面端', href: '#desktop-download' },
-  { label: '安全架构', href: '#security' },
-  { label: '开发者文档', to: '/docs' },
-]
+const topbarLinks = computed(() =>
+  isEn.value
+    ? [
+        { label: 'Workbench', href: '#stage' },
+        { label: 'Capabilities', href: '#capabilities' },
+        { label: 'AI & MCP', href: '#ai-mcp' },
+        { label: 'Desktop', href: '#desktop-download' },
+        { label: 'Security', href: '#security' },
+        { label: 'Docs', to: '/docs' },
+      ]
+    : [
+        { label: '工作台', href: '#stage' },
+        { label: '核心能力', href: '#capabilities' },
+        { label: 'AI & MCP', href: '#ai-mcp' },
+        { label: '桌面端', href: '#desktop-download' },
+        { label: '安全架构', href: '#security' },
+        { label: '开发者文档', to: '/docs' },
+      ],
+)
 
 const DESKTOP_RELEASE_URL = 'https://github.com/Han-B1ng/learning-os/releases/latest'
 
-const mcpMetrics = [
-  { value: '31', unit: 'Scoped Tools', desc: '最小权限令牌绑定工作区' },
-  { value: '< 50ms', unit: 'SSE Sync', desc: 'AI 写入实时回推工作台' },
-  { value: '0', unit: 'Bridge Required', desc: '原生 Streamable HTTP 直连' },
-] as const
+const mcpMetrics = computed(() =>
+  isEn.value
+    ? [
+        { value: '31', unit: 'Scoped Tools', desc: 'Workspace-scoped tokens' },
+        { value: '< 50ms', unit: 'SSE Sync', desc: 'Live SSE write-back' },
+        { value: '0', unit: 'Bridge Required', desc: 'Native Streamable HTTP' },
+      ]
+    : [
+        { value: '31', unit: 'Scoped Tools', desc: '最小权限令牌绑定工作区' },
+        { value: '< 50ms', unit: 'SSE Sync', desc: 'AI 写入实时回推工作台' },
+        { value: '0', unit: 'Bridge Required', desc: '原生 Streamable HTTP 直连' },
+      ],
+)
 
-const securityBaseline = [
-  {
-    index: '01',
-    code: 'JWT Rotation',
-    title: '多用户 JWT + 可吊销会话',
-    detail: 'HS256 Access JWT 与数据库持久化 Refresh Rotation，重放即触发整族熔断，Web 与桌面端双通道隔离。',
-  },
-  {
-    index: '02',
-    code: '0ms Eviction',
-    title: '即时踢下线与缓存驱逐',
-    detail: '登出、踢设备、改密或停用账号即刻驱逐后端热缓存、清空本地快照并断开 SSE 长连接。',
-  },
-  {
-    index: '03',
-    code: 'Modulith Isolation',
-    title: '模块边界与租户强隔离',
-    detail: 'Spring Boot 3.4 十大业务模块包边界受架构单测守护，PostgreSQL 复合外键防跨空间关联。',
-  },
-  {
-    index: '04',
-    code: 'AES-256-GCM',
-    title: '凭据加密与出站白名单',
-    detail: '外部集成凭据采用随机 IV 加密落库，所有出站请求严格校验 HTTPS 与目标域名白名单。',
-  },
-] as const
+const securityBaseline = computed(() =>
+  isEn.value
+    ? [
+        {
+          index: '01',
+          code: 'JWT Rotation',
+          title: 'Multi-user JWT & Revocable Sessions',
+          detail: 'Short-lived HS256 tokens with persisted refresh rotation and instant replay revocation.',
+        },
+        {
+          index: '02',
+          code: '0ms Eviction',
+          title: 'Instant Session Eviction',
+          detail: 'Sign-out, password reset, or device kick immediately evicts hot cache and drops SSE streams.',
+        },
+        {
+          index: '03',
+          code: 'Modulith Isolation',
+          title: 'Modulith & Tenant Isolation',
+          detail: 'Enforced Spring Modulith boundaries backed by PostgreSQL composite foreign keys.',
+        },
+        {
+          index: '04',
+          code: 'AES-256-GCM',
+          title: 'Encrypted Credentials & Egress Guard',
+          detail: 'External tokens are stored with random-IV AES-256-GCM behind strict HTTPS allowlists.',
+        },
+      ]
+    : [
+        {
+          index: '01',
+          code: 'JWT Rotation',
+          title: '多用户 JWT + 可吊销会话',
+          detail: 'HS256 短期令牌配合持久化 Refresh Rotation，重放即触发整族熔断。',
+        },
+        {
+          index: '02',
+          code: '0ms Eviction',
+          title: '即时踢下线与缓存驱逐',
+          detail: '登出、改密或踢设备即刻驱逐热缓存并断开所有 SSE 长连接。',
+        },
+        {
+          index: '03',
+          code: 'Modulith Isolation',
+          title: '模块边界与租户强隔离',
+          detail: '十大 Spring Modulith 业务边界受单测守护，PostgreSQL 复合外键防跨空间越权。',
+        },
+        {
+          index: '04',
+          code: 'AES-256-GCM',
+          title: '凭据加密与出站白名单',
+          detail: '外部凭据采用随机 IV 加密落库，所有出站请求严格校验 HTTPS 域名白名单。',
+        },
+      ],
+)
 
 type McpClientTab = 'claude' | 'cursor' | 'http'
 
@@ -153,33 +203,49 @@ async function copyMcpConfig() {
         <div class="lp-hero-head">
           <a href="#capabilities" class="lp-release-pill">
             <span class="lp-release-dot" aria-hidden="true" />
-            <span>V3.7 · 艾宾浩斯温习 · Obsidian 导入 · 桌面端 3.7</span>
+            <span>
+              {{
+                isEn
+                  ? 'V3.7 · Spaced Review · Obsidian Import · Desktop'
+                  : 'V3.7 · 艾宾浩斯温习 · Obsidian 导入 · 桌面端'
+              }}
+            </span>
             <span class="lp-release-arrow" aria-hidden="true">→</span>
           </a>
 
           <h1 class="lp-hero-title">
-            把每一次灵光乍现，<br />
-            沉淀为清晰可控的知识体系
+            <template v-if="isEn">
+              Turn fleeting insights<br />
+              into a living knowledge system
+            </template>
+            <template v-else>
+              把每一次灵光乍现，<br />
+              沉淀为清晰可控的知识体系
+            </template>
           </h1>
 
           <p class="lp-hero-desc">
-            面向长期学习者与 AI 伴学时代的个人学习操作系统。将秒级收件箱捕获、无限层级知识树、周期推进、费曼复述与 Claude Code / Cursor 原生 MCP 融为一体。
+            {{
+              isEn
+                ? 'A personal learning operating system built for long-term thinkers and AI-native workflows.'
+                : '面向长期学习者与 AI 协作时代的个人学习操作系统，让捕获、梳理与复习在同一工作台自然流转。'
+            }}
           </p>
 
           <div class="lp-hero-ctas">
             <RouterLink v-if="isUnlocked" to="/" class="portal-btn-primary portal-btn-lg">
-              进入工作台 <ArrowRight class="size-4" />
+              {{ isEn ? 'Open Workspace' : '进入工作台' }} <ArrowRight class="size-4" />
             </RouterLink>
             <template v-else>
               <RouterLink to="/register" class="portal-btn-primary portal-btn-lg">
-                <UserPlus class="size-4" /> 凭邀请码注册
+                <UserPlus class="size-4" /> {{ isEn ? 'Join with Invite' : '凭邀请码注册' }}
               </RouterLink>
               <RouterLink to="/login" class="portal-btn-secondary portal-btn-lg">
-                <KeyRound class="size-4" /> 账号登录
+                <KeyRound class="size-4" /> {{ isEn ? 'Sign in' : '账号登录' }}
               </RouterLink>
             </template>
             <RouterLink to="/docs" class="portal-btn-ghost portal-btn-lg">
-              <BookOpen class="size-4" /> 开发者文档 →
+              <BookOpen class="size-4" /> {{ isEn ? 'Documentation →' : '开发者文档 →' }}
             </RouterLink>
           </div>
         </div>
@@ -202,15 +268,21 @@ async function copyMcpConfig() {
           <PortalFeatureBento3D :is-unlocked="isUnlocked" />
         </section>
 
-        <!-- ACT 3: AI NATIVE MCP & OPENAPI TERMINAL STAGE -->
+        <!-- ACT 3: ONE-LINE MCP SETUP TERMINAL STAGE -->
         <section id="ai-mcp" class="portal-arch-band lp-arch-section" data-reveal>
           <div class="lp-mcp-split">
             <div class="lp-mcp-copy">
-              <span class="portal-micro">AI NATIVE MCP &amp; OPENAPI</span>
-              <h2 class="lp-section-title">一行配置，把知识库接入任意 AI 助手</h2>
+              <span class="portal-micro">ONE-LINE MCP SETUP</span>
+              <h2 class="lp-section-title">
+                {{ isEn ? 'Connect in one line' : '一行命令，直连原生 MCP 端点' }}
+              </h2>
               <p class="lp-section-lead">
-                在工作台 <code>/settings/ai-connections</code> 签发绑定工作区与最小权限的
-                <code>los_mcp_*</code> 令牌，无需部署中转桥接即可直接接入 Claude Code、Cursor 或 Codex。
+                <template v-if="isEn">
+                  Mint a scoped <code>los_mcp_*</code> token in <code>/settings/ai-connections</code> and paste below.
+                </template>
+                <template v-else>
+                  在 <code>/settings/ai-connections</code> 签发 <code>los_mcp_*</code> 令牌，粘贴下方配置即可接入。
+                </template>
               </p>
 
               <dl class="lp-mcp-metrics">
@@ -223,10 +295,10 @@ async function copyMcpConfig() {
 
               <div class="lp-mcp-actions">
                 <RouterLink to="/docs/mcp" class="portal-btn-primary">
-                  <Terminal class="size-4" /> MCP 接入文档
+                  <Terminal class="size-4" /> {{ isEn ? 'MCP Guide' : 'MCP 接入文档' }}
                 </RouterLink>
                 <RouterLink to="/docs/api" class="portal-btn-secondary">
-                  浏览 OpenAPI 字典
+                  {{ isEn ? 'OpenAPI Reference' : 'OpenAPI 字典' }}
                 </RouterLink>
               </div>
             </div>
@@ -237,7 +309,11 @@ async function copyMcpConfig() {
                   <div class="lp-terminal-lights" aria-hidden="true">
                     <span /><span /><span />
                   </div>
-                  <div class="lp-code-tabs" role="tablist" aria-label="MCP 客户端配置切换">
+                  <div
+                    class="lp-code-tabs"
+                    role="tablist"
+                    :aria-label="isEn ? 'MCP client configuration tabs' : 'MCP 客户端配置切换'"
+                  >
                     <button
                       v-for="tab in mcpClientTabs"
                       :key="tab.id"
@@ -258,7 +334,7 @@ async function copyMcpConfig() {
                   <button type="button" class="lp-copy-btn" @click="copyMcpConfig">
                     <Check v-if="copiedMcp" class="size-3.5" />
                     <Copy v-else class="size-3.5" />
-                    <span>{{ copiedMcp ? '已复制' : '复制配置' }}</span>
+                    <span>{{ copiedMcp ? (isEn ? 'Copied' : '已复制') : (isEn ? 'Copy' : '复制配置') }}</span>
                   </button>
                 </div>
 
@@ -268,24 +344,15 @@ async function copyMcpConfig() {
           </div>
         </section>
 
-        <!-- ACT 4: UNIFIED ARCHITECTURAL MATRIX (DESKTOP BAR + ZERO-TRUST BASELINE) -->
+        <!-- ACT 4: COMPACT DESKTOP UTILITY STRIP + ZERO-TRUST BASELINE -->
         <div class="portal-arch-band lp-arch-matrix" data-reveal>
-          <!-- Top Band: Desktop Quick Capture & Installers -->
-          <section id="desktop-download" class="lp-desktop-bar">
-            <div class="lp-desktop-lead">
-              <span class="portal-micro">TAURI V2 · NATIVE DESKTOP CLIENT</span>
-              <h2 class="lp-desktop-title">轻量桌面客户端，随时全局秒级捕获</h2>
-              <div class="lp-keycaps" aria-label="桌面端核心快捷键">
-                <span class="lp-keycap-group">
-                  <kbd class="lp-kbd">⌘⇧Space</kbd>
-                  <span class="lp-keycap-label">Quick Capture</span>
-                </span>
-                <span class="lp-keycap-sep" aria-hidden="true" />
-                <span class="lp-keycap-group">
-                  <kbd class="lp-kbd">⌘K</kbd>
-                  <span class="lp-keycap-label">Global Search</span>
-                </span>
-              </div>
+          <!-- Razor-thin 1-line Desktop Utility Strip -->
+          <section id="desktop-download" class="lp-desktop-strip">
+            <div class="lp-desktop-strip-meta">
+              <span class="lp-desktop-badge">Tauri v2 Native App</span>
+              <span class="lp-desktop-note">
+                {{ isEn ? 'Native desktop installers' : '轻量原生桌面客户端' }}
+              </span>
             </div>
 
             <div class="lp-desktop-actions">
@@ -293,27 +360,29 @@ async function copyMcpConfig() {
                 :href="DESKTOP_RELEASE_URL"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="portal-btn-primary"
+                class="portal-btn-primary lp-desktop-btn"
               >
-                <Download class="size-4" /> macOS (.dmg)
+                <Download class="size-3.5" /> macOS (.dmg)
               </a>
               <a
                 :href="DESKTOP_RELEASE_URL"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="portal-btn-secondary"
+                class="portal-btn-secondary lp-desktop-btn"
               >
-                <Monitor class="size-4" /> Windows (.msi / .exe)
+                <Monitor class="size-3.5" /> Windows (.msi / .exe)
               </a>
             </div>
           </section>
 
-          <!-- Bottom Band: 4-Column Hairline-Divided Zero-Trust Engineering Baseline -->
+          <!-- 4-Column Hairline-Divided Zero-Trust Engineering Baseline -->
           <section id="security" class="lp-sec-band">
             <div class="lp-sec-head">
               <div>
                 <span class="portal-micro">ZERO-TRUST ENGINEERING BASELINE</span>
-                <h2 class="lp-sec-heading">面向多用户与自托管的工程安全基线</h2>
+                <h2 class="lp-sec-heading">
+                  {{ isEn ? 'Zero-trust engineering baseline' : '面向多用户与自托管的工程安全基线' }}
+                </h2>
               </div>
               <span class="portal-micro">SPRING BOOT 3.4 · POSTGRESQL 16</span>
             </div>
@@ -337,23 +406,19 @@ async function copyMcpConfig() {
         </div>
 
         <!-- ACT 5: MINIMALIST EDITORIAL CLOSING CTA -->
-        <section class="portal-arch-band lp-finale" data-reveal>
+        <section class="portal-arch-band lp-closing-band" data-reveal>
           <div class="lp-finale-glow" aria-hidden="true" />
           <div class="lp-finale-inner">
             <span class="portal-micro">INVITE ONLY · READY IN SECONDS</span>
-            <h2 class="lp-finale-title">开始构建你的长期学习操作系统</h2>
-            <p class="lp-finale-desc">
-              凭邀请码即时初始化专属知识空间，或先查阅开放的 MCP 工具规范与私有化部署指南。
-            </p>
+            <h2 class="lp-finale-title">
+              {{ isEn ? 'Build your personal learning OS' : '开始构建你的长期学习操作系统' }}
+            </h2>
             <div class="lp-finale-actions">
               <RouterLink v-if="isUnlocked" to="/" class="portal-btn-primary portal-btn-lg">
-                进入工作台 <ArrowRight class="size-4" />
+                {{ isEn ? 'Open Workspace' : '进入工作台' }} <ArrowRight class="size-4" />
               </RouterLink>
               <RouterLink v-else to="/register" class="portal-btn-primary portal-btn-lg">
-                <UserPlus class="size-4" /> 凭邀请码注册
-              </RouterLink>
-              <RouterLink to="/docs" class="portal-btn-secondary portal-btn-lg">
-                <BookOpen class="size-4" /> 探索开发者文档
+                <UserPlus class="size-4" /> {{ isEn ? 'Join with Invite' : '凭邀请码注册' }}
               </RouterLink>
             </div>
           </div>
@@ -439,9 +504,9 @@ async function copyMcpConfig() {
 
 .lp-hero-desc {
   margin: 18px auto 0;
-  max-width: 54ch;
+  max-width: 52ch;
   font-size: 14.5px;
-  line-height: 1.72;
+  line-height: 1.7;
   color: var(--p-muted);
 }
 
@@ -470,11 +535,10 @@ async function copyMcpConfig() {
   pointer-events: none;
   z-index: 0;
   background: radial-gradient(
-    ellipse 70% 60% at 50% 42%,
-    color-mix(in srgb, var(--p-text) 9%, transparent),
-    transparent 72%
+    ellipse 64% 56% at 50% 42%,
+    color-mix(in srgb, var(--p-text) 8%, transparent),
+    transparent 74%
   );
-  filter: blur(18px);
 }
 
 .lp-horizon-specular {
@@ -513,12 +577,22 @@ async function copyMcpConfig() {
 }
 
 /* ============================================================================
-   ACT 3: AI NATIVE MCP & OPENAPI 2-COLUMN HAIRLINE SPLIT
+   BELOW-THE-FOLD CONTENT-VISIBILITY BUDGET
    ============================================================================ */
 .lp-arch-section {
   scroll-margin-top: 84px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 680px;
 }
 
+.lp-arch-matrix {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 420px;
+}
+
+/* ============================================================================
+   ACT 3: ONE-LINE MCP SETUP 2-COLUMN HAIRLINE SPLIT
+   ============================================================================ */
 .lp-mcp-split {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
@@ -722,79 +796,53 @@ async function copyMcpConfig() {
 }
 
 /* ============================================================================
-   ACT 4: UNIFIED ARCHITECTURAL MATRIX (DESKTOP BAR + 4-COL SECURITY BASELINE)
+   ACT 4: RAZOR-THIN DESKTOP UTILITY STRIP + 4-COL SECURITY BASELINE
    ============================================================================ */
-.lp-desktop-bar {
+.lp-desktop-strip {
   scroll-margin-top: 84px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
-  padding: 30px 32px;
+  gap: 14px 20px;
+  padding: 16px 32px;
   border-bottom: 1px solid var(--p-line);
+  background: color-mix(in srgb, var(--p-surface) 38%, var(--p-bg));
 }
 
-.lp-desktop-lead {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-
-.lp-desktop-title {
-  margin: 0;
-  font-size: clamp(18px, 2vw, 22px);
-  font-weight: 620;
-  letter-spacing: -0.02em;
-  color: var(--p-text);
-}
-
-.lp-keycaps {
+.lp-desktop-strip-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  margin-top: 4px;
+  min-width: 0;
 }
 
-.lp-keycap-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.lp-kbd {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 3px 8px;
-  border-radius: 6px;
-  border: 1px solid var(--p-line-strong);
-  background: linear-gradient(180deg, var(--p-surface-elevated), var(--p-surface));
-  box-shadow: var(--p-inset), 0 1px 0 var(--p-line-strong);
+.lp-desktop-badge {
   font-family: var(--p-mono);
   font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--p-text);
 }
 
-.lp-keycap-label {
-  font-size: 12px;
+.lp-desktop-note {
+  font-size: 12.5px;
   color: var(--p-muted);
-}
-
-.lp-keycap-sep {
-  width: 1px;
-  height: 14px;
-  background: var(--p-line);
 }
 
 .lp-desktop-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+}
+
+.lp-desktop-btn {
+  min-height: 34px;
+  padding: 0 13px;
+  font-size: 12px;
 }
 
 /* Security Baseline 4-Column Hairline Grid */
@@ -902,11 +950,13 @@ async function copyMcpConfig() {
 /* ============================================================================
    ACT 5: MINIMALIST EDITORIAL CLOSING CTA
    ============================================================================ */
-.lp-finale {
+.lp-closing-band {
   position: relative;
   overflow: hidden;
-  padding: clamp(56px, 8vw, 96px) 32px;
+  padding: clamp(56px, 8vw, 92px) 32px;
   text-align: center;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 280px;
 }
 
 .lp-finale-glow {
@@ -918,11 +968,10 @@ async function copyMcpConfig() {
   height: 220px;
   pointer-events: none;
   background: radial-gradient(
-    ellipse 68% 58% at 50% 45%,
-    color-mix(in srgb, var(--p-text) 8%, transparent),
-    transparent 72%
+    ellipse 64% 56% at 50% 45%,
+    color-mix(in srgb, var(--p-text) 7%, transparent),
+    transparent 74%
   );
-  filter: blur(22px);
 }
 
 .lp-finale-inner {
@@ -941,18 +990,9 @@ async function copyMcpConfig() {
   color: var(--p-text);
 }
 
-.lp-finale-desc {
-  margin: 12px auto 0;
-  font-size: 14px;
-  line-height: 1.7;
-  color: var(--p-muted);
-}
-
 .lp-finale-actions {
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
-  gap: 10px;
   margin-top: 26px;
 }
 
@@ -1002,9 +1042,9 @@ async function copyMcpConfig() {
     border-top: 1px solid var(--p-line);
   }
 
-  .lp-desktop-bar,
+  .lp-desktop-strip,
   .lp-sec-head {
-    padding: 22px 18px;
+    padding: 18px;
   }
 
   .lp-sec-grid {
@@ -1020,7 +1060,7 @@ async function copyMcpConfig() {
     padding: 22px 18px;
   }
 
-  .lp-finale {
+  .lp-closing-band {
     padding: 48px 18px;
   }
 }

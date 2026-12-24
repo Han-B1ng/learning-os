@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createApp, nextTick, type App } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { usePortalLocale } from '../composables/usePortalLocale'
 import PortalFeatureBento3D from './PortalFeatureBento3D.vue'
 
 let app: App | undefined
@@ -37,17 +38,22 @@ async function mountShowcase(isUnlocked = false) {
   return host
 }
 
+beforeEach(() => {
+  usePortalLocale().setLocale('zh')
+})
+
 afterEach(() => {
   app?.unmount()
   app = undefined
   document.body.replaceChildren()
+  usePortalLocale().setLocale('zh')
 })
 
 describe('PortalFeatureBento3D', () => {
   it('renders the editorial header and all 6 asymmetric 3D showcase cards', async () => {
     const host = await mountShowcase(false)
 
-    expect(host.querySelector('.b3d-title')?.textContent).toBe('The new Learning OS')
+    expect(host.querySelector('.b3d-title')?.textContent).toBe('新一代学习操作系统')
     expect(host.querySelector('.b3d-lead-link')?.getAttribute('href')).toBe('/docs')
 
     const cards = Array.from(host.querySelectorAll('article.b3d-card'))
@@ -55,8 +61,8 @@ describe('PortalFeatureBento3D', () => {
 
     const titles = cards.map((card) => card.querySelector('.b3d-card-title')?.textContent?.trim())
     expect(titles).toEqual([
-      'Knowledge Workbench',
-      'MCP & Official Skill',
+      'Knowledge Graph',
+      'Official Skill & Agent Memory',
       'Feynman Review',
       'Quick Capture & ⌘K',
       'Cycles & Digest',
@@ -72,12 +78,39 @@ describe('PortalFeatureBento3D', () => {
     expect(host.querySelectorAll('.b3d-float')).toHaveLength(6)
   })
 
-  it('tracks pointer coordinates on card hover for optical sheen', async () => {
+  it('switches headings and card subtitles reactively when toggling ZH / EN locale', async () => {
+    const host = await mountShowcase(false)
+    const { toggleLocale } = usePortalLocale()
+
+    expect(host.querySelector('.b3d-title')?.textContent).toBe('新一代学习操作系统')
+    expect(host.querySelector('[data-card="workbench"] .b3d-card-sub')?.textContent?.trim()).toBe(
+      '无限层级知识树与局部拓扑',
+    )
+
+    toggleLocale()
+    await nextTick()
+
+    expect(host.querySelector('.b3d-title')?.textContent).toBe('The new Learning OS')
+    expect(host.querySelector('[data-card="workbench"] .b3d-card-sub')?.textContent?.trim()).toBe(
+      'Infinite hierarchy & local topology',
+    )
+    expect(host.querySelector('[data-card="mcp"] .b3d-card-sub')?.textContent?.trim()).toBe(
+      'Structured read/write rules for Claude, Cursor & Codex',
+    )
+
+    toggleLocale()
+    await nextTick()
+
+    expect(host.querySelector('.b3d-title')?.textContent).toBe('新一代学习操作系统')
+  })
+
+  it('tracks pointer coordinates on card hover via requestAnimationFrame for optical sheen', async () => {
     const host = await mountShowcase(false)
     const card = host.querySelector<HTMLElement>('article.b3d-card[data-card="workbench"]')
     expect(card).not.toBeNull()
 
     card!.dispatchEvent(new MouseEvent('pointermove', { clientX: 120, clientY: 64, bubbles: true }))
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
     await nextTick()
 
     expect(card!.style.getPropertyValue('--mx')).toBe('120px')
