@@ -4,6 +4,7 @@ import { ArrowRight, Moon, Sun } from 'lucide-vue-next'
 import { RouterLink, useRoute } from 'vue-router'
 import { useOwnerSessionStore } from '@/stores/ownerSession'
 import { useHeaderLight } from '../composables/useHeaderLight'
+import { usePortalLocale } from '../composables/usePortalLocale'
 import { usePortalTheme } from '../composables/usePortalTheme'
 import { useScrollHeader } from '../composables/useScrollHeader'
 
@@ -14,25 +15,48 @@ const props = withDefaults(
     navLinks?: Array<{ label: string; to?: string; href?: string; active?: boolean }>
   }>(),
   {
-    subtitle: 'LEARNING OS · V3.3',
+    subtitle: 'LEARNING OS · V3.7',
     scrolledSubtitle: 'KNOWLEDGE & EXECUTION',
-    navLinks: () => [
-      { label: '概览', to: '/welcome' },
-      { label: '开发者文档', to: '/docs' },
-      { label: 'MCP 接入', to: '/docs/mcp' },
-      { label: 'OpenAPI', to: '/docs/api' },
-    ],
   },
 )
 
 const route = useRoute()
 const session = useOwnerSessionStore()
+const { isEn, toggleLocale } = usePortalLocale()
 const { dark, toggleTheme } = usePortalTheme()
 const { scrolled, inSections, progress, schedule } = useScrollHeader()
 const { track, beam, startupBeam, starting, active, handingOff, finishSweep } = useHeaderLight()
 
 const isUnlocked = computed(() => session.phase === 'unlocked')
 const identity = computed(() => (inSections.value ? props.scrolledSubtitle : props.subtitle))
+
+const resolvedNavLinks = computed(() => {
+  if (props.navLinks) return props.navLinks
+  return isEn.value
+    ? [
+        { label: 'Overview', to: '/welcome' },
+        { label: 'Docs', to: '/docs' },
+        { label: 'MCP', to: '/docs/mcp' },
+        { label: 'OpenAPI', to: '/docs/api' },
+      ]
+    : [
+        { label: '概览', to: '/welcome' },
+        { label: '开发者文档', to: '/docs' },
+        { label: 'MCP 接入', to: '/docs/mcp' },
+        { label: 'OpenAPI', to: '/docs/api' },
+      ]
+})
+
+const themeToggleLabel = computed(() => {
+  if (isEn.value) {
+    return dark.value ? 'Switch to light theme' : 'Switch to dark theme'
+  }
+  return dark.value ? '切换为浅色主题' : '切换为深色主题'
+})
+
+const localeToggleLabel = computed(() =>
+  isEn.value ? '切换为中文' : 'Switch to English',
+)
 
 watch(() => route.fullPath, schedule, { flush: 'post' })
 </script>
@@ -54,8 +78,8 @@ watch(() => route.fullPath, schedule, { flush: 'post' })
 
     <div class="portal-center-slot">
       <slot name="center">
-        <nav class="portal-toolbar portal-main-nav" aria-label="主导航">
-          <template v-for="item in navLinks" :key="item.label">
+        <nav class="portal-toolbar portal-main-nav" :aria-label="isEn ? 'Primary navigation' : '主导航'">
+          <template v-for="item in resolvedNavLinks" :key="item.label">
             <RouterLink
               v-if="item.to"
               :to="item.to"
@@ -73,9 +97,22 @@ watch(() => route.fullPath, schedule, { flush: 'post' })
       <span class="portal-toolbar-divider" aria-hidden="true" />
       <button
         type="button"
+        class="portal-locale-btn"
+        data-testid="portal-locale-toggle"
+        :aria-label="localeToggleLabel"
+        :title="localeToggleLabel"
+        @click="toggleLocale"
+      >
+        <span :class="{ 'is-active': !isEn }">中</span>
+        <span class="portal-locale-sep" aria-hidden="true">/</span>
+        <span :class="{ 'is-active': isEn }">EN</span>
+      </button>
+
+      <button
+        type="button"
         class="portal-icon-btn"
-        :aria-label="dark ? '切换为浅色主题' : '切换为深色主题'"
-        :title="dark ? '切换为浅色主题' : '切换为深色主题'"
+        :aria-label="themeToggleLabel"
+        :title="themeToggleLabel"
         @click="toggleTheme"
       >
         <Transition name="spin" mode="out-in">
@@ -85,11 +122,15 @@ watch(() => route.fullPath, schedule, { flush: 'post' })
       </button>
 
       <RouterLink v-if="isUnlocked" to="/" class="portal-btn-primary">
-        进入工作台 <ArrowRight class="size-3.5" />
+        {{ isEn ? 'Open Workspace' : '进入工作台' }} <ArrowRight class="size-3.5" />
       </RouterLink>
       <template v-else>
-        <RouterLink to="/login" class="portal-btn-ghost">登录</RouterLink>
-        <RouterLink to="/register" class="portal-btn-primary">凭邀请码注册</RouterLink>
+        <RouterLink to="/login" class="portal-btn-ghost">
+          {{ isEn ? 'Sign in' : '登录' }}
+        </RouterLink>
+        <RouterLink to="/register" class="portal-btn-primary">
+          {{ isEn ? 'Join with Invite' : '凭邀请码注册' }}
+        </RouterLink>
       </template>
     </div>
 

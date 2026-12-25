@@ -23,6 +23,7 @@ import {
   deleteReview,
   detachCycleTask,
   detachMilestoneTask,
+  getReviewSummary,
   listCycles,
   listMilestones,
   listReviews,
@@ -35,6 +36,7 @@ export const planningQueryKeys = {
   planningRoot: (workspaceId: UUID) => ['workspaces', workspaceId, 'planning'] as const,
   cycles: (workspaceId: UUID) => ['workspaces', workspaceId, 'planning', 'cycles'] as const,
   milestones: (workspaceId: UUID) => ['workspaces', workspaceId, 'planning', 'milestones'] as const,
+  reviewSummary: (workspaceId: UUID) => ['workspaces', workspaceId, 'planning', 'review-summary'] as const,
   reviewsRoot: (workspaceId: UUID) => ['workspaces', workspaceId, 'reviews'] as const,
   reviews: (workspaceId: UUID, params?: ListReviewsParams) =>
     ['workspaces', workspaceId, 'reviews', params ?? {}] as const,
@@ -54,6 +56,16 @@ export function useMilestonesQuery(workspaceId: MaybeRefOrGetter<UUID | null | u
   return useQuery({
     queryKey: computed(() => planningQueryKeys.milestones(toValue(workspaceId) ?? '')),
     queryFn: () => listMilestones(toValue(workspaceId)!),
+    enabled: computed(() => Boolean(toValue(workspaceId))),
+    staleTime: DEFAULT_READ_STALE_TIME_MS,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useReviewSummaryQuery(workspaceId: MaybeRefOrGetter<UUID | null | undefined>) {
+  return useQuery({
+    queryKey: computed(() => planningQueryKeys.reviewSummary(toValue(workspaceId) ?? '')),
+    queryFn: () => getReviewSummary(toValue(workspaceId)!),
     enabled: computed(() => Boolean(toValue(workspaceId))),
     staleTime: DEFAULT_READ_STALE_TIME_MS,
     placeholderData: keepPreviousData,
@@ -255,6 +267,7 @@ export function useCreateReviewMutation() {
     }) => createReview(workspaceId, payload),
     onSuccess: (_data, vars) => {
       void qc.invalidateQueries({ queryKey: planningQueryKeys.reviewsRoot(vars.workspaceId) })
+      void qc.invalidateQueries({ queryKey: planningQueryKeys.reviewSummary(vars.workspaceId) })
     },
   })
 }
@@ -266,6 +279,7 @@ export function useDeleteReviewMutation() {
       deleteReview(workspaceId, reviewId),
     onSuccess: (_data, vars) => {
       void qc.invalidateQueries({ queryKey: planningQueryKeys.reviewsRoot(vars.workspaceId) })
+      void qc.invalidateQueries({ queryKey: planningQueryKeys.reviewSummary(vars.workspaceId) })
     },
   })
 }

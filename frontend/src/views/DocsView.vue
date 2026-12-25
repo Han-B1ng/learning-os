@@ -11,6 +11,7 @@ import {
   FileCode2,
   Info,
   KeyRound,
+  Monitor,
   Search,
   Server,
   ShieldCheck,
@@ -46,6 +47,8 @@ const currentOrigin = computed(() =>
     ? window.location.origin
     : 'https://learning.example.com',
 )
+
+const DESKTOP_RELEASE_URL = 'https://github.com/Han-B1ng/learning-os/releases/latest'
 
 const VALID_SECTIONS = new Set<DocsSectionId>(['overview', 'auth', 'mcp', 'api', 'self-hosting'])
 
@@ -551,23 +554,53 @@ npm --prefix desktop run tauri build`
         <article v-if="activeSection === 'overview'" class="docs-article">
           <header class="docs-header">
             <span class="portal-micro">01 / ARCHITECTURE &amp; QUICK START</span>
-            <h1>Learning OS V3.3 架构总览</h1>
+            <h1>Learning OS V3.7 架构总览</h1>
             <p>
-              Learning OS 是面向个人长期学习与 AI Agent 协作的知识任务操作系统。系统采用
-              <strong>Spring Boot 3.4 模块化单体</strong> + <strong>PostgreSQL 16 (Flyway V001..V008)</strong> +
-              <strong>Vue 3 / TanStack Query</strong> + <strong>Tauri v2 轻量桌面端</strong>。
+              Learning OS 是面向个人与小团队长期学习及 AI Agent 协作的知识任务操作系统。系统采用
+              <strong>Spring Boot 3.4 模块化单体</strong> + <strong>PostgreSQL 16 (Flyway V001..V009)</strong> +
+              <strong>Vue 3 / TanStack Query / PWA</strong> + <strong>Tauri v2 双平台桌面端</strong>。
             </p>
           </header>
 
           <div class="portal-panel docs-callout">
             <Info class="size-4 shrink-0 text-[var(--p-status-info)]" aria-hidden="true" />
             <div>
-              <strong>V3.3 全站工业金属与极速架构升级</strong>
+              <strong>V3.7 智能间隔重复、协作与双平台桌面端升级</strong>
               <p>
-                后端 <code>GET /api/v1/bootstrap</code> 采用受控并发查库（单次 RTT 并行聚合树、收件箱、视图、状态、默认任务与周期），前端配合本地轻量快照实现 0ms 首帧直出与悬停数据预取。
+                内置团队协作 RBAC、工作区 Markdown ZIP 导入导出、Web <code>⌘K</code> 全局全文检索、艾宾浩斯智能温习排期与学习复盘摘要、31 个 MCP 工具 + 官方 <code>SKILL.md</code>，以及 macOS / Windows 双平台 Tauri 桌面客户端。
               </p>
             </div>
           </div>
+
+          <section id="overview-desktop" class="docs-section">
+            <h2>桌面客户端下载（macOS / Windows）</h2>
+            <div class="portal-panel docs-desktop-card">
+              <div class="space-y-1.5">
+                <span class="portal-micro">TAURI V2 · QUICK CAPTURE &amp; GLOBAL ⌘K</span>
+                <p class="text-sm text-[var(--p-muted)]">
+                  支持系统托盘常驻、任意界面 <code>⌘/Ctrl + Shift + Space</code> 悬浮快速入箱与工作台 <code>⌘K</code> 全局全文检索，零本地数据库依赖，通过 SSE 与主站实时同步。
+                </p>
+              </div>
+              <div class="docs-desktop-btns">
+                <a
+                  :href="DESKTOP_RELEASE_URL"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="portal-btn-primary"
+                >
+                  <Download class="size-4" /> macOS (.dmg)
+                </a>
+                <a
+                  :href="DESKTOP_RELEASE_URL"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="portal-btn-secondary"
+                >
+                  <Monitor class="size-4" /> Windows (.msi / .exe)
+                </a>
+              </div>
+            </div>
+          </section>
 
           <section id="overview-architecture" class="docs-section">
             <h2>1. 系统架构全景</h2>
@@ -922,9 +955,39 @@ npm --prefix desktop run tauri build`
           <section id="deploy-flyway" class="docs-section">
             <h2>3. Flyway 数据库迁移约定</h2>
             <ul class="docs-ul">
-              <li>历史迁移脚本 <code>V001..V008</code> 受 SHA-256 校验和保护，严禁原地修改。</li>
+              <li>历史迁移脚本 <code>V001..V009</code> 受 SHA-256 校验和保护，严禁原地修改。</li>
               <li>生产环境默认关闭应用启动自动迁移（<code>FLYWAY_ENABLED=false</code>），推荐通过 Session Pooler（5432）或直连执行受控迁移，运行时连接走 Transaction Pooler（6543, <code>prepareThreshold=0</code>）。</li>
             </ul>
+          </section>
+
+          <section id="deploy-desktop-downloads" class="docs-section">
+            <h2>4. 预编译桌面客户端安装包</h2>
+            <div class="portal-panel docs-desktop-card">
+              <div class="space-y-1">
+                <span class="portal-micro">GITHUB RELEASES · MACOS &amp; WINDOWS</span>
+                <p class="text-sm text-[var(--p-muted)]">
+                  直接下载由 GitHub Actions 云端签发的最新安装包：支持 <code>⌘/Ctrl+Shift+Space</code> 全局悬浮 Quick Capture 与 <code>⌘K</code> 全局全文搜索。
+                </p>
+              </div>
+              <div class="docs-desktop-btns">
+                <a
+                  :href="DESKTOP_RELEASE_URL"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="portal-btn-primary"
+                >
+                  <Download class="size-4" /> 下载 macOS (.dmg)
+                </a>
+                <a
+                  :href="DESKTOP_RELEASE_URL"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="portal-btn-secondary"
+                >
+                  <Monitor class="size-4" /> 下载 Windows (.msi / .exe)
+                </a>
+              </div>
+            </div>
           </section>
         </article>
 
@@ -1012,6 +1075,22 @@ npm --prefix desktop run tauri build`
 }
 
 /* GLOBAL SEARCH IN PORTAL TOPBAR */
+.docs-desktop-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+}
+
+.docs-desktop-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 .docs-search-wrap {
   position: relative;
   width: min(420px, 40vw);

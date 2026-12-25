@@ -5,6 +5,12 @@ use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 use std::time::Duration;
 
+const DESKTOP_USER_AGENT: &str = concat!("LearningOS-Desktop/", env!("CARGO_PKG_VERSION"));
+const GITHUB_LATEST_RELEASE_URL: &str =
+    "https://api.github.com/repos/Han-B1ng/learning-os/releases/latest";
+const GITHUB_RELEASES_FALLBACK_URL: &str =
+    "https://github.com/Han-B1ng/learning-os/releases/latest";
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HealthStatus {
@@ -62,6 +68,51 @@ pub struct WorkspaceSummary {
     pub name: String,
     pub icon: Option<String>,
     pub issue_prefix: Option<String>,
+    #[serde(default)]
+    pub team_id: Option<String>,
+    #[serde(default)]
+    pub team_name: Option<String>,
+    #[serde(default)]
+    pub my_role: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct KnowledgeSearchHit {
+    #[serde(rename = "type")]
+    pub hit_type: String,
+    pub id: String,
+    #[serde(default)]
+    pub node_id: Option<String>,
+    #[serde(default)]
+    pub task_id: Option<String>,
+    pub label: String,
+    #[serde(default)]
+    pub identifier: Option<String>,
+    #[serde(default)]
+    pub node_path: String,
+    #[serde(default)]
+    pub snippet: String,
+    #[serde(default)]
+    pub url: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ReleaseUpdateInfo {
+    pub current_version: String,
+    pub latest_version: String,
+    pub release_url: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct GithubLatestReleaseBody {
+    tag_name: Option<String>,
+    html_url: Option<String>,
+    #[serde(default)]
+    draft: bool,
+    #[serde(default)]
+    prerelease: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -131,7 +182,7 @@ impl LearningOsClient {
             .cookie_store(true)
             .connect_timeout(Duration::from_secs(5))
             .timeout(Duration::from_secs(12))
-            .user_agent("LearningOS-Desktop/0.2.0")
+            .user_agent(DESKTOP_USER_AGENT)
             .build()
             .map_err(|err| format!("Failed to initialize HTTP client: {}", err))
     }
@@ -291,7 +342,7 @@ impl LearningOsClient {
         let probe_client = Client::builder()
             .connect_timeout(Duration::from_secs(5))
             .timeout(Duration::from_secs(12))
-            .user_agent("LearningOS-Desktop/0.2.0")
+            .user_agent(DESKTOP_USER_AGENT)
             .build()
             .map_err(|err| format!("Failed to initialize HTTP client: {}", err))?;
 
@@ -539,6 +590,146 @@ impl LearningOsClient {
             tags,
         })
     }
+
+    /// Searches workspace knowledge nodes, tasks, reviews, and resources via V3.6 graph search.
+    /// Uses the origin-scoped authenticated client and safely encodes CJK / symbol queries.
+    pub async fn search_knowledge(
+        &self,
+        server_url: &str,
+        workspace_id: &str,
+        query: &str,
+        limit: Option<u8>,
+    ) -> Result<Vec<KnowledgeSearchHit>, String> {
+        let trimmed = query.trim();
+        if trimmed.is_empty() {
+            return Ok(Vec::new());
+        }
+        let clamped_limit = limit.unwrap_or(15).clamp(1, 50);
+        let limit_str = clamped_limit.to_string();
+
+        let (base, origin, http) = self.ensure_origin_session(server_url)?;
+        let endpoint = format!("{}/api/v1/workspaces/{}/graph/search", base, workspace_id);
+        let query_params = [("q", trimmed), ("limit", limit_str.as_str())];
+
+        let mut resp = self
+            .with_auth(http.get(&endpoint).query(&query_params), &origin)
+            .send()
+            .await
+            .map_err(|err| format!("Failed to search workspace knowledge: {}", err))?;
+
+        if resp.status().as_u16() == 401 && self.try_refresh_tokens(&base, &origin, &http).await {
+            resp = self
+                .with_auth(http.get(&endpoint).query(&query_params), &origin)
+                .send()
+                .await
+                .map_err(|err| format!("Failed to search workspace knowledge: {}", err))?;
+        }
+
+        if resp.status().as_u16() == 401 {
+            return Err("UNAUTHORIZED".to_string());
+        }
+        if !resp.status().is_success() {
+            let status = resp.status().as_u16();
+            let detail = resp
+                .json::<ApiErrorBody>()
+                .await
+                .ok()
+                .and_then(|e| e.message.or(e.code))
+                .unwrap_or_else(|| format!("HTTP {}", status));
+            return Err(format!("Knowledge search failed: {}", detail));
+        }
+
+        resp.json::<Vec<KnowledgeSearchHit>>()
+            .await
+            .map_err(|err| format!("Invalid knowledge search response: {}", err))
+    }
+
+    /// Non-intrusive check against GitHub Releases using a fresh cookie-less HTTP client (4s timeout).
+    /// Silently returns `None` on network errors, rate limits, drafts, prereleases, or up-to-date versions.
+    pub async fn check_latest_release(&self) -> Option<ReleaseUpdateInfo> {
+        let current_version = env!("CARGO_PKG_VERSION").to_string();
+        let probe_client = Client::builder()
+            .connect_timeout(Duration::from_secs(4))
+            .timeout(Duration::from_secs(4))
+            .user_agent(DESKTOP_USER_AGENT)
+            .build()
+            .ok()?;
+
+        let resp = probe_client
+            .get(GITHUB_LATEST_RELEASE_URL)
+            .header("Accept", "application/vnd.github+json")
+            .send()
+            .await
+            .ok()?;
+
+        if !resp.status().is_success() {
+            return None;
+        }
+
+        let body = resp.json::<GithubLatestReleaseBody>().await.ok()?;
+        if body.draft || body.prerelease {
+            return None;
+        }
+
+        let tag = body.tag_name?;
+        let parsed_latest = parse_semver_strict(&tag)?;
+        if !is_newer_semver(&current_version, &tag) {
+            return None;
+        }
+
+        let release_url = body
+            .html_url
+            .filter(|u| u.starts_with("https://github.com/Han-B1ng/learning-os/releases"))
+            .unwrap_or_else(|| GITHUB_RELEASES_FALLBACK_URL.to_string());
+
+        Some(ReleaseUpdateInfo {
+            current_version,
+            latest_version: format!(
+                "{}.{}.{}",
+                parsed_latest.0, parsed_latest.1, parsed_latest.2
+            ),
+            release_url,
+        })
+    }
+}
+
+/// Strictly parses a stable `MAJOR.MINOR.PATCH` version string (with optional leading `v`/`V`).
+/// Rejects prerelease tags, build metadata, leading zeros, or malformed inputs.
+pub fn parse_semver_strict(raw: &str) -> Option<(u64, u64, u64)> {
+    let trimmed = raw.trim();
+    let without_v = trimmed
+        .strip_prefix('v')
+        .or_else(|| trimmed.strip_prefix('V'))
+        .unwrap_or(trimmed);
+    let mut parts = without_v.split('.');
+    let major_str = parts.next()?;
+    let minor_str = parts.next()?;
+    let patch_str = parts.next()?;
+    if parts.next().is_some() {
+        return None;
+    }
+
+    for segment in [major_str, minor_str, patch_str] {
+        if segment.is_empty() || !segment.chars().all(|c| c.is_ascii_digit()) {
+            return None;
+        }
+        if segment.len() > 1 && segment.starts_with('0') {
+            return None;
+        }
+    }
+
+    Some((
+        major_str.parse::<u64>().ok()?,
+        minor_str.parse::<u64>().ok()?,
+        patch_str.parse::<u64>().ok()?,
+    ))
+}
+
+pub fn is_newer_semver(current: &str, candidate: &str) -> bool {
+    match (parse_semver_strict(current), parse_semver_strict(candidate)) {
+        (Some(cur), Some(cand)) => cand > cur,
+        _ => false,
+    }
 }
 
 pub fn flatten_knowledge_tree(tree: &[KnowledgeTreeNode]) -> Vec<KnowledgeNodeSummary> {
@@ -730,5 +921,53 @@ mod tests {
             !req_to_b.contains("secret-a-jwt") && !req_to_b.contains("cookie-a"),
             "Server B must not receive any credential material from Server A"
         );
+    }
+
+    #[test]
+    fn compares_strict_semver_versions_accurately() {
+        assert_eq!(parse_semver_strict("3.7.0"), Some((3, 7, 0)));
+        assert_eq!(parse_semver_strict("v3.8.1"), Some((3, 8, 1)));
+        assert_eq!(parse_semver_strict("v3.8.0-rc.1"), None);
+        assert_eq!(parse_semver_strict("03.7.0"), None);
+        assert_eq!(parse_semver_strict("3.7"), None);
+
+        assert!(is_newer_semver("3.7.0", "v3.7.1"));
+        assert!(is_newer_semver("3.7.0", "3.8.0"));
+        assert!(is_newer_semver("3.7.0", "4.0.0"));
+        assert!(!is_newer_semver("3.7.0", "3.7.0"));
+        assert!(!is_newer_semver("3.7.0", "v3.6.9"));
+        assert!(!is_newer_semver("3.7.0", "v3.8.0-beta.1"));
+    }
+
+    #[test]
+    fn deserializes_workspace_team_metadata_and_search_hits() {
+        let ws_json = r#"{
+            "id": "ws-1",
+            "name": "Systems Lab",
+            "icon": "cpu",
+            "issuePrefix": "SYS",
+            "teamId": "team-9",
+            "teamName": "Core Infra",
+            "myRole": "admin"
+        }"#;
+        let ws: WorkspaceSummary = serde_json::from_str(ws_json).unwrap();
+        assert_eq!(ws.team_id.as_deref(), Some("team-9"));
+        assert_eq!(ws.team_name.as_deref(), Some("Core Infra"));
+        assert_eq!(ws.my_role.as_deref(), Some("admin"));
+
+        let hit_json = r#"{
+            "type": "task",
+            "id": "task-1",
+            "nodeId": "node-2",
+            "taskId": "task-1",
+            "label": "Implement Raft Snapshot",
+            "identifier": "SYS-42",
+            "nodePath": "Distributed / Raft",
+            "snippet": "...InstallSnapshot RPC..."
+        }"#;
+        let hit: KnowledgeSearchHit = serde_json::from_str(hit_json).unwrap();
+        assert_eq!(hit.hit_type, "task");
+        assert_eq!(hit.identifier.as_deref(), Some("SYS-42"));
+        assert_eq!(hit.node_path, "Distributed / Raft");
     }
 }

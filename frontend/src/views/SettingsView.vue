@@ -29,6 +29,7 @@ import { themeOptions } from '@/modules/workbench/navigation'
 import CreateWorkspaceModal from '@/modules/workspace/CreateWorkspaceModal.vue'
 import TeamCollaborationSection from '@/modules/workspace/TeamCollaborationSection.vue'
 import WorkspaceExportCard from '@/modules/workspace/WorkspaceExportCard.vue'
+import WorkspaceImportCard from '@/modules/workspace/WorkspaceImportCard.vue'
 import WorkflowSettings from '@/modules/workspace/WorkflowSettings.vue'
 import { getLastWorkbenchPath } from '@/router'
 import { useOwnerSessionStore } from '@/stores/ownerSession'
@@ -354,6 +355,7 @@ async function saveWorkspace() {
             <p v-else class="los-muted">尚未创建学习空间</p>
           </section>
           <WorkspaceExportCard v-if="workspace" :key="`export-${workspace.id}`" :workspace="workspace" />
+          <WorkspaceImportCard v-if="workspace" :key="`import-${workspace.id}`" :workspace="workspace" />
           <NotionSettingsCard v-if="workspace" :key="workspace.id" :workspace-id="workspace.id" />
         </template>
 

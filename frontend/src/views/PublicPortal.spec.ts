@@ -11,6 +11,7 @@ import App from '@/App.vue'
 import { resolveSafeRedirect } from '@/router'
 import { clearBootstrapSnapshot } from '@/stores/bootstrapSnapshot'
 import { useOwnerSessionStore } from '@/stores/ownerSession'
+import { usePortalLocale } from '@/modules/portal/composables/usePortalLocale'
 import AuthView from './AuthView.vue'
 import DashboardView from './DashboardView.vue'
 import DocsView from './DocsView.vue'
@@ -70,11 +71,13 @@ beforeEach(() => {
   document.body.innerHTML = ''
   clearBootstrapSnapshot()
   clearPublicOpenApiCache()
+  usePortalLocale().setLocale('zh')
 })
 
 afterEach(() => {
   clearBootstrapSnapshot()
   clearPublicOpenApiCache()
+  usePortalLocale().setLocale('zh')
   apiClient.defaults.adapter = originalAdapter
 })
 
@@ -103,7 +106,7 @@ describe('Public Landing Page, Invite Auth, and /docs Developer Portal', () => {
     const { host, cleanup } = await mountAt('/welcome')
     try {
       expect(host.textContent).toContain('Learning OS')
-      expect(host.textContent).toContain('V3.3')
+      expect(host.textContent).toContain('V3.7')
       expect(host.textContent).toContain('凭邀请码注册')
       expect(host.textContent).toContain('开发者文档')
 
@@ -168,6 +171,41 @@ describe('Public Landing Page, Invite Auth, and /docs Developer Portal', () => {
       findTab('Cursor & Windsurf')?.click()
       await nextTick()
       expect(host.textContent).toContain('"mcpServers"')
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('toggles /welcome between ZH and EN via the topbar locale button and persists to localStorage', async () => {
+    const { host, cleanup } = await mountAt('/welcome')
+    try {
+      const toggleBtn = host.querySelector<HTMLButtonElement>('[data-testid="portal-locale-toggle"]')
+      expect(toggleBtn).not.toBeNull()
+
+      // Default ZH copy
+      expect(host.querySelector('.lp-hero-title')?.textContent).toContain('把每一次灵光乍现')
+      expect(host.querySelector('.b3d-title')?.textContent).toBe('新一代学习操作系统')
+      expect(host.textContent).toContain('一行命令，直连原生 MCP 端点')
+      expect(host.textContent).toContain('开始构建你的长期学习操作系统')
+
+      // Switch to EN
+      toggleBtn!.click()
+      await nextTick()
+
+      expect(window.localStorage.getItem('learning-os-portal-locale')).toBe('en')
+      expect(host.querySelector('.lp-hero-title')?.textContent).toContain('Turn fleeting insights')
+      expect(host.querySelector('.b3d-title')?.textContent).toBe('The new Learning OS')
+      expect(host.textContent).toContain('Connect in one line')
+      expect(host.textContent).toContain('Zero-trust engineering baseline')
+      expect(host.textContent).toContain('Build your personal learning OS')
+      expect(host.textContent).toContain('Join with Invite')
+
+      // Switch back to ZH
+      toggleBtn!.click()
+      await nextTick()
+
+      expect(window.localStorage.getItem('learning-os-portal-locale')).toBe('zh')
+      expect(host.querySelector('.lp-hero-title')?.textContent).toContain('把每一次灵光乍现')
     } finally {
       cleanup()
     }

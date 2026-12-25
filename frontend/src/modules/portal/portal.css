@@ -1,22 +1,22 @@
-/* Han_B1ng Family Industrial Metal Design System (Aligned with Global Design Tokens in main.css) */
+/* Han_B1ng dk-connect Physical Machined Metal Design System */
 .portal-shell,
 .portal-shell[data-portal-theme='dark'] {
   color-scheme: dark;
-  --p-bg: var(--bg-app-dark, #0b0c0e);
-  --p-surface: var(--bg-surface-dark, #121316);
-  --p-surface-elevated: var(--bg-surface-elevated-dark, #17191e);
-  --p-card-top: var(--card-top-dark, #26282e);
-  --p-card-bottom: var(--card-bottom-dark, #14151a);
+  --p-bg: #0b0c0e;
+  --p-surface: #121316;
+  --p-surface-elevated: #17191e;
+  --p-card-top: #292b31;
+  --p-card-bottom: #14151a;
 
-  --p-text: var(--text-primary-dark, #f0f0f2);
+  --p-text: #f0f0f2;
   --p-muted: #96979e;
   --p-faint: #64666e;
 
-  --p-line: var(--border-subtle-dark, #ffffff14);
-  --p-line-strong: var(--border-strong-dark, #ffffff28);
-  --p-glass: #ffffff04;
-  --p-glass-hover: #ffffff09;
-  --p-rim-light: var(--rim-light-dark, #ffffff24);
+  --p-line: #ffffff14;
+  --p-line-strong: #ffffff28;
+  --p-glass: rgba(255, 255, 255, 0.03);
+  --p-glass-hover: rgba(255, 255, 255, 0.065);
+  --p-rim-light: #ffffff24;
   --p-shadow: #00000080;
   --p-halo: #ffffff0a;
 
@@ -24,7 +24,16 @@
   --p-button-text: #191a1d;
   --p-button-hover: #ffffff;
 
-  --p-metal: var(--metal-gradient-dark);
+  --p-metal: linear-gradient(
+    135deg,
+    #fafafa 3%,
+    #b2b4bc 28%,
+    #f0f0f2 40%,
+    #6f727d 54%,
+    #d3d5db 70%,
+    #fafafa 83%,
+    #858995
+  );
 
   --p-status-ok: var(--status-green-dark, #34d399);
   --p-status-warn: var(--status-yellow-dark, #fbbf24);
@@ -35,21 +44,21 @@
 
 .portal-shell[data-portal-theme='light'] {
   color-scheme: light;
-  --p-bg: var(--bg-app-light, #f3f2ef);
-  --p-surface: var(--bg-surface-light, #faf9f7);
-  --p-surface-elevated: var(--bg-surface-elevated-light, #ffffff);
-  --p-card-top: var(--card-top-light, #f2f3f5);
-  --p-card-bottom: var(--card-bottom-light, #dcdde2);
+  --p-bg: #f3f2ef;
+  --p-surface: #faf9f7;
+  --p-surface-elevated: #ffffff;
+  --p-card-top: #f2f3f5;
+  --p-card-bottom: #dcdde2;
 
-  --p-text: var(--text-primary-light, #232429);
+  --p-text: #232429;
   --p-muted: #666970;
   --p-faint: #747780;
 
-  --p-line: var(--border-subtle-light, #16171b15);
-  --p-line-strong: var(--border-strong-light, #16171b2b);
-  --p-glass: #ffffff44;
-  --p-glass-hover: #ffffffaa;
-  --p-rim-light: var(--rim-light-light, #ffffffcc);
+  --p-line: #16171b15;
+  --p-line-strong: #16171b2b;
+  --p-glass: rgba(255, 255, 255, 0.56);
+  --p-glass-hover: rgba(255, 255, 255, 0.9);
+  --p-rim-light: #ffffffcc;
   --p-shadow: #26293526;
   --p-halo: #ffffff;
 
@@ -57,7 +66,15 @@
   --p-button-text: #fafafa;
   --p-button-hover: #111215;
 
-  --p-metal: var(--metal-gradient-light);
+  --p-metal: linear-gradient(
+    135deg,
+    #1b1d22 4%,
+    #595e6b 28%,
+    #262930 42%,
+    #7d8392 58%,
+    #2c2f38 74%,
+    #15171b 92%
+  );
 
   --p-status-ok: var(--status-green-light, #059669);
   --p-status-warn: var(--status-yellow-light, #b45309);
@@ -67,7 +84,7 @@
 }
 
 .portal-shell {
-  --p-material: linear-gradient(155deg, var(--p-card-top), var(--p-card-bottom) 78%);
+  --p-material: linear-gradient(140deg, var(--p-card-top), var(--p-card-bottom) 80%);
   --p-soft-text: color-mix(in srgb, var(--p-muted) 84%, var(--p-text));
   --p-inset: inset 0 1px 0 var(--p-rim-light);
   --p-brushed: repeating-linear-gradient(0deg, transparent 0 1px, #ffffff05 1px 2px, #00000006 2px 3px);
@@ -87,40 +104,15 @@
   transition: background 0.4s ease, color 0.4s ease;
 }
 
-.portal-shell.is-motion-idle .atmosphere,
-.portal-shell.is-motion-idle .atmosphere::after {
-  animation-play-state: paused;
-}
-
 .portal-shell .atmosphere {
   position: absolute;
   z-index: -2;
+  inset: 0 0 auto;
+  height: 760px;
   pointer-events: none;
-  width: 1200px;
-  height: 900px;
-  right: -220px;
-  top: -340px;
-  background: radial-gradient(ellipse, var(--p-halo), transparent 64%);
-  animation: portal-breathe 12s ease-in-out infinite alternate;
-}
-
-.portal-shell .atmosphere::after {
-  content: '';
-  position: absolute;
-  inset: 400px 400px -400px -200px;
-  background: radial-gradient(ellipse, var(--p-halo), transparent 65%);
-  animation: portal-breathe 19s ease-in-out infinite alternate-reverse;
-}
-
-@keyframes portal-breathe {
-  from {
-    opacity: 0.6;
-    transform: translateY(0);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(40px);
-  }
+  background:
+    radial-gradient(680px 420px at 84% 0%, var(--p-halo), transparent 70%),
+    radial-gradient(560px 360px at 18% 12%, color-mix(in srgb, var(--p-halo) 65%, transparent), transparent 72%);
 }
 
 .portal-layout {
@@ -148,14 +140,14 @@
   gap: 20px;
   padding-inline: var(--p-topbar-gutter);
   border-bottom: 1px solid var(--p-line);
-  background: color-mix(in srgb, var(--p-bg) 82%, transparent);
-  backdrop-filter: blur(14px);
+  background: var(--p-bg);
   transition: height 0.22s ease, background 0.22s ease, box-shadow 0.22s ease;
 }
 
 .portal-topbar.is-scrolled {
   height: var(--p-topbar-compact);
-  background: var(--p-bg);
+  background: color-mix(in srgb, var(--p-bg) 86%, transparent);
+  backdrop-filter: blur(10px);
   box-shadow: 0 12px 28px var(--p-shadow);
 }
 
@@ -276,6 +268,42 @@
 .portal-icon-btn:hover {
   color: var(--p-text);
   background: var(--p-glass-hover);
+}
+
+.portal-locale-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 9px;
+  flex: none;
+  border: 1px solid var(--p-line);
+  border-radius: 999px;
+  background: var(--p-glass);
+  color: var(--p-faint);
+  font-family: var(--p-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: var(--p-inset);
+  transition: border-color 0.2s, background 0.2s, color 0.2s;
+}
+
+.portal-locale-btn:hover {
+  border-color: var(--p-line-strong);
+  background: var(--p-glass-hover);
+  color: var(--p-muted);
+}
+
+.portal-locale-btn .is-active {
+  color: var(--p-text);
+  font-weight: 650;
+}
+
+.portal-locale-sep {
+  opacity: 0.45;
 }
 
 .spin-enter-active,
@@ -646,6 +674,21 @@
   color: var(--p-faint);
 }
 
+/* ZERO-JANK SCROLL REVEAL */
+.portal-shell [data-reveal] {
+  opacity: 0;
+  transform: translate3d(0, 12px, 0);
+  transition:
+    opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+}
+
+.portal-shell [data-reveal].is-revealed {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
 @media (max-width: 1050px) {
   .portal-shell {
     --p-topbar-gutter: 28px;
@@ -679,6 +722,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .portal-shell [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
   .portal-shell *,
   .portal-shell *::before,
   .portal-shell *::after {
